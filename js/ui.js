@@ -59,6 +59,7 @@
   const S = `stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
   const LINE = 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
   const ICONS = {
+    tamu: `<path d="M4 3h15v18H4Q2 21 2 19V5Q2 3 4 3Z" fill="#49baa6" ${S}/><path d="M6 3v18M3 17h16" ${S}/><path d="M4 18h14v2H4Z" fill="#fff6df"/><path d="M9 13q4-9 8 0q0 2-4 1-4 1-4-1" fill="#fff6df"/><circle cx="9" cy="9" r="1.4" fill="#fff6df"/><circle cx="13" cy="7" r="1.4" fill="#fff6df"/><circle cx="17" cy="9" r="1.4" fill="#fff6df"/><path d="M19 10l3-6-5 4-3 6Z" fill="#ffca47" ${S}/>`,
     kamera: `<path d="M3 7.500h4l1.500-3h7l1.500 3h4v12H3z" fill="#fff6df" ${S}/><circle cx="12" cy="13" r="4" fill="#65c9f3" ${S}/>`,
     orang: `<path d="M4 21c0-6 3-8 8-8s8 2 8 8zM6.500 9L6 2.500l4 2.500h4l4-2.500L17.500 9a5.500 5.500 0 0 1-11 0z" fill="#ff9f43" ${S}/>`,
     coin: `<circle cx="12" cy="12" r="9.5" fill="#ffca47" ${S}/><path d="M5.400 14a7 7 0 0 1 9.600-8.300" fill="none" stroke="#fff1b0" stroke-width="1.800" stroke-linecap="round"/><path d="M7.500 16.500V8l3 2.400h3l3-2.400v8.500q-4.500 2.800-9 0z" fill="#c9862a"/>`,
@@ -108,6 +109,8 @@
     front: (level, broken, liked) => Art.front(level, Boolean(broken), liked),
     facility: (floor, level) => Art.facility(floor, level),
     decor: (id) => Art.decor(id),
+    festival: Art.festival, trim: Art.trim, weather: Art.weather, pavement: Art.pavement,
+    decal: Art.decal, memory: Art.memory, trophy: Art.trophy, postcard: Art.postcard,
     roof: () => Art.roof(),
     lot: () => Art.lot(),
     sky: () => Art.sky() + Art.clouds(),
@@ -295,7 +298,13 @@
 
   /** Setiap lantai punya wadah sendiri supaya penambalan murah dan urutannya stabil. */
   function renderTower() {
-    patch($('roof'), art('roof', 'roof'));
+    const prizes = E.ornaments(state).map((o) => o.id);
+    const season = E.seasonId(state);
+    const theme = E.themeId(state);
+    patch($('weather'), art('atmosphere', 'weather', theme));
+    patch($('pavement'), theme ? art('parade', 'pavement', theme) : '');
+    patch($('roof'), (prizes.length ? art('festival', 'festival', ...prizes) : '') +
+      art('roof', 'roof') + (season ? art('trim', 'trim', season) : ''));
     const next = E.floorCost(state);
     const lock = next && state.hearts < next.hearts ? `Kurang ${fmt(next.hearts - state.hearts)} dari ${fmt(next.hearts)} hati` : '';
     const loud = isSpot('panduan'); // saat mampu membangun, yang menyala hanya titik di tab: papan ini bisa tergulir keluar layar
@@ -447,7 +456,7 @@
     morning({ theme, season }) {
       const [type, mood, pose, text] = theme ? THEME_TEXT[theme] : SEASON_TEXT[season];
       const extra = season ? `<p class="gain">${theme ? `${E.SEASONS[season].name} dimulai! ` : ''}${SEASON_TEXT[season][3]()}</p>` : '';
-      return cardHTML(`morning${theme || season}`, catSVG(type, { mood, pose }), theme ? E.THEMES[theme].name : E.SEASONS[season].name, (theme ? `<p>${text()}</p>` : '') + extra,
+      return cardHTML(`morning${theme || season}`, art('postcard', 'postcard', theme || season) + catSVG(type, { mood, pose }), theme ? E.THEMES[theme].name : E.SEASONS[season].name, (theme ? `<p>${text()}</p>` : '') + extra,
         '<button class="btn" data-act="closeParty">Buka hotel</button>');
     },
     photo: ({ id, count }) => cardHTML('photo' + id, photoHTML(id), E.MOMENTS.find((m) => m.id === id).name,
@@ -455,7 +464,7 @@
     sticker({ id, count, ornament }) {
       const x = E.STICKERS.find((y) => y.id === id);
       const prize = ornament && E.ORNAMENTS.find((o) => o.id === ornament);
-      return cardHTML('sticker' + id, stickerArt(x), prize ? `${count} stiker!` : 'Stiker pertamamu!',
+      return cardHTML('sticker' + id, stickerArt(x) + (prize ? art('trophy', 'trophy', ornament) : ''), prize ? `${count} stiker!` : 'Stiker pertamamu!',
         `<p><b>${x.name}.</b> ${x.how}.</p><p class="gain">${prize ? `Hiasan baru di menara: ${prize.name}` : `Stiker lain menunggu di Album. ${E.ORNAMENTS[0].at} stiker membuka hiasan menara.`}</p>`,
         '<button class="btn" data-act="closeParty">Tempel</button>');
     },
@@ -737,7 +746,7 @@
       count: () => `${Object.keys(state.photos).length} dari ${E.MOMENTS.length}`, body: () => photoList(),
     },
     tamu: {
-      title: 'Buku tamu', art: () => icon('misi'), open: () => state.floors >= 2,
+      title: 'Buku tamu', art: () => icon('tamu'), open: () => state.floors >= 2,
       count: () => (state.rating.count ? `${starText(E.rating(state))} dari 5 bintang` : 'Belum ada ulasan'), body: () => reviewList(),
     },
   };
@@ -764,7 +773,7 @@
     if (!x) return '<span class="sticker shut">?</span>';
     let [type, mood, pose = 'sit'] = STICKER_CAT[x.id];
     if (E.isHidden(state, type)) type = 'telon'; // stiker tidak membocorkan wajah kucing misterius
-    return `<span class="sticker s-${x.id}">${catSVG(type, { mood, pose, still: true })}</span>`;
+    return `<span class="sticker s-${x.id}">${catSVG(type, { mood, pose, still: true })}${art('decal', 'decal', x.id)}</span>`;
   }
 
   /** Pose tiap momen: [mood, pose]. */
@@ -775,7 +784,8 @@
   function photoHTML(id) {
     const p = state.photos[id];
     const [mood, pose] = PHOTO_POSE[id];
-    return `<span class="polaroid p-${id}"><span class="mini">${roomArt(p.level, p.floor)}${catSVG(p.type, { mood, pose, still: true })}${frontArt(p.level, id === 'tersangka')}</span></span>`;
+    const subject = catSVG(p.type, { mood, pose, still: true });
+    return `<span class="polaroid p-${id}"><span class="mini">${roomArt(p.level, p.floor)}${subject}${id === 'kembar' ? subject : ''}${frontArt(p.level, id === 'tersangka')}${art('memory', 'memory', id)}</span></span>`;
   }
   const photoList = () => `<p class="note">Kamera muncul sebentar saat ada momen lucu. Terlewat? Nanti ada lagi.</p><div class="photos">${E.MOMENTS.map((m) => {
     const p = state.photos[m.id];
@@ -786,7 +796,7 @@
   function stickerList() {
     const n = E.stickerCount(state);
     const next = E.ORNAMENTS.find((o) => o.at > n);
-    const row = E.ORNAMENTS.map((o) => `<li class="${n >= o.at ? 'on' : ''}"><b>${o.at}</b>${n >= o.at ? o.name : '???'}</li>`).join('');
+    const row = E.ORNAMENTS.map((o) => `<li class="${n >= o.at ? 'on' : ''}">${n >= o.at ? art('trophy', 'trophy', o.id) : ''}<b>${o.at}</b>${n >= o.at ? o.name : '???'}</li>`).join('');
     return `<p class="note">${next ? `${next.at - n} stiker lagi untuk hiasan menara berikutnya.` : 'Semua stiker terkumpul. Menaramu paling meriah!'}</p><ol class="ornaments">${row}</ol><div class="stickers">${E.STICKERS.map((x) => {
       const got = state.stickers[x.id];
       return `<div class="slot${got ? '' : ' shut'}" data-key="${x.id}${got ? 'ok' : ''}">${stickerArt(got && x)}<b>${got || !x.rare ? x.name : '???'}</b><span>${got || !x.rare ? x.how : 'Rahasia'}</span></div>`;
@@ -1027,7 +1037,7 @@
         + bookRow(catSVG('siam', { still: true }), `Album: ${E.albumCount(state)} dari ${E.CATS.length}`, 'Tiap jenis masuk album setelah pertama kali pulang.')
         + bookRow(stickerArt(null), `Stiker: ${E.stickerCount(state)} dari ${E.STICKERS.length}`, `Didapat dari hal hebat dan hal konyol. Tiap ${E.ORNAMENTS[0].at} stiker membuka satu hiasan menara.`)
         + bookRow(icon('kamera'), `Foto kenangan: ${Object.keys(state.photos).length} dari ${E.MOMENTS.length}`, `Kamera muncul ${E.SNAP.time} detik saat ada momen lucu. Tap sebelum hilang.`)
-        + bookRow(icon('misi'), 'Buku tamu', 'Sebagian tamu menulis ulasan. Bintangnya hanya untuk hiburan, tidak mengubah bayaran.')
+        + bookRow(icon('tamu'), 'Buku tamu', 'Sebagian tamu menulis ulasan. Bintangnya hanya untuk hiburan, tidak mengubah bayaran.')
         + '<h3>Jenis kucing, hati yang dibutuhkan, dan bayarannya</h3>'
         + `<div class="kinds">${E.CATS.map((c) => `<div>${catSVG(c.id, { still: true })}<b>${c.name}</b><span>${icon('heart')} ${fmt(c.hearts)}</span><span>${price(c.pay)}</span></div>`).join('')}</div>`,
     },

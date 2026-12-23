@@ -1689,6 +1689,7 @@ test('tema hari: semua muncul tiap 6 hari, tidak pernah berulang berurutan', () 
   assert.ok(days[1], 'hari kedua langsung bertema');
   days.forEach((id, i) => assert.ok(!id || id !== days[i + 1], 'hari ' + (i + 1)));
   for (let d = 1; d + 6 <= 2000; d += 6) assert.equal(new Set(days.slice(d, d + 6)).size, 6);
+  assert.ok(E.themeOn(3e9) !== undefined, 'hotel yang sangat tua tidak macet');
 });
 
 test('tema hari: kartu pagi sekali sehari, tidak saat panduan atau di lantai 1', () => {

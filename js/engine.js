@@ -433,24 +433,31 @@
   /** Hari untuk jadwal kucing misterius: berganti saat hotel buka, supaya satu malam tidak terhitung dua hari. */
   const shiftDay = (s) => Math.floor(s.t / DAY_LENGTH) + 1;
 
-  /** Tema untuk hari ke-n, atau null untuk hari biasa. Tiap 6 hari semua tema dan satu hari biasa muncul sekali. */
+  /** Urutan 6 hari dalam satu pekan: lima tema dan satu hari biasa, dikocok. Ada 100 pekan berbeda. */
   const themeWeeks = [];
-  function themeOn(day) {
-    if (day < 2) return null;
-    const week = Math.floor((day - 2) / 6);
-    if (!themeWeeks[week % 100]) {
-      const rng = makeRng(week % 100 + 11);
+  function themeWeek(week) {
+    const n = week % 100;
+    if (!themeWeeks[n]) {
+      const rng = makeRng(n + 11);
       const order = [null, ...THEME_IDS];
       for (let i = order.length - 1; i > 0; i--) {
         const j = Math.floor(rng() * (i + 1));
         [order[i], order[j]] = [order[j], order[i]];
       }
-      themeWeeks[week % 100] = order;
+      themeWeeks[n] = order;
     }
-    const order = themeWeeks[week % 100].slice();
-    // Hari pertama pekan ini tidak sama dengan hari terakhir pekan lalu, dan tema pertama langsung terasa.
-    if (week ? order[0] === themeOn(day - (day - 2) % 6 - 1) : !order[0]) [order[0], order[1]] = [order[1], order[0]];
-    return order[(day - 2) % 6];
+    return themeWeeks[n];
+  }
+
+  /** Tema untuk hari ke-n, atau null untuk hari biasa. */
+  function themeOn(day) {
+    if (day < 2) return null;
+    const week = Math.floor((day - 2) / 6);
+    const order = themeWeek(week);
+    const i = (day - 2) % 6;
+    // Dua hari pertama ditukar kalau sama dengan hari terakhir pekan lalu, atau kalau tema pertama belum terasa.
+    const swap = i < 2 && (week ? order[0] === themeWeek(week - 1)[5] : !order[0]);
+    return order[swap ? 1 - i : i];
   }
   const themeId = (s) => (s.guide || s.floors < THEME_FLOOR ? null : themeOn(shiftDay(s)));
   const seasonTurn = (day) => Math.floor((day - 1) / SEASON_DAYS);

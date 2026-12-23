@@ -619,6 +619,80 @@ div.issue { display: flex; align-items: center; gap: 10px; }
 @keyframes blink { 0%, 92%, 97%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.06); } }
 @keyframes hop { to { transform: translateY(-5px) rotate(2deg); } }
 @keyframes roll { to { transform: translateX(5px) rotate(31deg); } }
+/* Pemandangan tetap di belakang hotel. Hiasan atap ikut bergulir. */
+#weather, #roof, #pavement, .postcard, .decal, .memory, .trophy { pointer-events: none; }
+#weather { position: absolute; inset: 0; overflow: hidden; }
+.atmosphere { aspect-ratio: 390 / 140; }
+#roof { position: relative; }
+#app:is([data-tema]:not([data-tema=""]),[data-musim="tahunbaru"]) #roof { --clearance: 13%; }
+#roof { padding-top: var(--clearance, 0%); }
+#roof:has(.festival) { padding-top: calc(16.216% + var(--clearance, 0%)); }
+.festival, .trim { position: absolute; inset: auto 0 0; }
+.festival { aspect-ratio: 370 / 172; }
+.trim { aspect-ratio: 370 / 112; }
+#pavement { position: relative; margin: 0 -10px; }
+.parade { position: absolute; inset: -26px 0 0; }
+[data-tema="hujan"] #stage { --sky: #708ca7; --haze: #b6cbd2; --cloud: #d7e1eb; --road: #41597a; }
+[data-tema="hujan"][data-waktu="sore"] #stage { --sky: #856f92; --haze: #c8a7a3; }
+[data-tema="hujan"][data-waktu="malam"] #stage { --sky: #192542; --haze: #394368; --cloud: #617599; }
+[data-tema="hujan"] .art-day, [data-tema="purnama"] .art-sun, [data-tema="purnama"] .art-sky > .art-lit { display: none; }
+[data-tema="purnama"]:not([data-waktu="malam"]) .art-weather-sky { opacity: .76; }
+[data-tema="malas"] .art-clouds { animation-duration: 62s; }
+[data-waktu=malam] .art-nap-sky path { stroke: #fff5c2; }
+.art-fireworks { display: none; }
+[data-musim="tahunbaru"][data-waktu="malam"] .art-fireworks { display: inline; animation: shimmer 2.6s ease-in-out infinite alternate; }
+.art-rain0, .art-rain1 { animation: shower .95s linear infinite; }
+.art-rain1 { animation-delay: -.45s; animation-duration: 1.25s; }
+.art-glint { animation: shimmer 2.7s ease-in-out infinite alternate; }
+.art-spin { animation: windmill 10s linear infinite; transform-origin: 0 0; }
+.art-float { animation: bobbing 4.6s ease-in-out infinite alternate; }
+@keyframes windmill { to { transform: rotate(360deg); } }
+@keyframes bobbing { to { transform: translateY(7px); } }
+@keyframes shimmer { from { opacity: .44; } to { opacity: 1; } }
+@keyframes shower { 0% { opacity: 0; } 40%,70% { opacity: .8; } 100% { transform: translate(-12px,36px); opacity: 0; } }
+
+#party [data-key^="morning"] .burst { position: relative; overflow: hidden; background: linear-gradient(#84dacf,#fff2ad); }
+#party [data-key="morninghujan"] .burst { background: linear-gradient(#526b98,#a3d9e5); }
+#party :is([data-key="morningpurnama"],[data-key="morningtahunbaru"]) .burst { background: linear-gradient(#192657,#7260a9); }
+#party [data-key="morningpasar"] .burst { background: linear-gradient(#7cdeeb,#ffde8c); }
+#party [data-key="morningmalas"] .burst { background: linear-gradient(#baaff2,#ffe2d2); }
+#party [data-key="morninggajian"] .burst { background: linear-gradient(#ffc167,#fff2ad); }
+.postcard, .memory, .decal { position: absolute; inset: 0; }
+.postcard + .cat { position: relative; }
+#party [data-key^="sticker"] .burst { display: flex; align-items: center; justify-content: center; gap: 14px; background: repeating-conic-gradient(#8de2ce 0 15deg,#b5f4dc 15deg 30deg); }
+#party .trophy { width: 90px; transform: rotate(6deg); }
+.ornaments .trophy { height: 38px; }
+.ornaments li { display: grid; align-content: center; justify-items: center; }
+.sticker:not(.shut) { position: relative; overflow: visible; transform: rotate(-5deg); box-shadow: 0 2px 0 #84634255,0 3px 6px #40294633; background: linear-gradient(145deg,#fff7 0 24%,transparent 24% 73%,#fff3 73%),var(--paper,#ffda77); }
+.slot:nth-child(even) .sticker { transform: rotate(4deg); }
+.s-rajin,.s-geng,.s-pasar,.s-kinclong,.s-terang { --paper: #7ee2c2; }
+.s-seratus,.s-jiwa,.s-rebahan,.s-comblang,.s-ngambek { --paper: #ffabc1; }
+.s-begadang,.s-lolong,.s-detektif { --paper: #9483db; }
+.s-kolektor,.s-payung,.s-kembar,.s-puncak { --paper: #85d6ff; }
+.s-dekor,.s-rusak,.s-tolak { --paper: #ff9970; }
+.s-rajin,.s-puncak,.s-kolektor,.s-rebahan,.s-rusak,.s-tolak,.s-kembar,.s-seratus { border-radius: 26%; }
+.s-raja,.s-sultan,.s-lolong,.s-terang,.s-dompet { border-radius: 48% 48% 28% 28%; }
+.sticker.shut { background: #d7e7e566; border-width: 2px; }
+.snap .ico { width: 38px; height: 38px; background: #85ead8; box-shadow: 0 0 0 2px white,0 3px 3px #24304788; }
+.snap::after { content: ""; position: absolute; width: 8px; height: 8px; right: 7px; top: 6px; background: #ef4252; border-radius: 50%; border: 2px solid white; animation: shimmer 1.2s ease-in-out infinite alternate; }
+.polaroid { position: relative; }
+.polaroid::after { content: ""; position: absolute; top: -4px; width: 36%; height: 12px; left: 32%; background: repeating-linear-gradient(55deg,#ffc772ce 0 6px,#ffe19ece 6px 11px); transform: rotate(5deg); }
+.photos figure:nth-child(even) .polaroid::after { background: #6bd0bacc; transform: rotate(-6deg); }
+.p-kembar .mini .cat { left: 27%; width: 46%; }
+.p-kembar .mini .cat + .cat { left: 73%; transform: translateX(-50%) scaleX(-1); }
+.p-melolong .bg::after, .p-basah .bg::after { content: ""; position: absolute; inset: 0; background: #34307899; }
+.p-basah .bg::after { background: #3171a557; }
+#party [data-key^="photo"] .burst { background: linear-gradient(150deg,#95d7e0,#d9c9ff); }
+.rating { padding: 6px 12px; background: #285656; color: white; border-radius: 10px 10px 0 0; border-bottom: 4px solid #ce8741; }
+.stars i.on { color: #894900; }
+.rating .stars i.on { color: #ffdf73; }
+.review { position: relative; padding: 14px 10px 12px 20px; border: solid #e6d1af; border-width: 0 1px 1px 5px; background: linear-gradient(90deg,transparent 78px,#eaacaa 78px 79px,transparent 79px), repeating-linear-gradient(#fffaed 0 21px,#dbe8df 21px 22px); }
+.review::before { content: ""; position: absolute; left: -8px; top: 23px; width: 19px; height: 6px; border-radius: 5px; background: #446365; box-shadow: 0 35px #446365; }
+.review > .cat { align-self: flex-start; transform: rotate(-6deg); }
+.review:nth-child(even) > .cat { transform: rotate(5deg); }
+.review p { font-family: Georgia,serif; font-style: italic; font-size: 16px; line-height: 22px; }
+.review small { font-weight: 700; }
+.review .stars { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
@@ -645,12 +719,14 @@ div.issue { display: flex; align-items: center; gap: 10px; }
   <div id="mission"></div>
   <main id="stage">
     <div class="sky" data-art="sky" aria-hidden="true"></div>
+    <div id="weather" aria-hidden="true"></div>
     <div id="scroll">
       <div id="tower">
         <div id="roof"></div>
         <div id="lot"></div>
         <div id="floors"></div>
         <div class="street" data-art="street" aria-hidden="true"></div>
+        <div id="pavement" aria-hidden="true"></div>
       </div>
     </div>
     <div id="banner"></div>
