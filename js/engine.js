@@ -95,6 +95,19 @@
   const SNAP = { floor: 2, first: 150, every: [60, 110], time: 10, hearts: 1 };
   const shown = (s) => s.rooms.filter((r) => isHome(r) && !isHidden(s, r.cat.type));
   const beside = (s, room, test) => shown(s).some((r) => r !== room && r.floor === room.floor && test(r.cat));
+  // Kucing ketiduran: jenis yang sudah dikenal tertidur di tempat aneh di ruang fasilitas. Satu tap menyelimutinya.
+  const NAP = { floor: 2, first: 60, every: [70, 120], time: 30, warm: 6, hearts: 1 }; // warm = detik tetap terlihat setelah diselimuti
+  const NAPS = [
+    { id: 'pot', floor: 1, name: 'Tanaman Baru' }, { id: 'laci', floor: 1, name: 'Laci Kunci' },
+    { id: 'panci', floor: 2, name: 'Menu Hari Ini' }, { id: 'karung', floor: 2, name: 'Beras Berbulu' },
+    { id: 'bak', floor: 3, name: 'Mandi Kering' }, { id: 'handuk', floor: 3, name: 'Handuk Nomor Tiga' },
+    { id: 'bola', floor: 4, name: 'Bola yang Bernapas' }, { id: 'perosotan', floor: 4, name: 'Macet Total' },
+    { id: 'timbangan', floor: 5, name: 'Berat Ideal' }, { id: 'tas', floor: 5, name: 'Tas Dokter' },
+  ];
+
+  // Kucing tetangga: lewat sekali sehari. Setelah cukup sering disapa dia menetap dan membawa hadiah tiap pagi.
+  const NEIGHBOR = { name: 'Pak Kumis', from: 2, at: 25, time: 45, bye: 5, friends: 6, hearts: 1, gift: 1, gifts: 6 }; // from = hari, at = detik setelah buka, gift = kali bayaran rata-rata
+
   const MOMENTS = [
     { id: 'mager', name: 'Tidur Siang Abadi', how: 'Tamu Mager sedang menginap', find: (s) => shown(s).find((r) => r.cat.trait === 'mager') },
     { id: 'kenyang', name: 'Perut Bulat', how: 'Tamu Rakus yang kenyang', find: (s) => shown(s).find((r) => r.cat.trait === 'rakus' && r.cat.needs.makan > 80) },
@@ -406,6 +419,10 @@
       photos: {}, // foto kenangan menurut momennya
       snap: null, // kamera yang sedang muncul
       nextSnap: SNAP.first,
+      nap: null, // kucing yang sedang ketiduran: { id, type, left, warm }
+      nextNap: NAP.first,
+      naps: {}, // tempat tidur aneh yang sudah ditemukan: { type, day }
+      neighbor: { met: 0, day: 0, left: 0, hi: false, gifts: 0 }, // day = hari terakhir datang, atau hari hadiah terakhir setelah menetap
       seasonSeen: 0, // musim terakhir yang sudah diumumkan
       greeted: 0, // hari terakhir kartu paginya dibaca
       secretDay: 0, // hari terakhir kucing misterius datang
@@ -1837,6 +1854,72 @@
     return { ok: true, id, hearts: SNAP.hearts, count: MOMENTS.filter((m) => s.photos[m.id]).length };
   }
 
+  /** Seekor kucing tertidur di tempat aneh, lalu bangun dan pergi sendiri kalau tidak dilihat. */
+  function tickNap(s, dt, rng, out) {
+    if (s.guide || s.floors < NAP.floor) return;
+    if (s.nap) {
+      s.nap.left -= dt;
+      if (s.nap.left <= 0) s.nap = null;
+      return;
+    }
+    s.nextNap -= dt;
+    if (s.nextNap > 0 || (s.event && !isViral(s))) return;
+    const spots = NAPS.filter((n) => n.floor <= s.floors);
+    const fresh = spots.filter((n) => !s.naps[n.id]);
+    const known = CATS.filter((c) => s.album[c.id] > 0);
+    const spot = pick(fresh.length ? fresh : spots, rng);
+    s.nap = { id: spot.id, type: known.length ? pick(known, rng).id : CATS[0].id, left: NAP.time, warm: false };
+    s.nextNap = between(...NAP.every, rng);
+    out.push({ type: 'nap', id: spot.id, floor: spot.floor });
+  }
+
+  function tuckIn(s) {
+    if (!s.nap) return fail('Dia sudah bangun');
+    if (s.nap.warm) return fail('Sst, dia masih tidur');
+    const { id, type } = s.nap;
+    const first = !s.naps[id];
+    if (first) s.naps[id] = { type, day: clock(s).day };
+    s.nap.warm = true;
+    s.nap.left = NAP.warm;
+    s.hearts += NAP.hearts;
+    return { ok: true, id, type, first, hearts: NAP.hearts, count: Object.keys(s.naps).length };
+  }
+
+  const neighborHome = (s) => s.neighbor.met >= NEIGHBOR.friends;
+  const giftReady = (s) => neighborHome(s) && s.neighbor.day < shiftDay(s);
+
+  function tickNeighbor(s, dt, out) {
+    const n = s.neighbor;
+    if (s.guide || neighborHome(s)) return;
+    if (n.left > 0) { n.left = Math.max(0, n.left - dt); return; }
+    const today = shiftDay(s);
+    if (today < NEIGHBOR.from || n.day >= today || s.t % DAY_LENGTH < NEIGHBOR.at) return;
+    Object.assign(n, { day: today, left: NEIGHBOR.time, hi: false });
+    out.push({ type: 'neighbor', met: n.met });
+  }
+
+  /** Menyapa tetangga. Setelah menetap, tap pertama tiap hari mengambil hadiahnya. */
+  function greetNeighbor(s) {
+    const n = s.neighbor;
+    if (neighborHome(s)) {
+      if (!giftReady(s)) return { ok: true, purr: true };
+      const coins = Math.round(eventUnit(s) * NEIGHBOR.gift);
+      const gift = n.gifts % NEIGHBOR.gifts;
+      n.gifts++;
+      n.day = shiftDay(s);
+      addCoins(s, coins);
+      return { ok: true, gift, coins };
+    }
+    if (n.left <= 0) return fail('Dia sudah lewat');
+    if (n.hi) return fail('Besok dia lewat lagi');
+    n.met++;
+    n.hi = true;
+    n.left = Math.min(n.left, NEIGHBOR.bye);
+    s.hearts += NEIGHBOR.hearts;
+    if (neighborHome(s)) n.left = 0;
+    return { ok: true, met: n.met, home: neighborHome(s), hearts: NEIGHBOR.hearts };
+  }
+
   const stickerCount = (s) => STICKERS.filter((x) => s.stickers[x.id]).length;
   const ornaments = (s) => ORNAMENTS.filter((o) => stickerCount(s) >= o.at);
 
@@ -1868,6 +1951,8 @@
       tickStaff(s, step, out);
       tickEvent(s, step, rng, out);
       tickSnap(s, step, rng, out);
+      tickNap(s, step, rng, out);
+      tickNeighbor(s, step, out);
       syncGuide(s);
     }
     tickTrip(s, rng, out);
@@ -2021,6 +2106,20 @@
       s.photos[m.id] = { type: g.type, name: secret ? secret.name : g.name, floor: int(p.floor, 1, s.floors, 1), level: int(p.level, 1, MAX_ROOM_LEVEL, 1), day: int(p.day, 1, 1e9, 1) };
     });
     s.nextSnap = num(data.nextSnap, 0, SNAP.first, SNAP.first);
+    const naps = obj(data.naps);
+    NAPS.forEach((n) => {
+      const p = Object.hasOwn(naps, n.id) ? obj(naps[n.id]) : {};
+      if (n.floor <= s.floors && CATS.some((c) => c.id === p.type)) s.naps[n.id] = { type: p.type, day: int(p.day, 1, 1e9, 1) };
+    });
+    s.nextNap = num(data.nextNap, 0, NAP.every[1], NAP.first);
+    const pal = obj(data.neighbor);
+    s.neighbor.met = int(pal.met, 0, NEIGHBOR.friends, 0);
+    s.neighbor.day = Math.min(shiftDay(s), int(pal.day, 0, 1e12, 0));
+    s.neighbor.gifts = int(pal.gifts, 0, 1e9, 0);
+    if (!neighborHome(s)) {
+      s.neighbor.left = num(pal.left, 0, NEIGHBOR.time, 0);
+      s.neighbor.hi = pal.hi === true;
+    }
     s.seasonSeen = int(data.seasonSeen, 0, 1e12, 0);
     s.greeted = Math.min(shiftDay(s), int(data.greeted, 0, 1e12, 0));
     s.secretDay = Math.min(shiftDay(s), int(data.secretDay, 0, 1e12, 0));
@@ -2143,7 +2242,7 @@
     FLOORS, FACILITIES, STAFF, STAFF_IDS, STAFF_INTERVAL, MISSIONS, EVENT_NAMES, EVENT_TIME, VIRAL_PAY, CAT_NAMES,
     CARE_ALL_FLOOR, CARE_ALL_MIN, CARE_ALL_WAIT, GUIDE_STEPS, TOUR_STEPS, PLAY_STEPS,
     ROOM_FLOOR_FACTOR, MOODS, EVENT_HEARTS, INSPECT, VIRAL_SPEED, LESSONS, TIP_GAP,
-    MAX_REGULARS, REGULAR, BONDS, SEASONS, SEASON_DAYS, seasonOn, seasonId, SNAP, MOMENTS, takePhoto, TRIP, PLACES, POSTCARDS, openMail, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
+    MAX_REGULARS, REGULAR, BONDS, SEASONS, SEASON_DAYS, seasonOn, seasonId, SNAP, MOMENTS, takePhoto, NAP, NAPS, tuckIn, NEIGHBOR, neighborHome, giftReady, greetNeighbor, TRIP, PLACES, POSTCARDS, openMail, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
     getDecor, regularOf, roomDecor, bondOf, regularChance, releaseRegular, whereIs, guestPay,
     likedDecor, decorMood, decorOpen, decorStatus, placeDecor, removeDecor,
     makeRng, newState, tick, catType, catRank, getRoom, isHome, albumCount, unlockedCats, nextCat, missionAt,

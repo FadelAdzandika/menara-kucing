@@ -7,7 +7,7 @@
   'use strict';
 
   const E = window.Engine;
-  const { tales, clues, reveals, reviews, photoLines, postcards } = window.Stories;
+  const { tales, clues, reveals, reviews, photoLines, postcards, napLines, neighborLines, giftLines } = window.Stories;
   const SAVE_KEY = 'menara-meong-v1';
   const INK = '#25263c';
   const $ = (id) => document.getElementById(id);
@@ -59,6 +59,7 @@
   const S = `stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
   const LINE = 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
   const ICONS = {
+    hadiah: `<path d="M4 10h16v10H4z" fill="#ffcf56" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M3 7h18v4H3z" fill="#ef5662" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M12 7v13M12 7c-5 0-5-5-2-4 1 0 2 2 2 4 0-2 1-4 2-4 3-1 3 4-2 4" fill="none" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`,
     amplop: `<path d="M2.500 5.500h19v14h-19z" fill="#fff6df" ${S}/><path d="M3 6l9 7.500L21 6" fill="none" ${S}/><path d="M12 17.500c-4-2.500-2-5 0-3.300 2-1.700 4 .8 0 3.300z" fill="#eb5260"/>`,
     tamu: `<path d="M4 3h15v18H4Q2 21 2 19V5Q2 3 4 3Z" fill="#49baa6" ${S}/><path d="M6 3v18M3 17h16" ${S}/><path d="M4 18h14v2H4Z" fill="#fff6df"/><path d="M9 13q4-9 8 0q0 2-4 1-4 1-4-1" fill="#fff6df"/><circle cx="9" cy="9" r="1.4" fill="#fff6df"/><circle cx="13" cy="7" r="1.4" fill="#fff6df"/><circle cx="17" cy="9" r="1.4" fill="#fff6df"/><path d="M19 10l3-6-5 4-3 6Z" fill="#ffca47" ${S}/>`,
     kamera: `<path d="M3 7.500h4l1.500-3h7l1.500 3h4v12H3z" fill="#fff6df" ${S}/><circle cx="12" cy="13" r="4" fill="#65c9f3" ${S}/>`,
@@ -107,6 +108,8 @@
   const PAINTERS = {
     place: Art.place,
     treat: Art.treat,
+    nap: (id, type, warm) => Art.napping(id, type, Boolean(warm)),
+    neighbor: Art.neighbor,
     cat: (type, mood, pose, hat, still) => Art.cat(type, { mood, pose, hat, still: Boolean(still) }),
     room: (level, floor, lantai, dinding, pojok) => Art.room(level, floor, { lantai, dinding, pojok }),
     front: (level, broken, liked) => Art.front(level, Boolean(broken), liked),
@@ -295,9 +298,24 @@
       const cat = E.getRoom(state, e.room).cat;
       runaway = `<button class="runaway" style="left:${[2, 30, 72][e.spot]}%" data-act="found" aria-label="Tangkap ${cat.name}">${catSVG(cat.type, { mood: 'happy' })}</button>`;
     }
+    const spot = state.nap && !runaway && selected === null && E.NAPS.find((n) => n.id === state.nap.id);
+    const nap = spot && spot.floor === floor ? `<button class="nap" data-key="nap${spot.id}" data-act="nap" aria-label="${state.nap.warm ? 'Kucing ini sudah diselimuti' : 'Selimuti kucing yang ketiduran'}">${napArt(spot.id, state.nap.type, state.nap.warm)}</button>` : '';
     return `<div class="floor" data-key="f${floor}">
       <button class="fac" data-act="sheet" data-id="bangun" aria-label="Lantai ${floor}, ${info.name}${level ? ` Lv ${level}` : ''}">${facilityArt(floor, level || 1)}<span class="plate"><b>${floor}</b> ${info.name}</span></button>
-      ${rooms}<div class="hideout">${runaway}</div></div>`;
+      ${rooms}<div class="hideout">${runaway}${nap}</div></div>`;
+  }
+
+  const napArt = (id, type, warm) => art('napping', 'nap', id, type, warm ? 1 : '');
+
+  /** Raut tetangga menurut seberapa sering dia disapa. */
+  const neighborLook = (met) => (met >= E.NEIGHBOR.friends ? 'betah' : met >= 4 ? 'senyum' : met >= 2 ? 'lirik' : 'cuek');
+  function neighborHTML() {
+    const n = state.neighbor;
+    const home = E.neighborHome(state);
+    if (state.guide || selected !== null || (!home && n.left <= 0)) return '';
+    const gift = E.giftReady(state);
+    const label = gift ? `Ambil hadiah dari ${E.NEIGHBOR.name}` : home ? `Elus ${E.NEIGHBOR.name}` : `Sapa ${n.met ? E.NEIGHBOR.name : 'kucing tetangga'}`;
+    return `<button class="neighbor${home ? ' home' : n.hi ? ' bye' : ''}" data-key="tetangga" data-act="neighbor" aria-label="${label}">${art('pal', 'neighbor', neighborLook(n.met))}${gift ? `<span class="say">${icon('hadiah')}</span>` : home || n.hi ? '' : `<span class="say">${icon('tapak')}</span>`}</button>`;
   }
 
   /** Setiap lantai punya wadah sendiri supaya penambalan murah dan urutannya stabil. */
@@ -307,6 +325,7 @@
     const theme = E.themeId(state);
     patch($('weather'), art('atmosphere', 'weather', theme));
     patch($('pavement'), theme ? art('parade', 'pavement', theme) : '');
+    patch($('neighbor'), neighborHTML());
     patch($('roof'), (prizes.length ? art('festival', 'festival', ...prizes) : '') +
       art('roof', 'roof') + (season ? art('trim', 'trim', season) : ''));
     const next = E.floorCost(state);
@@ -469,6 +488,10 @@
       `<p>${postcards[id]}</p><p class="gain">${icon('coin')} +${fmt(coins)} ${icon('heart')} +${hearts}</p>`, '<button class="btn" data-act="closeParty">Simpan</button>'),
     photo: ({ id, count }) => cardHTML('photo' + id, photoHTML(id), E.MOMENTS.find((m) => m.id === id).name,
       `<p>${photoLines[id]}</p><p class="gain">Foto ${count} dari ${E.MOMENTS.length} tersimpan di Album</p>`, '<button class="btn" data-act="closeParty">Simpan</button>'),
+    nap: ({ id, type, count }) => cardHTML('nap' + id, napHTML(id, type), E.NAPS.find((n) => n.id === id).name,
+      `<p>${napLines[id]}</p><p class="gain">Tempat tidur aneh ${count} dari ${E.NAPS.length} tersimpan di Album</p>`, '<button class="btn" data-act="closeParty">Sst, biarkan tidur</button>'),
+    neighbor: () => cardHTML('tetangga', art('pal', 'neighbor', 'betah'), `${E.NEIGHBOR.name} pindah ke sini!`,
+      `<p>${neighborLines[E.NEIGHBOR.friends - 1]}</p><p class="gain">Tiap pagi dia membawakan sesuatu. Tap dia di depan hotel.</p>`, '<button class="btn" data-act="closeParty">Selamat datang</button>'),
     sticker({ id, count, ornament }) {
       const x = E.STICKERS.find((y) => y.id === id);
       const prize = ornament && E.ORNAMENTS.find((o) => o.id === ornament);
@@ -758,6 +781,14 @@
       title: 'Foto kenangan', art: () => icon('kamera'), open: () => state.floors >= E.SNAP.floor,
       count: () => `${Object.keys(state.photos).length} dari ${E.MOMENTS.length}`, body: () => photoList(),
     },
+    tidur: {
+      title: 'Kucing ketiduran', art: () => catSVG('oren', { pose: 'sleep', still: true }), open: () => state.floors >= E.NAP.floor,
+      count: () => `${Object.keys(state.naps).length} dari ${E.NAPS.length} tempat`, body: () => napList(),
+    },
+    tetangga: {
+      title: 'Kucing tetangga', art: () => art('pal still', 'neighbor', neighborLook(state.neighbor.met)), open: () => state.neighbor.met > 0,
+      count: () => (E.neighborHome(state) ? 'Sudah menetap' : `Disapa ${state.neighbor.met} kali`), body: () => neighborPage(),
+    },
     tamu: {
       title: 'Buku tamu', art: () => icon('tamu'), open: () => state.floors >= 2,
       count: () => (state.rating.count ? `${starText(E.rating(state))} dari 5 bintang` : 'Belum ada ulasan'), body: () => reviewList(),
@@ -805,6 +836,20 @@
     if (!p) return `<figure class="shut" data-key="${m.id}"><span class="polaroid"><span class="mini">${icon('kamera')}</span></span><b>???</b><figcaption>${m.how}</figcaption></figure>`;
     return `<figure data-key="${m.id}ok">${photoHTML(m.id)}<b>${m.name}</b><figcaption>${p.name}, hari ${p.day}. ${photoLines[m.id]}</figcaption></figure>`;
   }).join('')}</div>`;
+
+  const napHTML = (id, type) => `<span class="napcard">${napArt(id, type, true)}</span>`;
+  const napList = () => `<p class="note">Kadang ada yang ketiduran di ruang sebelah kiri. Tap untuk menyelimutinya.</p><div class="photos">${E.NAPS.map((n) => {
+    const p = state.naps[n.id];
+    if (!p) return `<figure class="shut" data-key="${n.id}"><span class="napcard">${icon('mager')}</span><b>???</b><figcaption>${n.floor <= state.floors ? `Di ${E.FLOORS[n.floor].name}` : `Bangun lantai ${n.floor} dulu`}</figcaption></figure>`;
+    return `<figure data-key="${n.id}ok">${napHTML(n.id, p.type)}<b>${n.name}</b><figcaption>${napLines[n.id]}</figcaption></figure>`;
+  }).join('')}</div>`;
+
+  function neighborPage() {
+    const n = state.neighbor;
+    const home = E.neighborHome(state);
+    return `<div class="center">${art('pal', 'neighbor', neighborLook(n.met))}<p><b>${E.NEIGHBOR.name}</b></p><p>${home ? 'Resminya masih tetangga. Tidurnya di sini.' : 'Lewat sekali sehari di depan hotel. Sapa terus, lama-lama dia betah.'}</p></div>
+      <h3>Catatan pertemuan</h3><ol class="meets">${neighborLines.map((text, i) => `<li${i < n.met ? '' : ' class="shut"'}>${i < n.met ? text : '???'}</li>`).join('')}</ol>`;
+  }
 
   const placeOf = (id) => E.POSTCARDS.find((c) => c.id === id).place;
   const postcardHTML = (id, type) => `<span class="mailcard">${art('place-art', 'place', placeOf(id), id.slice(-1))}${catSVG(type, { mood: 'happy', still: true })}</span>`;
@@ -1058,6 +1103,8 @@
         + bookRow(catSVG('siam', { still: true }), `Album: ${E.albumCount(state)} dari ${E.CATS.length}`, 'Tiap jenis masuk album setelah pertama kali pulang.')
         + bookRow(stickerArt(null), `Stiker: ${E.stickerCount(state)} dari ${E.STICKERS.length}`, `Didapat dari hal hebat dan hal konyol. Tiap ${E.ORNAMENTS[0].at} stiker membuka satu hiasan menara.`)
         + bookRow(icon('kamera'), `Foto kenangan: ${Object.keys(state.photos).length} dari ${E.MOMENTS.length}`, `Kamera muncul ${E.SNAP.time} detik saat ada momen lucu. Tap sebelum hilang.`)
+        + bookRow(catSVG('oren', { pose: 'sleep', still: true }), `Kucing ketiduran: ${Object.keys(state.naps).length} dari ${E.NAPS.length}`, 'Kadang ada yang tidur di ruang sebelah kiri. Tap untuk menyelimuti.')
+        + bookRow(art('pal still', 'neighbor', 'lirik'), 'Kucing tetangga', `Lewat sekali sehari di depan hotel. Setelah ${E.NEIGHBOR.friends} kali disapa dia menetap.`)
         + bookRow(icon('tamu'), 'Buku tamu', 'Sebagian tamu menulis ulasan. Bintangnya hanya untuk hiburan, tidak mengubah bayaran.')
         + '<h3>Jenis kucing, hati yang dibutuhkan, dan bayarannya</h3>'
         + `<div class="kinds">${E.CATS.map((c) => `<div>${catSVG(c.id, { still: true })}<b>${c.name}</b><span>${icon('heart')} ${fmt(c.hearts)}</span><span>${price(c.pay)}</span></div>`).join('')}</div>`,
@@ -1659,6 +1706,8 @@
       } else if (e.type === 'trip') toast(`${e.name} pergi liburan. Besok pulang.`, 'obrolan');
       else if (e.type === 'mail') toast(`Ada kartu pos dari ${e.name}`, 'kabar');
       else if (e.type === 'snap') $('live').textContent = `Ada momen lucu di kamar ${e.roomId}. Tap kameranya.`;
+      else if (e.type === 'nap') toast(`Ada yang ketiduran di ${E.FLOORS[e.floor].name}. Tap untuk menyelimuti.`, 'obrolan');
+      else if (e.type === 'neighbor') toast(e.met ? `${E.NEIGHBOR.name} lewat lagi. Sapa, yuk.` : 'Ada kucing tetangga lewat di depan. Coba sapa.', 'obrolan');
       else if (e.type === 'sticker') {
         if (e.count === 1 || e.ornament) celebrate({ ...e, kind: 'sticker' }, BILL_TIME);
         else toast(`Stiker baru di Album: ${E.STICKERS.find((x) => x.id === e.id).name}`, 'kabar');
@@ -1815,6 +1864,28 @@
       if (!attempt(result, el)) return;
       play('buy');
       celebrate({ ...result, kind: 'postcard' });
+      save();
+    },
+    nap(id, el) {
+      const result = E.tuckIn(state);
+      if (!attempt(result, el)) return;
+      play('care');
+      floatFrom(el, `${icon('heart')}+${result.hearts}`);
+      if (result.first) celebrate({ kind: 'nap', id: result.id, type: result.type, count: result.count });
+      save();
+    },
+    neighbor(id, el) {
+      const result = E.greetNeighbor(state);
+      if (!attempt(result, el)) return;
+      play(result.gift === undefined ? 'care' : 'coin');
+      if (result.purr) { floatFrom(el, 'Prrr'); return; }
+      if (result.gift !== undefined) {
+        floatFrom(el, `${icon('coin')}+${fmt(result.coins)}`);
+        toast(giftLines[result.gift], 'kabar');
+      } else {
+        floatFrom(el, `${icon('heart')}+${result.hearts}`);
+        if (result.home) celebrate({ kind: 'neighbor' }); else toast(neighborLines[result.met - 1], 'kabar');
+      }
       save();
     },
     snap(id, el) {

@@ -1945,3 +1945,79 @@ test('tamu di lobi cukup sabar, dan lebih sabar lagi saat semua kamar penuh', ()
   E.tick(s, 0.2, () => 0.5);
   assert.ok(s.queue[0].maxPatience >= 90);
 });
+
+const reload = (s) => E.restore(JSON.stringify(E.toSave(s, NOW)), NOW);
+
+test('kucing ketiduran: semua tempat bisa ditemukan, satu tap, dan bangun sendiri tanpa hukuman', () => {
+  assert.deepEqual(Object.keys(Stories.napLines), E.NAPS.map((n) => n.id));
+  Object.values(Stories.napLines).forEach((text) => assert.ok(text.length <= 100 && !/[<>&"]/.test(text), text));
+  const rng = E.makeRng(3);
+  const s = hotel(E.MAX_FLOORS);
+  E.NAPS.forEach((_, i) => {
+    s.event = null;
+    s.nextNap = 0;
+    const e = E.tick(s, 0.1, rng).find((x) => x.type === 'nap');
+    assert.equal(E.NAPS.find((n) => n.id === e.id).floor, e.floor);
+    assert.deepEqual(reload(s).naps, s.naps);
+    const hearts = s.hearts;
+    const r = E.tuckIn(s);
+    assert.deepEqual([r.first, r.count, s.hearts - hearts], [true, i + 1, E.NAP.hearts], 'tempat baru didahulukan');
+    assert.equal(E.tuckIn(s).ok, false, 'tap ganda tidak menambah hati');
+    s.nap.left = 0.01;
+    E.tick(s, 0.1, rng);
+    assert.equal(s.nap, null);
+  });
+  s.nextNap = 0;
+  E.tick(s, 0.1, rng);
+  assert.equal(E.tuckIn(s).first, false);
+  s.nap = { id: 'pot', type: 'oren', left: 0.01, warm: false };
+  const { hearts, coins } = s;
+  s.rooms.forEach((r) => { r.cat = null; });
+  E.tick(s, 0.1, rng);
+  assert.deepEqual([s.nap, s.hearts, s.coins], [null, hearts, coins], 'terlewat tidak apa-apa');
+  const low = hotel(1);
+  low.nextNap = 0;
+  E.tick(low, 1, rng);
+  assert.equal(low.nap, null, 'belum muncul di lantai 1');
+});
+
+test('kucing tetangga: sekali sehari, menetap setelah cukup disapa, lalu satu hadiah tiap pagi', () => {
+  assert.equal(Stories.neighborLines.length, E.NEIGHBOR.friends);
+  assert.equal(Stories.giftLines.length, E.NEIGHBOR.gifts);
+  Stories.neighborLines.concat(Stories.giftLines).forEach((text) => assert.ok(text.length <= 100 && !/[<>&"]/.test(text), text));
+  const s = hotel(1, { t: 60 });
+  const seen = () => E.tick(s, 0.1, calm).some((e) => e.type === 'neighbor');
+  assert.equal(seen(), false, 'hari pertama belum');
+  assert.equal(E.greetNeighbor(s).ok, false);
+  for (let day = 1; day <= E.NEIGHBOR.friends; day++) {
+    s.t = day * E.DAY_LENGTH + E.NEIGHBOR.at + 1;
+    assert.equal(seen(), true);
+    assert.equal(seen(), false);
+    assert.deepEqual(reload(s).neighbor, s.neighbor);
+    const r = E.greetNeighbor(s);
+    assert.deepEqual([r.met, r.home], [day, day === E.NEIGHBOR.friends]);
+    if (!r.home) assert.equal(E.greetNeighbor(s).ok, false, 'tap ganda tidak dihitung');
+    E.tick(s, E.NEIGHBOR.bye + 1, calm);
+    assert.equal(s.neighbor.left, 0);
+    assert.equal(seen(), false, 'sekali sehari');
+  }
+  assert.ok(E.neighborHome(s) && !E.giftReady(s));
+  assert.deepEqual(E.greetNeighbor(s), { ok: true, purr: true });
+  s.t += E.DAY_LENGTH;
+  const coins = s.coins;
+  assert.ok(E.giftReady(reload(s)));
+  assert.equal(E.greetNeighbor(s).gift, 0);
+  assert.ok(s.coins > coins);
+  assert.deepEqual(E.greetNeighbor(s), { ok: true, purr: true });
+});
+
+test('kucing ketiduran dan tetangga: simpanan lama dan rusak tetap terbuka', () => {
+  const raw = E.toSave(hotel(2), NOW);
+  ['naps', 'nap', 'nextNap', 'neighbor'].forEach((k) => delete raw[k]);
+  const old = E.restore(raw, NOW);
+  assert.deepEqual([old.naps, old.nap, old.neighbor.met], [{}, null, 0]);
+  const bad = E.restore({ ...raw, naps: { pot: { type: 'kunang' }, bak: { type: 'oren', day: 1 }, panci: { type: 'oren', day: 'x' }, constructor: 1 }, nap: { id: '<b>' }, neighbor: { met: 1e9, day: 1e9, left: 'a', gifts: -4 } }, NOW);
+  assert.deepEqual(Object.keys(bad.naps), ['panci'], 'lantai 3 belum ada dan jenis rahasia ditolak');
+  assert.deepEqual([bad.nap, bad.neighbor.met, bad.neighbor.gifts, bad.neighbor.left], [null, E.NEIGHBOR.friends, 0, 0]);
+  assert.ok(bad.neighbor.day <= E.shiftDay(bad));
+});

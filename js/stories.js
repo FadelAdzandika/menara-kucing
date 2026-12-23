@@ -145,5 +145,25 @@
     bulan3: 'Dari sini hotelmu kelihatan kecil. Aku melambai. Kamu tidak balas. Tidak apa-apa.',
   };
 
-  return { postcards, photoLines, tales, clues, reveals, reviews };
+  // Keterangan tiap tempat tidur aneh (NAPS di engine.js).
+  const napLines = {
+    pot: 'Disiram tiap pagi. Tumbuhnya ke samping.', laci: 'Kunci kamar 2A ada di bawahnya. Semoga tidak ada yang butuh.',
+    panci: 'Tenang, kompornya mati. Kokinya yang panik.', karung: 'Beratnya bertambah empat kilo. Tidak ada yang curiga.',
+    bak: 'Mandi boleh, asal tidak pakai air.', handuk: 'Lembut, hangat, dan mendengkur. Tamu minta yang ini lagi.',
+    bola: 'Satu bola ini napasnya teratur sekali.', perosotan: 'Meluncur setengah jalan, lalu lupa mau ke mana.',
+    timbangan: 'Angkanya tidak dibaca. Demi perasaan semua pihak.', tas: 'Pasien pertama hari ini. Keluhannya: mengantuk.',
+  };
+
+  // Kucing tetangga (NEIGHBOR di engine.js): satu kalimat tiap kali disapa, lalu hadiah paginya.
+  const neighborLines = [
+    'Dia melirik sebentar, lalu pura-pura membaca tiang listrik.', 'Kali ini dia mengangguk. Sedikit. Mungkin cuma pegal.',
+    'Katanya cuma kebetulan lewat. Tiga hari berturut-turut.', 'Dia duduk di depan pintu. Bukan menunggu kamu, katanya.',
+    'Dia membawa bantal sendiri. Untuk jaga-jaga.', 'Katanya cuma mau numpang duduk. Kopernya empat.',
+  ];
+  const giftLines = [
+    'Sandal sebelah kiri. Yang kanan menyusul.', 'Daun paling bagus sekompleks.', 'Tutup botol antik, umur dua hari.',
+    'Koran kemarin. Beritanya masih hangat, tadi dia tiduri.', 'Batu. Katanya mirip kamu.', 'Kaus kaki tetangga sebelah. Jangan bilang siapa-siapa.',
+  ];
+
+  return { napLines, neighborLines, giftLines, postcards, photoLines, tales, clues, reveals, reviews };
 });
