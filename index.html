@@ -8,10 +8,12 @@
 <meta name="claude:search" content="Menara Meong is a casual mobile idle and tycoon game about running a cat hotel in an old Indonesian shophouse. Check in cats with different traits, feed, bathe and play with them, then spend coins and hearts on rooms, floors and staff. It has eight cat breeds to collect, random events, short missions and offline earnings. Teks dalam bahasa Indonesia, dimainkan dengan satu jempol.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#12575b">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/180.png">
+<meta name="apple-mobile-web-app-title" content="Menara Meong">
 <style>
+@font-face { font-family: "Bungee"; font-weight: 400; font-display: swap; src: url("fonts/bungee.woff2") format("woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 500 800; font-display: swap; src: url("fonts/plus-jakarta-sans.woff2") format("woff2"); }
 /* Ide layout: penampang ruko tua. Papan nama dan jemuran di atap, kamar bertegel di tengah, lobi jadi teras di bawah jempol. */
 :root {
   color-scheme: light;
@@ -68,7 +70,13 @@ b, strong { font-weight: 800; }
 .meter .num { font-size: 17px; line-height: 1; white-space: nowrap; }
 .meter small { display: block; font-size: 11px; font-weight: 700; color: #b9e4e0; white-space: nowrap; line-height: 1.2; }
 .meter .num i { font-style: normal; font-size: 13px; color: #b9e4e0; }
-#coins { flex: none; min-width: 98px; }
+.balance { flex: none; min-width: 98px; flex-direction: column; justify-content: center; gap: 0; padding: 0 6px; }
+#coins, #clock { display: flex; align-items: center; align-self: stretch; gap: 5px; }
+#coins .ico { width: 21px; height: 21px; }
+#clock { justify-content: center; gap: 3px; font-variant-numeric: tabular-nums; pointer-events: none; }
+#clock svg { width: 14px; height: 14px; color: #ffe18b; }
+#clock .moon, [data-waktu="malam"] #clock .sun { display: none; }
+[data-waktu="malam"] #clock .moon { display: block; }
 #hearts { flex: 1; }
 .icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 9px; color: #fff; }
 .icon-btn .ico { width: 26px; height: 26px; }
@@ -98,10 +106,24 @@ b, strong { font-weight: 800; }
 .mission.done.top .side .num { color: #fff; }
 
 /* ---------- Panggung dan menara ---------- */
-#stage { position: relative; flex: 1; min-height: 0; background: var(--rumput); }
+#stage { position: relative; flex: 1; min-height: 0; background: var(--rumput); transition: background-color 1.4s; }
 .sky { position: absolute; inset: 0; overflow: hidden; }
 .sky svg { position: absolute; left: 0; top: 0; width: 100%; height: 520px; }
 .sky .art-clouds { height: auto; }
+.sky, .art-lit, .art-dusk { pointer-events: none; }
+#stage { --sky: #a5dfe2; --haze: #ffebbf; --sun: #fff1ab; --cloud: #fffcef; --town: #ffc577; --tint: .1; --road: #727e8c; }
+[data-waktu="siang"] #stage { --sky: #65c9f3; --haze: #b7ebec; --sun: #ffe062; --cloud: #fff; --tint: 0; --road: #62728a; }
+[data-waktu="sore"] #stage { --sky: #e88892; --haze: #ffd08b; --sun: #ffdd83; --cloud: #ffd8b9; --town: #a44267; --tint: .35; --road: #705770; --rumput: #966b78; }
+[data-waktu="malam"] #stage { --sky: #202c60; --haze: #57518a; --cloud: #747ab0; --town: #101846; --tint: .73; --road: #253150; --rumput: #213455; --light: 1; }
+.art-lit { opacity: 0; }
+#stage .art-lit { opacity: var(--light, 0); }
+#stage .art-dusk { opacity: var(--tint); }
+#stage :is(.art-lit, .art-dusk, .art-day, .art-sun, .art-weather, .art-clouds g) { transition: opacity 1.4s, fill 1.4s, transform 1.4s; }
+[data-waktu="siang"] .art-sun { transform: translate(60px,-13px); }
+[data-waktu="sore"] .art-sun { transform: translate(18px,15px); }
+[data-waktu="malam"] .art-day { opacity: 0; }
+[data-waktu="malam"] .art-clouds g { opacity: .42; }
+#stage .bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0, #fff8a46b, #ffab3e33 58%, #98405040); opacity: var(--light, 0); transition: opacity 1.4s; pointer-events: none; }
 #scroll { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
 #scroll::-webkit-scrollbar { display: none; }
 #tower { min-height: 100%; display: flex; flex-direction: column; padding: 10px 10px 0; }
@@ -514,7 +536,16 @@ div.issue { display: flex; align-items: center; gap: 10px; }
 <div id="app">
   <h1 class="sr">Menara Meong</h1>
   <header class="hud" id="hud">
-    <div class="meter" id="coins"></div>
+    <div class="meter balance">
+      <div id="coins"></div>
+      <small id="clock" aria-live="off">
+        <svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
+          <g class="sun"><circle cx="8" cy="8" r="4"/><path d="M8 1v1M8 14v1M1 8h1M14 8h1M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></g>
+          <path class="moon" d="M9 1a7 7 0 1 0 6 9A7 7 0 0 1 9 1"/>
+        </svg>
+        <span id="clock-text"></span>
+      </small>
+    </div>
     <div class="meter" id="hearts"></div>
     <button class="icon-btn" id="help" data-act="book" aria-label="Buku Panduan"></button>
     <button class="icon-btn" id="menu" data-act="sheet" data-id="menu" aria-label="Pengaturan"></button>
@@ -553,5 +584,6 @@ div.issue { display: flex; align-items: center; gap: 10px; }
 <script src="js/engine.js"></script>
 <script src="js/art.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/offline.js"></script>
 </body>
 </html>

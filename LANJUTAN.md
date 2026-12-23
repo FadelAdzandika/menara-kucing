@@ -8,7 +8,7 @@ Diperbarui 23 Desember 2026.
 - Belum: coba di HP sungguhan, lalu unggah ke Vercel
 
 ## Berikutnya (tahap 2)
-1. Waktu: tanggal dan jam di atas menara, 1 hari sekitar 6 menit main, pagi/siang/sore/malam, lampu menyala, tamu malam berbeda
+1. Selesai: waktu (jam di bawah koin, pagi/siang/sore/malam, lampu, tamu malam). Dihitung dari `s.t`, tidak menambah isi simpanan
 2. Cerita langganan: satu cerita pendek tiap naik tingkat akrab, bisa dibaca ulang di Album
 3. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
 4. Buku tamu: ulasan lucu berbintang sesuai kejadian, di Album
@@ -16,10 +16,14 @@ Diperbarui 23 Desember 2026.
 6. Kucingku sendiri: nama, bentuk, dan warna; langsung jadi langganan
 7. Kartu pamer: satu gambar untuk dibagikan
 
+## Main tanpa internet
+Selesai: `sw.js` menyimpan seluruh game di perangkat setelah dibuka sekali lewat alamat web. Font sudah ada di `fonts/`.
+Setiap kali isi game berubah, jalankan `node --test tests/offline.test.js` dan ganti `VERSION` di `sw.js` dengan nilai yang diminta. Kalau lupa, pemain lama tidak mendapat versi baru.
+
 ## Aturan yang dijaga
 - Simpanan ada di localStorage `menara-meong-v1` dengan `VERSION = 1`. Simpanan lama harus selalu bisa dibuka; semua data masuk lewat `restore()`.
 - Jangan menambah tombol tetap di layar utama. Fitur baru dikenalkan satu per satu.
 - Angka di buku panduan diambil dari konstanta engine.
 - Teks dari pemain (nama hotel, nama kucing) wajib di-escape dan divalidasi.
-- Tanpa `alert`, `confirm`, `prompt`, atau sumber eksternal baru selain font.
+- Tanpa `alert`, `confirm`, `prompt`, atau sumber eksternal, termasuk font.
 - Target sentuh minimal 44px, tanpa scroll horizontal di 360x640 dan 390x844.

@@ -189,6 +189,12 @@
   }
 
   function renderHud() {
+    const { day, hour, minute, phase } = E.clock(state);
+    const app = $('app');
+    if (app.dataset.waktu !== phase) app.dataset.waktu = phase;
+    const clock = $('clock-text');
+    const time = `Hari ${day} · ${String(hour).padStart(2, '0')}.${String(minute).padStart(2, '0')}`;
+    if (clock.textContent !== time) clock.textContent = time;
     patch($('coins'), `${icon('coin')}<div><span class="sr">Koin</span><span class="num">${fmtShort(state.coins)}</span></div>`);
     const goal = E.nextGoal(state);
     const count = goal ? `${fmtShort(state.hearts)}<i>/${fmt(goal.at)}</i>` : fmtShort(state.hearts);
@@ -532,6 +538,13 @@
     return `<div class="issue"><p><b>${cause.text}.</b> ${why}</p><button class="btn${off ? ' off' : ''}" data-act="${act}" data-id="${room.id}"${need ? ` data-need="${need}"` : ''}${off ? ' aria-disabled="true"' : ''}>${label}</button></div>`;
   }
 
+  /** Keterangan main tanpa internet, hanya di alamat web yang gamenya sudah tersimpan utuh (lihat offline.js). */
+  function offlineRow() {
+    const o = window.Offline;
+    if (!o || !o.ready) return '';
+    return `<div class="row"><div class="body"><b>Siap tanpa internet</b><span>${o.installed ? 'Game tersimpan di perangkat ini' : 'Supaya mudah dibuka, pasang dari menu browser: Instal aplikasi atau Tambah ke Layar Utama. Di iPhone, bawa progresmu dengan Pindahkan.'}</span></div></div>`;
+  }
+
   const SHEETS = {
     bangun() {
       if (!sheet.order) sheet.order = buildOrder();
@@ -562,9 +575,10 @@
       if (friends) return ['Album', tabs + friendList()];
       const cards = E.CATS.map((c) => {
         const visits = state.album[c.id];
+        const night = c.night ? '<span class="count">Sering datang malam</span>' : '';
         const open = state.hearts >= c.hearts;
-        if (!visits) return `<div class="stamp unknown" data-key="${c.id}"><div class="pic">${catSVG(c.id, { still: true })}</div><b>???</b><span class="count">${open ? 'Sudah bisa datang' : `Datang mulai ${fmt(c.hearts)} hati`}</span></div>`;
-        return `<div class="stamp" data-key="${c.id}ok"><div class="pic">${catSVG(c.id, { mood: 'happy' })}</div><b>${c.name}</b><span class="count">${fmt(visits)} kali menginap</span><span class="likes">${icon('heart')} ${E.getDecor(c.like).name}</span>${c.blurb}</div>`;
+        if (!visits) return `<div class="stamp unknown" data-key="${c.id}"><div class="pic">${catSVG(c.id, { still: true })}</div><b>???</b><span class="count">${open ? 'Sudah bisa datang' : `Datang mulai ${fmt(c.hearts)} hati`}</span>${night}</div>`;
+        return `<div class="stamp" data-key="${c.id}ok"><div class="pic">${catSVG(c.id, { mood: 'happy' })}</div><b>${c.name}</b><span class="count">${fmt(visits)} kali menginap</span><span class="likes">${icon('heart')} ${E.getDecor(c.like).name}</span>${night}${c.blurb}</div>`;
       });
       return ['Album', `${tabs}<div class="stamps">${cards.join('')}</div>`];
     },
@@ -625,7 +639,7 @@
         <div class="row"><div class="body"><b>Suara</b><span>${state.mute ? 'Sedang mati' : 'Sedang menyala'}</span></div><button class="btn plain" data-act="mute">${state.mute ? 'Nyalakan suara' : 'Matikan suara'}</button></div>
         <div class="row"><div class="body"><b>Tips saat main</b><span>${state.tips ? 'Kartu singkat saat ada hal baru' : 'Sedang mati'}</span></div><button class="btn plain" data-act="tips">${state.tips ? 'Matikan tips' : 'Nyalakan tips'}</button></div>
         <div class="row"><div class="body"><b>Panduan awal</b><span>Mulai dari nol, semua tips juga muncul lagi. Hotelmu tetap aman.</span></div><button class="btn plain" data-act="replay">Ulangi panduan</button></div>
-        <h3>Simpanan</h3><div class="row"><div class="body"><b>${saveOk ? 'Tersimpan otomatis' : 'Tidak bisa menyimpan'}</b><span>${saveOk ? 'Di browser perangkat ini' : 'Browser memblokir penyimpanan. Salin kodenya sebelum keluar.'}</span></div><button class="btn plain" data-act="sheet" data-id="pindah">Pindahkan</button></div>
+        <h3>Simpanan</h3><div class="row"><div class="body"><b>${saveOk ? 'Tersimpan otomatis' : 'Tidak bisa menyimpan'}</b><span>${saveOk ? 'Di browser perangkat ini' : 'Browser memblokir penyimpanan. Salin kodenya sebelum keluar.'}</span></div><button class="btn plain" data-act="sheet" data-id="pindah">Pindahkan</button></div>${offlineRow()}
         <div class="actions"><button class="btn plain" data-act="sheet" data-id="reset">Mulai dari awal</button></div>`];
     },
 

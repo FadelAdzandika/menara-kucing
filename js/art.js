@@ -201,6 +201,9 @@
       path('M0 0H'+w+'v4H0ZM0 117H'+w+'v3H0Z',deep)+
       shade('M0 93H'+w+'v2H0Z');
   }
+  function glow(x,y,r){
+    return anim(dot(x,y,r*3,'#ffbf48',' opacity=".18"')+dot(x,y,r*1.8,'#ffe269',' opacity=".4"')+dot(x,y,r,'#fffbbb'),'lit');
+  }
   function windowArt(f){
     const [,panel,trim,deep]=paints[f];
     return shade('M9 66V44C9 21 44 21 44 44V66Z')+
@@ -208,6 +211,7 @@
       path('M14 59V42a11 11 0 0 1 22 0V59Z','#98dada')+
       path('M14 47q8-8 15-3l7-2v14H14Z','#edfff5')+
       path('M14 57q4-12 12-4 3-7 10-5v10H14Z','#73af8a')+
+      anim(path('M14 59V42a11 11 0 0 1 22 0V59Z','#434579')+dot(30,39,2,'#fff6aa')+dot(19,49,1,'#fff6aa'),'lit')+
       line('M25 31v27M14 44h22',milk,2.6)+
       outlined(box(6,58,38,5,1.8,milk)+path('M7 38L12 36V57H7Z',trim),deep,1.6)+
       line('M9 41v12',panel,1.5)+light('M13 64L36 64L62 94H39Z',.24);
@@ -313,7 +317,7 @@
       repeat(3,i=>move(path('M0-4L3 0L0 4L-3 0Z',trim,' opacity=".24"'),'translate('+(52+i*26)+' 43)'))+
       (l===5||deco.dinding?'':anim(line('M130 8V31',deep,1.8)+dot(130,38,13,'#fff9cd',' opacity=".54"')+
       outlined(dot(130,40,4,'#fff6a6')+path('M121 38Q123 29 130 29T139 38Z',gold),wood,1.6)+
-      light('M125 44L118 59H142L135 44Z',.32),'lamp'))+(deco.lantai?rugs[deco.lantai].lay+rugEdge:'')+
+      light('M125 44L118 59H142L135 44Z',.32)+glow(130,41,4),'lamp'))+(deco.lantai?rugs[deco.lantai].lay+rugEdge:'')+
       (l<5&&deco.dinding?hung(deco.dinding):'')+bed(l)+(l===5&&deco.dinding?hung(deco.dinding):'')+(deco.pojok?placed(deco.pojok):'');
     const result=svg('room',150,120,s,'xMidYMax slice',' data-level="'+l+'" data-floor="'+f+'"');
     cache.set(key,result);return result;
@@ -381,6 +385,7 @@
         line('M43 42v16M35 50h16',coral,6)+line('M59 77h4M61 75v4',coral,2)+
         line('M18 90h50','#a3efe0',2)+line('M71 37q8 12 0 31',trim,3);
     }
+    s+=glow(10,36,3)+glow(76,36,3);
     if(f>1)s+=repeat(3,i=>dot(34+i*9,114,2.6,i<l?deep:milk));
     const result=svg('facility',86,120,s,'xMidYMax slice',' data-floor="'+f+'" data-level="'+l+'"');
     cache.set(key,result);return result;
@@ -415,6 +420,7 @@
       dot(171,49,3,milk)+dot(199,49,3,milk)+line('M178 52q3 5 7 0 4 5 7 0',milk,2.5)+
       path('M181 46h8l-4 5Z',sun)+
       line('M162 49l-9-3M162 54l-9 1M208 49l9-3M208 54l9 1',milk,2)+
+      glow(31,98,6)+glow(339,98,6)+repeat(6,i=>glow([79,104,129,241,266,291][i],52,2.2))+
       '<text x="185" y="82" text-anchor="middle" font-family="Bungee,Arial Black,Segoe UI,sans-serif" font-weight="900" font-size="22" textLength="209" lengthAdjust="spacingAndGlyphs" fill="#ffeb9d" stroke="#702b36" stroke-width="3" paint-order="stroke">MENARA MEONG</text>';
     return svg('roof',370,112,s,'xMidYMax meet');
   }
@@ -431,42 +437,59 @@
       line('M285 68h11',milk,4)+pot(323,70,1.05),'none');
   }
   function sky() {
+    const heights=[9,33,22,-15,13,45,5,17,-21,22,16,40,12,22,0];
+    let windows='';
     const skyline=repeat(15,i=>{
-      const y=294+[9,33,22,-15,13,45,5,17,-21,22,16,40,12,22,0][i];
+      const y=294+heights[i];
+      // Jendela yang lebih rendah tertutup pohon dan atap warung.
+      if(y<310)windows+=move(line((i%3?'M7 8v5':'M17 8v5')+(y<297?'M17 21v5':''),'#ffdf88',4),'translate('+i*26+' '+y+')');
       return move(path('M0 0h26v100H0Z',i%2?'#94c6bd':'#a5cec2')+line('M7 8v5m10-5v5M7 21v5m10-5v5','#c7dfcf',4),'translate('+i*26+' '+y+')');
     });
     const village=repeat(6,i=>move(path('M0 0h70v73H0Z','#e9d8ad')+path('M-6 1L11-18H55L75 1Z','#c58767')+
       line('M11 16v18m17-18v18m25-18v18','#7da79b',10),'translate('+(i*70-14)+' '+(352+i%3*12)+')'));
     const tree=path('M0 20Q-34 13-19-13Q-21-34 3-34Q21-48 29-21Q55-6 32 17Z','#77ad84')+path('M-16-12Q-9-34 5-27Q22-39 27-17L13-21L-5-9Z','#a5c87c')+line('M9-4v64M-3-3L8 9L24-4','#689474',4);
+    const sign='<text x="47" y="39" fill="#ffecb3" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" font-weight="bold">WARUNG</text>';
     return svg('sky',390,520,
-      path('M0 0H390V520H0Z','#a5dfe2')+path('M0 167Q165 126 390 165V520H0Z','#beeaDF')+
-      path('M0 220Q100 202 390 243V520H0Z','#daefcf')+dot(78,57,41,'#feefaa',' opacity=".5"')+dot(78,57,30,'#ffefaa')+
+      path('M0 0H390V520H0Z','var(--sky)',' class="art-weather"')+
+      path('M0 100Q165 50 390 94V520H0Z','var(--haze)',' class="art-weather"')+
+      anim(repeat(31,i=>{
+        const x=9+i*97%374,y=6+(i*37+i*i*3)%91;
+        if(Math.hypot(x-94,y-35)<31)return "";
+        return i%4?dot(x,y,1.4,milk):move(path('M0-5L1-1L4 0L1 1L0 5L-1 1L-4 0L-1-1Z',milk),'translate('+x+' '+y+')');
+      })+dot(94,35,31,milk,' opacity=".12"')+path('M101 12A23 23 0 1 0 116 44A22 22 0 0 1 101 12Z','#fff3b3'),'lit')+
+      anim(anim(dot(93,41,36,'#fff4ab',' opacity=".45"')+dot(93,41,25,'var(--sun)',' class="art-weather"'),'sun')+
       line('M135 73q6-5 12 2 3-7 11-5M161 61q4-4 9 1 3-5 8-4M207 78q5-5 10 2 4-7 10-5','#649fa4',2.2)+
       move(line('M298 100Q277 129 299 152T288 202','#739b94',1.5)+
       outlined(path('M302 47l23 22-27 34-19-35Z','#e26859')+path('M302 47l-4 56-19-35Z',gold),'#634e50',1.8)+
-      line('M279 68l46 1','#634e50',1.6)+path('M282 122l8 5 9-5-1 12-8-5-8 4Z',coral),'translate(38 -15) scale(.72)')+
+      line('M279 68l46 1','#634e50',1.6)+path('M282 122l8 5 9-5-1 12-8-5-8 4Z',coral),'translate(38 -15) scale(.72)'),'day')+
       move(path('M0 309Q80 264 185 306Q330 242 390 290V720H0Z','#a0cdbd')+
       skyline+village+repeat(7,i=>move(tree,'translate('+(i*65-6)+' '+(363+i%3*17)+') scale(1.18)'))+
       path('M0 412H390V720H0Z','#75a87e')+
       path('M0 394Q89 374 195 390Q313 404 390 390V434H0Z','#85b18b')+
       move(outlined(box(0,0,96,73,2,'#f8daa3')+box(12,18,69,44,2,'#48817a')+path('M-6 22L5-4H93L102 22Z','#dc6650'),'#876356',2)+
       line('M15 1L9 19M38 1L36 19M61 1L63 19M83 1L89 19',milk,10)+
-      '<text x="47" y="39" fill="#ffecb3" font-size="12" font-family="Arial,sans-serif" text-anchor="middle" font-weight="bold">WARUNG</text>'+box(7,59,82,5,1,'#ad6646')+box(15,50,12,9,2,'#ffd879')+box(30,46,6,13,2,'#e38b6b')+path('M60 53H78Q78 60 69 59Q60 60 60 53',milk),'translate(101 335) scale(.85)')+
+      sign+box(7,59,82,5,1,'#ad6646')+box(15,50,12,9,2,'#ffd879')+box(30,46,6,13,2,'#e38b6b')+path('M60 53H78Q78 60 69 59Q60 60 60 53',milk),'translate(101 335) scale(.85)')+
       path('M76 400Q71 390 86 389Q93 374 102 390Q114 387 117 400ZM168 400Q161 389 174 387Q190 373 192 390Q204 390 203 400Z','#70a476')+
-      move(tree,'translate(357 405) scale(1.45)'),'translate(0 -196)'),'xMidYMin slice');
+      move(tree,'translate(357 405) scale(1.45)')+
+      anim(path('M0 309Q80 264 185 306Q330 242 390 290V720H0Z','var(--town)',' class="art-weather"')+
+        repeat(15,i=>box(i*26,294+heights[i],26,80,0,'var(--town)',' class="art-weather"')),'dusk')+
+      anim(windows+move(line('M15 25h62','#ffcd6e',3)+glow(16,27,3)+glow(76,27,3)+
+        sign,'translate(101 335) scale(.85)'),'lit'),'translate(0 -196)'),'xMidYMin slice');
   }
   /** Awan terpisah dari langit: yang bergerak hanya lapisan ini, langitnya tidak digambar ulang. */
   function clouds(){
     const cloud='M0 0Q-3-12 14-13Q22-37 46-26Q65-24 64-12Q83-14 85 0Z';
     return svg('clouds',390,120,group(move(path(cloud),'translate(12 78) scale(1.1)')+move(path(cloud),'translate(172 41) scale(.62)')+
-      move(path(cloud),'translate(302 84) scale(1.1)'),'fill="#fffcef" opacity=".91"'),'xMidYMin slice');
+      move(path(cloud),'translate(302 84) scale(1.1)'),'fill="var(--cloud)" opacity=".91"'),'xMidYMin slice');
   }
   function street(){
-    return svg('street',390,26,path('M0 0H390V26H0Z','#727e8c')+path('M0 0H390V10H0Z','#dba47c')+
+    return svg('street',390,26,path('M0 0H390V26H0Z','var(--road)',' class="art-weather"')+path('M0 0H390V10H0Z','#dba47c')+
       line('M0 1H390M0 11H390',ink,2)+line('M0 4H390','#ffe5b6',3)+
       line(repeat(13,i=>'M'+(15+i*31)+' 3l-3 6'),'#956757',1.6)+
       line(repeat(6,i=>'M'+(29+62*i)+' 20h26'),'#f8e7bc',2.8)+
-      path('M8 18q3-7 10-3-4 6-10 3M325 14q3-3 9 1-2 5-9-1M366 21q5-7 11-3-3 5-11 3','#bdd27d'),'none');
+      path('M8 18q3-7 10-3-4 6-10 3M325 14q3-3 9 1-2 5-9-1M366 21q5-7 11-3-3 5-11 3','#bdd27d')+
+      anim(box(0,0,390,12,0,'var(--town)',' class="art-weather"'),'dusk')+
+      repeat(6,i=>glow(12+i*73,5,2.3)),'none');
   }
 
   const Art = { cat, room, front, decor, facility, roof, lot, sky, clouds, street };
