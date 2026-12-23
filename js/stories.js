@@ -165,5 +165,60 @@
     'Koran kemarin. Beritanya masih hangat, tadi dia tiduri.', 'Batu. Katanya mirip kamu.', 'Kaus kaki tetangga sebelah. Jangan bilang siapa-siapa.',
   ];
 
-  return { napLines, neighborLines, giftLines, postcards, photoLines, tales, clues, reveals, reviews };
+  // Drama antarlangganan (DRAMAS di engine.js). {a} dan {b} diganti nama pemerannya.
+  // scenes = tiga adegan; choices = dua tombol penutup; ends = kelanjutan tiap pilihan.
+  const dramas = {
+    ikan: {
+      scenes: ['Tiap pagi ada seekor ikan di depan kamar {b}. Pengirimnya misterius. {a} bersiul terlalu keras.',
+        '{b} membalas dengan setengah ikan. Setengahnya lagi dia makan. {a} menangis bahagia.',
+        '{a} ingin mengaku, tapi mulutnya penuh ikan. {b} menunggu dengan sabar.'],
+      choices: ['Beri tisu', 'Pura-pura lewat'],
+      ends: ['Mulut bersih, pengakuan lancar. Sekarang mereka makan ikan berdua. Satu piring, dua ekor.',
+        '{b} sudah tahu dari awal. Kumis {a} bau ikan sejak hari pertama.'],
+    },
+    bantal: {
+      scenes: ['Bantal {a} hilang. {b} tidur dengan dua bantal. Katanya bawaan lahir.',
+        '{a} membalas dengan mengambil selimut {b}. Sekarang satu kedinginan, satu pegal.',
+        'Bulu bantal beterbangan di lorong. Tidak ada yang ingat siapa yang mulai.'],
+      choices: ['Beri bantal ketiga', 'Ikut perang'],
+      ends: ['Bantal ketiga dipakai bersama. Bantal pertama dan kedua sekarang kesepian.',
+        'Kamu kalah telak. Mereka berdamai demi merayakan kemenangan.'],
+    },
+    surat: {
+      scenes: ['{b} mendapat surat: Kamu manis. Tertanda, bukan {a}.',
+        'Surat kedua datang. Ada cap kakinya. Ukurannya persis kaki {a}.',
+        'Surat ketiga: Temui aku di tangga. {a} sudah menunggu di sana dari kemarin.'],
+      choices: ['Antar {b} ke tangga', 'Balas suratnya'],
+      ends: ['Mereka duduk di tangga sampai pagi. Tamu lain terpaksa lewat jendela.',
+        'Balasannya: Kamu juga manis. {a} pingsan tiga menit, lalu minta dibacakan lagi.'],
+    },
+    jendela: {
+      scenes: ['Sinar matahari paling hangat ada di satu jendela. {a} dan {b} sama-sama merasa punya.',
+        'Mereka membuat jadwal. {a} dapat pagi. {b} dapat pagi juga. Jadwalnya gagal.',
+        'Hari ini mendung. Dua-duanya tetap berebut jendela, demi harga diri.'],
+      choices: ['Geser sofanya', 'Tunggu matahari'],
+      ends: ['Sofanya muat untuk dua ekor. Ternyata dari dulu juga muat.',
+        'Mataharinya muncul. Mereka sudah tertidur bertumpuk dan tidak melihatnya.'],
+    },
+    nyanyi: {
+      scenes: ['{a} bernyanyi jam dua pagi. {b} mengetuk tembok. {a} mengira itu irama.',
+        '{b} ikut bernyanyi supaya {a} berhenti. Malah jadi duet.',
+        'Besok mereka mau konser. Nama grupnya belum sepakat.'],
+      choices: ['Usul: Dua Meong', 'Usul: Tolong Tidur'],
+      ends: ['Dua Meong tampil semalam penuh. Penontonnya satu, dan dia terjebak di lift.',
+        'Tolong Tidur langsung terkenal. Semua penonton tertidur. Itu pujian.'],
+    },
+    kotak: {
+      scenes: ['Ada kardus kosong di lobi. {a} masuk duluan. {b} sudah ada di dalam.',
+        'Kardusnya dibagi dua dengan garis kapur. Ekor {b} melewati batas negara.',
+        'Kardusnya jebol. {a} dan {b} saling menatap. Hening sekali.'],
+      choices: ['Cari kardus baru', 'Tempel pakai lakban'],
+      ends: ['Kardus barunya lebih besar. Mereka tetap duduk berdesakan di pojok yang sama.',
+        'Lakbannya menempel di {a}, {b}, dan kamu. Sekarang kalian keluarga.'],
+    },
+  };
+  /** Teks drama dengan nama pemerannya. part: 1-3 = adegan, 'a' atau 'b' = penutup. */
+  function dramaLine(text, a, b) { return text.replace(/\{a\}/g, a).replace(/\{b\}/g, b); }
+
+  return { dramas, dramaLine, napLines, neighborLines, giftLines, postcards, photoLines, tales, clues, reveals, reviews };
 });

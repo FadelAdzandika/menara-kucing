@@ -21,6 +21,8 @@ Diperbarui 23 Desember 2026.
    - Selesai: animasi kucing (`idleRooms`, `reactCat`, `leaveRoom` di `js/ui.js`, gerak berulang di CSS). Hanya transform dan opacity; kelas `art-still` tetap diam
    - Selesai: tamu di lobi lebih sabar (`PATIENCE`, `FULL_PATIENCE` di `js/engine.js`)
    - Selesai: kucing ketiduran (`NAPS`, `tuckIn`) dan kucing tetangga Pak Kumis (`NEIGHBOR`, `greetNeighbor`). Keduanya hanya muncul di kolom fasilitas supaya tidak menutupi kamar; teksnya di `js/stories.js`
+   - Selesai: pesta di hari tanpa tema (`FESTS`, `festOffer`, `throwFest`) dan drama antarlangganan (`DRAMAS`, `readDrama`, `endDrama`; ceritanya di `dramas` pada `js/stories.js`)
+   - Selesai: minigame di tab Main (`GAMES`, `finishGame` di engine; aturan di `js/games.js`, layar di `js/play.js`). Tiga permainan pertama tiap hari dibayar
 6. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
 7. Nama hotel sendiri (tap papan nama)
 8. Kucingku sendiri: nama, bentuk, dan warna; langsung jadi langganan

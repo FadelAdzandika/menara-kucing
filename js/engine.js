@@ -79,6 +79,17 @@
   };
   const THEME_IDS = Object.keys(THEMES);
 
+  // Pesta: di hari tanpa tema (sekali tiap 6 hari) pemain memilih satu dari dua. Semuanya menguntungkan, jadi tidak ada pilihan salah.
+  // tip = pengali tip perawatan, hearts = hati tambahan tiap tamu yang pulang membawa hati. Isian lain sama dengan tema.
+  const FEST = { floor: 3, from: 6 };
+  const FESTS = {
+    piyama: { name: 'Pesta Piyama', short: 'Piyama', speed: { makan: 0.5, bersih: 0.5, main: 0.5 }, pay: 1.05 },
+    ikan: { name: 'Pesta Ikan', short: 'Ikan', speed: {}, pay: 1.1, tip: 3 },
+    dansa: { name: 'Pesta Dansa', short: 'Dansa', speed: { main: 1.25 }, pay: 1.25 },
+    topeng: { name: 'Pesta Topeng', short: 'Topeng', speed: {}, pay: 1, guests: 1.25, hearts: 1 },
+  };
+  const FEST_IDS = Object.keys(FESTS);
+
   const SULTAN_LEVEL = 3;
 
   // Musim: berganti tiap beberapa hari dan menghias menara. Efeknya kecil, memakai isian yang sama dengan tema.
@@ -107,6 +118,22 @@
 
   // Kucing tetangga: lewat sekali sehari. Setelah cukup sering disapa dia menetap dan membawa hadiah tiap pagi.
   const NEIGHBOR = { name: 'Pak Kumis', from: 2, at: 25, time: 45, bye: 5, friends: 6, hearts: 1, gift: 1, gifts: 6 }; // from = hari, at = detik setelah buka, gift = kali bayaran rata-rata
+
+  // Drama: dua langganan akrab punya cerita bersambung. Adegan terakhir ditutup dengan satu dari dua pilihan.
+  const DRAMA = { floor: 3, bond: 2, every: 2, scenes: 3, hearts: 3 }; // every = jarak hari antaradegan
+  const DRAMAS = [
+    { id: 'ikan', name: 'Ikan di Depan Pintu' }, { id: 'bantal', name: 'Perang Bantal' }, { id: 'surat', name: 'Surat Tanpa Nama' },
+    { id: 'jendela', name: 'Rebutan Jendela' }, { id: 'nyanyi', name: 'Duet Tengah Malam' }, { id: 'kotak', name: 'Kardus Keramat' },
+  ];
+
+  // Minigame (aturannya di js/games.js): bebas dimainkan, tapi hanya beberapa pertama tiap hari yang dibayar.
+  // coins dan max = kali bayaran rata-rata; target = nilai yang membayar dua kali coins.
+  const GAME = { paid: 3, hearts: 1, coins: 0.5, max: 1.5 };
+  const GAMES = [
+    { id: 'menara', name: 'Menara Kucing', how: 'Tumpuk kucing tidur setinggi mungkin', unit: 'tingkat', target: 12 },
+    { id: 'ikan', name: 'Tangkap Ikan', how: 'Tadah ikan yang lompat dari panci', unit: 'poin', target: 35 },
+    { id: 'lift', name: 'Siapa yang Kentut?', how: 'Cari pelakunya sebelum lift terbuka', unit: 'pelaku', target: 8 },
+  ];
 
   const MOMENTS = [
     { id: 'mager', name: 'Tidur Siang Abadi', how: 'Tamu Mager sedang menginap', find: (s) => shown(s).find((r) => r.cat.trait === 'mager') },
@@ -424,6 +451,11 @@
       naps: {}, // tempat tidur aneh yang sudah ditemukan: { type, day }
       neighbor: { met: 0, day: 0, left: 0, hi: false, gifts: 0 }, // day = hari terakhir datang, atau hari hadiah terakhir setelah menetap
       seasonSeen: 0, // musim terakhir yang sudah diumumkan
+      fest: { day: 0, id: null }, // pesta yang dipilih; id null berarti dilewati
+      drama: null, // cerita yang sedang berjalan: { id, a, b, step, ready, day }
+      dramas: {}, // cerita yang sudah tamat: { a, b, end }
+      dramaDay: 0, // hari terakhir sebuah cerita tamat
+      games: { day: 0, played: 0, best: Object.fromEntries(GAMES.map((g) => [g.id, 0])) }, // played = permainan yang sudah dibayar hari itu
       greeted: 0, // hari terakhir kartu paginya dibaca
       secretDay: 0, // hari terakhir kucing misterius datang
       owned: [], // id dekorasi yang sudah dibeli
@@ -494,8 +526,26 @@
   const seasonOn = (day) => SEASON_IDS[seasonTurn(day) % SEASON_IDS.length];
   const seasonId = (s) => (s.guide || s.floors < THEME_FLOOR ? null : seasonOn(shiftDay(s)));
 
-  /** Gabungan efek tema dan musim hari ini: pengali untuk kebutuhan, bayaran, dan kedatangan tamu. */
-  const moods = (s) => [THEMES[themeId(s)], SEASONS[seasonId(s)]].filter(Boolean);
+  const festId = (s) => (s.fest.day === shiftDay(s) ? s.fest.id : null);
+  /** Dua pesta yang ditawarkan hari ini, atau null. Urutannya tetap menurut hari, dan tiap pekan pasangannya berganti. */
+  function festOffer(s) {
+    const day = shiftDay(s);
+    if (s.guide || s.floors < FEST.floor || day < FEST.from || themeOn(day) || s.fest.day === day) return null;
+    const week = Math.floor(day / 6);
+    const first = week % FEST_IDS.length;
+    return [FEST_IDS[first], FEST_IDS[(first + 1 + Math.floor(week / FEST_IDS.length) % (FEST_IDS.length - 1)) % FEST_IDS.length]];
+  }
+  /** Memulai pesta sampai hotel tutup hari ini. id null = tanpa pesta. */
+  function throwFest(s, id) {
+    const offer = festOffer(s);
+    if (!offer || (id !== null && !offer.includes(id))) return fail('Pestanya sudah lewat');
+    s.fest = { day: shiftDay(s), id };
+    s.tipAge = 0;
+    return { ok: true, id };
+  }
+
+  /** Gabungan efek tema, musim, dan pesta hari ini: pengali untuk kebutuhan, bayaran, dan kedatangan tamu. */
+  const moods = (s) => [THEMES[themeId(s)], SEASONS[seasonId(s)], FESTS[festId(s)]].filter(Boolean);
   const daySpeed = (s, need) => moods(s).reduce((x, m) => x * (m.speed[need] || 1), 1);
   const dayGuests = (s) => moods(s).reduce((x, m) => x * (m.guests || 1), 1);
   const dayPay = (s, type) => moods(s).reduce((x, m) => x * m.pay * (m.nightPay && catType(type).night ? m.nightPay : 1), 1);
@@ -777,7 +827,7 @@
     if (!NEEDS.includes(need)) return fail('Perawatan tidak dikenal');
     const cat = room.cat;
     if (cat.needs[need] > 92) return fail('Masih penuh, nanti saja');
-    const tip = cat.needs[need] < 60 ? Math.max(1, Math.round(basePay(cat) * 0.05)) : 0;
+    const tip = cat.needs[need] < 60 ? Math.max(1, Math.round(basePay(cat) * 0.05 * (festId(s) ? FESTS[festId(s)].tip || 1 : 1))) : 0;
     cat.needs[need] = 100;
     cat.mood = clamp(cat.mood + 5, 0, 100);
     s.stats.cared++;
@@ -1486,6 +1536,7 @@
   /** Syarat tab yang belum berguna, atau null kalau sudah terbuka. */
   function tabLock(s, id) {
     if (id === 'staf' && s.floors < STAFF.perawat.floor) return 'Staf buka setelah lantai ' + STAFF.perawat.floor + ' dibangun';
+    if (id === 'main' && s.guide) return 'Permainan buka setelah panduan selesai';
     if (id === 'album' && !albumCount(s)) return 'Album buka setelah tamu pertama pulang';
     return null;
   }
@@ -1728,7 +1779,8 @@
   function checkout(s, room, rng, out) {
     const cat = room.cat;
     const coins = payout(s, room);
-    const hearts = heartsFor(cat.mood);
+    const base = heartsFor(cat.mood);
+    const hearts = base > 0 && festId(s) ? base + (FESTS[festId(s)].hearts || 0) : base;
     const known = unlockedCats(s).length;
     const face = moodFace(cat.mood);
     const words = reviewAbout(s, room, face);
@@ -1809,6 +1861,58 @@
     const { name, type } = pick(ready, rng);
     s.trip = { name, type, day: today };
     out.push({ type: 'trip', name });
+  }
+
+  /** Menjalankan cerita: adegan berikutnya siap setelah beberapa hari, dan menunggu sampai dibaca. */
+  function tickDrama(s, rng, out) {
+    const today = shiftDay(s);
+    if (s.guide || s.floors < DRAMA.floor) return;
+    if (s.drama) {
+      if (s.drama.ready || today - s.drama.day < DRAMA.every) return;
+      Object.assign(s.drama, { step: s.drama.step + 1, ready: true, day: today });
+    } else {
+      const cast = s.regulars.filter((r) => bondOf(r).level >= DRAMA.bond);
+      if (cast.length < 2 || today - s.dramaDay < DRAMA.every) return;
+      const fresh = DRAMAS.filter((d) => !s.dramas[d.id]);
+      const a = pick(cast, rng);
+      const b = pick(cast.filter((r) => r !== a), rng);
+      s.drama = { id: pick(fresh.length ? fresh : DRAMAS, rng).id, a: { name: a.name, type: a.type }, b: { name: b.name, type: b.type }, step: 1, ready: true, day: today };
+    }
+    out.push({ type: 'drama', id: s.drama.id, step: s.drama.step });
+  }
+
+  /** Membaca adegan yang siap. Adegan terakhir tetap siap sampai penutupnya dipilih lewat endDrama. */
+  function readDrama(s) {
+    const d = s.drama;
+    if (!d || !d.ready) return fail('Belum ada kabar baru');
+    if (d.step < DRAMA.scenes) d.ready = false;
+    return { ok: true, id: d.id, step: d.step, a: d.a, b: d.b, last: d.step >= DRAMA.scenes };
+  }
+  function endDrama(s, end) {
+    const d = s.drama;
+    if (!d || !d.ready || d.step < DRAMA.scenes || (end !== 0 && end !== 1)) return fail('Ceritanya sudah selesai');
+    s.dramas[d.id] = { a: d.a, b: d.b, end };
+    s.drama = null;
+    s.dramaDay = shiftDay(s);
+    s.hearts += DRAMA.hearts;
+    return { ok: true, id: d.id, a: d.a, b: d.b, end, hearts: DRAMA.hearts, count: Object.keys(s.dramas).length };
+  }
+
+  /** Sisa permainan yang masih dibayar hari ini. */
+  const gamesPaid = (s) => (s.games.day === shiftDay(s) ? Math.max(0, GAME.paid - s.games.played) : GAME.paid);
+  function finishGame(s, id, score) {
+    const game = GAMES.find((g) => g.id === id);
+    if (!game) return fail('Permainan tidak dikenal');
+    const paid = gamesPaid(s) > 0;
+    const coins = paid ? Math.max(1, Math.round(eventUnit(s) * Math.min(GAME.max, GAME.coins * (1 + score / game.target)))) : 0;
+    const hearts = paid ? GAME.hearts : 0;
+    if (s.games.day !== shiftDay(s)) Object.assign(s.games, { day: shiftDay(s), played: 0 });
+    if (paid) s.games.played++;
+    const record = score > s.games.best[id];
+    if (record) s.games.best[id] = score;
+    addCoins(s, coins);
+    s.hearts += hearts;
+    return { ok: true, id, score, coins, hearts, record, best: s.games.best[id], left: gamesPaid(s) };
   }
 
   function openMail(s) {
@@ -1956,6 +2060,7 @@
       syncGuide(s);
     }
     tickTrip(s, rng, out);
+    tickDrama(s, rng, out);
     tickStickers(s, out);
     return out;
   }
@@ -2204,6 +2309,28 @@
     POSTCARDS.forEach((c) => { const from = Object.hasOwn(cards, c.id) && sender(cards[c.id]); if (from) s.cards[c.id] = from; });
     s.tripDay = int(data.tripDay, 0, shiftDay(s), 0);
 
+    const fest = obj(data.fest);
+    if (int(fest.day, 0, 1e12, 0) === shiftDay(s) && (fest.id === null || FEST_IDS.includes(fest.id))) s.fest = { day: shiftDay(s), id: fest.id };
+    const story = (id) => DRAMAS.some((d) => d.id === id);
+    const drama = obj(data.drama);
+    const [castA, castB] = [sender(drama.a), sender(drama.b)];
+    if (story(drama.id) && castA && castB) {
+      s.drama = { id: drama.id, a: castA, b: castB, step: int(drama.step, 1, DRAMA.scenes, 1), ready: drama.ready !== false, day: int(drama.day, 0, shiftDay(s), 0) };
+      if (s.drama.step === DRAMA.scenes) s.drama.ready = true;
+    }
+    const dramas = obj(data.dramas);
+    DRAMAS.forEach(({ id }) => {
+      const d = Object.hasOwn(dramas, id) ? obj(dramas[id]) : {};
+      const [a, b] = [sender(d.a), sender(d.b)];
+      if (a && b) s.dramas[id] = { a, b, end: d.end === 1 ? 1 : 0 };
+    });
+    s.dramaDay = int(data.dramaDay, 0, shiftDay(s), 0);
+    const games = obj(data.games);
+    const best = obj(games.best);
+    s.games.day = int(games.day, 0, shiftDay(s), 0);
+    s.games.played = int(games.played, 0, GAME.paid, 0);
+    GAMES.forEach((g) => { s.games.best[g.id] = int(best[g.id], 0, 1e6, 0); });
+
     s.careWait = num(data.careWait, 0, CARE_ALL_WAIT, 0);
     // Simpanan versi lama tidak punya panduan: hanya yang belum pernah menerima tamu yang dipandu.
     if (data.guide === undefined) s.guide = s.mission === 0 && s.stats.accepted === 0 ? GUIDE_STEPS[0] : null;
@@ -2242,7 +2369,7 @@
     FLOORS, FACILITIES, STAFF, STAFF_IDS, STAFF_INTERVAL, MISSIONS, EVENT_NAMES, EVENT_TIME, VIRAL_PAY, CAT_NAMES,
     CARE_ALL_FLOOR, CARE_ALL_MIN, CARE_ALL_WAIT, GUIDE_STEPS, TOUR_STEPS, PLAY_STEPS,
     ROOM_FLOOR_FACTOR, MOODS, EVENT_HEARTS, INSPECT, VIRAL_SPEED, LESSONS, TIP_GAP,
-    MAX_REGULARS, REGULAR, BONDS, SEASONS, SEASON_DAYS, seasonOn, seasonId, SNAP, MOMENTS, takePhoto, NAP, NAPS, tuckIn, NEIGHBOR, neighborHome, giftReady, greetNeighbor, TRIP, PLACES, POSTCARDS, openMail, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
+    MAX_REGULARS, REGULAR, BONDS, SEASONS, SEASON_DAYS, seasonOn, seasonId, SNAP, MOMENTS, takePhoto, NAP, NAPS, tuckIn, NEIGHBOR, neighborHome, giftReady, greetNeighbor, GAME, GAMES, gamesPaid, finishGame, FEST, FESTS, festId, festOffer, throwFest, DRAMA, DRAMAS, readDrama, endDrama, TRIP, PLACES, POSTCARDS, openMail, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
     getDecor, regularOf, roomDecor, bondOf, regularChance, releaseRegular, whereIs, guestPay,
     likedDecor, decorMood, decorOpen, decorStatus, placeDecor, removeDecor,
     makeRng, newState, tick, catType, catRank, getRoom, isHome, albumCount, unlockedCats, nextCat, missionAt,

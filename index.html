@@ -212,6 +212,53 @@ b, strong { font-weight: 800; }
 .meets { margin: 0; padding: 0 0 14px 24px; }
 .meets li { padding: 6px 0; }
 .meets .shut { opacity: .6; }
+.fests { list-style: none; margin: 0; padding: 8px 20px 12px; font-size: 14px; text-align: left; display: grid; gap: 6px; }
+#party [data-key^="fest"] .burst { display: grid; grid-template-columns: 1fr 1fr; padding-inline: 16px; }
+#party .burst .fete { width: 112px; height: 112px; }
+#party .btn + .btn { margin-top: 10px; }
+.scene { display: block; width: 100%; aspect-ratio: 160 / 100; }
+#party .burst .scene { width: 224px; height: 140px; }
+.garland { position: absolute; inset: auto 0 0; aspect-ratio: 370 / 112; pointer-events: none; }
+.art > .fete { width: 48px; height: 48px; }
+.drama { padding: 12px 0 16px; border-bottom: 2px solid var(--mati); }
+.drama .scene { max-width: 240px; margin: 0 auto 8px; }
+.drama b, .drama small { display: block; }
+.drama p { padding-top: 6px; }
+.drama.shut { display: grid; grid-template-columns: 44px 1fr; column-gap: 12px; align-items: center; opacity: .65; }
+.drama.shut .ico { grid-row: span 2; width: 34px; height: 34px; }
+/* ---------- Minigame ---------- */
+.thumb-game { flex: none; width: 58px; height: 58px; display: grid; place-items: center; background: #fff1cd; border-radius: 12px; overflow: hidden; }
+.thumb-game .gamecard { width: 50px; height: 50px; }
+.record { font-weight: 700; color: var(--daun); }
+#game { position: absolute; inset: 0; z-index: 29; display: flex; flex-direction: column; background: var(--tosca); color: #fff; padding: 8px 0 env(safe-area-inset-bottom); }
+#game[hidden] { display: none; }
+.g-head { display: flex; align-items: center; gap: 10px; padding: 0 8px 6px 16px; }
+.g-head b { flex: 1; font: 400 17px/1.1 var(--display); }
+.g-head .icon-btn { color: #fff; }
+.g-score { font: 400 28px/1 var(--display); color: var(--kunyit); }
+.g-bar { height: 8px; background: #0d4447; }
+.g-bar i { display: block; height: 100%; background: var(--kunyit); transform-origin: left; }
+.g-lives { display: flex; }
+.g-lives .ico { width: 22px; height: 22px; }
+.g-bar[hidden] { display: none; }
+.g-area { position: relative; touch-action: none; flex: 1; min-height: 0; overflow: hidden; }
+.g-field { position: absolute; left: 50%; top: 50%; width: 300px; height: 380px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; outline-offset: -4px; }
+.g-back, .g-items { position: absolute; inset: 0; }
+.g-back svg, .g-item svg { display: block; width: 100%; height: auto; overflow: visible; pointer-events: none; }
+.g-back svg { height: 100%; }
+.g-item { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 100%; }
+.g-front { z-index: 2; pointer-events: none; }
+.g-item .art-zzz { display: none; }
+.g-say { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); opacity: 0; font: 400 20px/1.1 var(--display); color: #fff; background: var(--tinta); padding: 7px 14px; border-radius: 10px; white-space: nowrap; pointer-events: none; z-index: 3; }
+.g-hint { text-align: center; font-weight: 700; padding: 10px 16px 14px; }
+.g-end { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(13,40,52,.62); padding: 20px; z-index: 4; }
+.g-end[hidden] { display: none; }
+.g-end .card { display: grid; justify-items: center; gap: 8px; width: 100%; max-width: 290px; padding: 32px 18px 22px; background: repeating-linear-gradient(90deg,var(--sirup) 0 22px,#fff 22px 44px) top center / 100% 12px no-repeat, var(--kertas-dingin); color: var(--tinta); border: 3px solid var(--tinta); border-radius: 14px; box-shadow: 0 5px var(--tinta); text-align: center; }
+.g-end h2 { font: 400 22px/1.15 var(--display); }
+.g-end .total { font: 400 44px/1 var(--display); color: var(--sirup); }
+.g-end .total small { font: 700 15px var(--isi); color: var(--tinta-lembut); }
+.g-end .gain { font-weight: 800; color: #125749; }
+.g-end .btn { min-width: 180px; }
 .street { display: block; height: 26px; margin: 0 -10px; }
 
 /* ---------- Kejadian, toast, efek ---------- */
@@ -278,7 +325,7 @@ b, strong { font-weight: 800; }
 .btn.plain { background: var(--tosca-pucat); box-shadow: inset 0 -5px 0 #8fc4c0; }
 .btn.plain[data-id="reset"] { color: #972e32; }
 .btn small { font-size: 12px; font-weight: 700; }
-#tabs { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--tosca); padding-bottom: env(safe-area-inset-bottom); z-index: 21; position: relative; }
+#tabs { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--tosca); padding-bottom: env(safe-area-inset-bottom); z-index: 21; position: relative; }
 .tab { position: relative; height: 58px; color: #d8f3f0; font-weight: 700; font-size: 12px; display: grid; justify-items: center; align-content: center; gap: 2px; }
 .tab .ico { width: 27px; height: 27px; }
 .tab[aria-expanded="true"] { background: var(--kunyit); color: var(--tinta); }
@@ -801,6 +848,7 @@ div.issue { display: flex; align-items: center; gap: 10px; }
   <nav id="tabs" aria-label="Menu utama"></nav>
   <div id="scrim" data-act="close" hidden></div>
   <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden></div>
+  <div id="game" role="dialog" aria-modal="true" aria-label="Permainan" hidden></div>
   <div id="guide" hidden>
     <div id="shield" data-act="guideNext" hidden></div>
     <div id="ring"></div>
@@ -817,6 +865,8 @@ div.issue { display: flex; align-items: center; gap: 10px; }
 <script src="js/stories.js"></script>
 <script src="js/art.js"></script>
 <script src="js/music.js"></script>
+<script src="js/games.js"></script>
+<script src="js/play.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/offline.js"></script>
 </body>

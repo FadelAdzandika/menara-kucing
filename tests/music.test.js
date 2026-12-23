@@ -5,7 +5,7 @@ const M = require('../js/music.js');
 const E = require('../js/engine.js');
 
 test('setiap waktu hari punya lagu', () => {
-  assert.deepEqual(Object.keys(M.SONGS).sort(), E.PHASES.map((p) => p.id).sort());
+  assert.deepEqual(Object.keys(M.SONGS).sort(), E.PHASES.map((p) => p.id).concat('pesta').sort());
 });
 
 test('semua birama utuh dan nadanya di rentang yang enak didengar', () => {

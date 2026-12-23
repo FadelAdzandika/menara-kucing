@@ -2021,3 +2021,97 @@ test('kucing ketiduran dan tetangga: simpanan lama dan rusak tetap terbuka', () 
   assert.deepEqual([bad.nap, bad.neighbor.met, bad.neighbor.gifts, bad.neighbor.left], [null, E.NEIGHBOR.friends, 0, 0]);
   assert.ok(bad.neighbor.day <= E.shiftDay(bad));
 });
+
+test('pesta: ditawarkan di hari tanpa tema, dua pilihan berbeda, dan hanya sehari', () => {
+  const s = hotel(3, { greeted: 1e9 });
+  const seen = new Set();
+  let offers = 0;
+  for (let day = 1; day <= 180; day++) {
+    s.t = (day - 1) * E.DAY_LENGTH + 1;
+    const offer = E.festOffer(s);
+    assert.equal(Boolean(offer), day >= E.FEST.from && !E.themeOn(day), 'hari ' + day);
+    if (!offer) continue;
+    offers++;
+    assert.ok(offer.length === 2 && offer[0] !== offer[1] && offer.every((id) => E.FESTS[id]));
+    offer.forEach((id) => seen.add(id));
+    const other = Object.keys(E.FESTS).find((id) => !offer.includes(id));
+    assert.equal(E.throwFest(s, other).ok, false, 'hanya yang ditawarkan');
+    assert.ok(E.throwFest(s, offers % 5 ? offer[offers % 2] : null).ok);
+    assert.equal(E.festOffer(s), null, 'sekali saja');
+    assert.deepEqual(reload(s).fest, s.fest);
+    s.t += E.DAY_LENGTH;
+    assert.equal(E.festId(s), null, 'besok sudah selesai');
+    assert.deepEqual(reload(s).fest, { day: 0, id: null });
+  }
+  assert.equal(seen.size, Object.keys(E.FESTS).length);
+  assert.equal(E.festOffer(hotel(2, { t: s.t })), null);
+});
+
+test('pesta: tidak ada pilihan yang merugikan', () => {
+  const day = Array.from({ length: 12 }, (_, i) => i + E.FEST.from).find((d) => !E.themeOn(d));
+  const make = (id) => { const s = hotel(3, { t: (day - 1) * E.DAY_LENGTH + 1, greeted: 1e9 }); s.fest = { day, id }; return s; };
+  const plain = make(null);
+  Object.keys(E.FESTS).forEach((id) => {
+    const s = make(id);
+    const room = checkIn(s, '1A');
+    const base = checkIn(plain, '1A');
+    room.cat.mood = base.cat.mood = 95;
+    assert.ok(E.payout(s, room) >= E.payout(plain, base), id);
+    room.cat.needs.makan = base.cat.needs.makan = 20;
+    assert.ok(E.care(s, '1A', 'makan').tip >= E.care(plain, '1A', 'makan').tip);
+    room.cat.left = base.cat.left = 0.01;
+    const [h1, h2] = [s, plain].map((x) => E.tick(x, 0.02, calm).find((e) => e.type === 'checkout').hearts);
+    assert.equal(h1 - h2, E.FESTS[id].hearts || 0);
+    plain.rooms.forEach((r) => { r.cat = null; });
+  });
+});
+
+test('drama: tiga adegan berjarak, menunggu dibaca, ditutup satu pilihan, lalu masuk album', () => {
+  const s = hotel(3, { t: at(3, 9), greeted: 1e9, tripDay: 1e9 });
+  const rng = E.makeRng(5);
+  const news = () => E.tick(s, 0.01, rng).find((e) => e.type === 'drama');
+  s.regulars = [friend('Mochi', { visits: 2 })];
+  assert.equal(news(), undefined, 'perlu dua langganan');
+  s.regulars.push(friend('Cimol', { visits: 1 }));
+  assert.equal(news(), undefined, 'keduanya harus akrab');
+  s.regulars[1].visits = 2;
+  E.DRAMAS.forEach((_, i) => {
+    for (let step = 1; step <= E.DRAMA.scenes; step++) {
+      const e = news();
+      assert.equal(e.step, step);
+      assert.equal(news(), undefined);
+      assert.notEqual(s.drama.a.name, s.drama.b.name);
+      assert.deepEqual(reload(s).drama, s.drama);
+      if (step < E.DRAMA.scenes) assert.equal(E.endDrama(s, 0).ok, false, 'belum adegan terakhir');
+      const r = E.readDrama(s);
+      assert.deepEqual([r.step, r.last], [step, step === E.DRAMA.scenes]);
+      s.t += E.DAY_LENGTH;
+      assert.equal(news(), undefined, 'ada jeda');
+      s.t += E.DAY_LENGTH;
+    }
+    assert.ok(s.drama.ready, 'adegan terakhir menunggu pilihan');
+    assert.equal(E.endDrama(s, 7).ok, false);
+    const hearts = s.hearts;
+    const end = E.endDrama(s, i % 2);
+    assert.deepEqual([end.count, s.hearts - hearts, s.drama], [i + 1, E.DRAMA.hearts, null], 'cerita baru didahulukan');
+    assert.equal(E.endDrama(s, 0).ok, false);
+    assert.deepEqual(reload(s).dramas, s.dramas);
+    s.t += E.DRAMA.every * E.DAY_LENGTH;
+  });
+  assert.ok(news(), 'cerita lama boleh terulang dengan pemeran lain');
+});
+
+test('drama dan pesta: teks lengkap, data rusak dibersihkan', () => {
+  assert.deepEqual(Object.keys(Stories.dramas).sort(), E.DRAMAS.map((d) => d.id).sort());
+  Object.values(Stories.dramas).forEach((d) => {
+    assert.deepEqual([d.scenes.length, d.choices.length, d.ends.length], [E.DRAMA.scenes, 2, 2]);
+    d.scenes.concat(d.ends).forEach((text) => assert.ok(text.length <= 110 && !/[<>&"]/.test(text), text));
+    d.choices.forEach((text) => assert.ok(text.length <= 24, text));
+    assert.ok(!/[{}]/.test(Stories.dramaLine(d.scenes.concat(d.ends, d.choices).join(' '), 'Mochi', 'Cimol')));
+  });
+  const raw = E.toSave(hotel(3, { t: at(3, 9) }), NOW);
+  const who = { name: 'Mochi', type: 'oren' };
+  const bad = E.restore({ ...raw, fest: { day: 4, id: 'constructor' }, drama: { id: 'ikan', a: who, b: { name: '<b>', type: 'oren' } }, dramas: { ikan: { a: who, b: who, end: 9 }, surat: 5, __x: 1 }, dramaDay: 1e9 }, NOW);
+  assert.deepEqual([bad.fest.id, bad.drama, Object.keys(bad.dramas), bad.dramas.ikan.end], [null, null, ['ikan'], 0]);
+  assert.ok(bad.dramaDay <= E.shiftDay(bad));
+});
