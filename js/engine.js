@@ -99,6 +99,22 @@
     { name: 'Belahan Jiwa', visits: 12, pay: 0.25 },
   ];
 
+  // Kucing misterius: datang satu per satu sesuai urutan, paling banyak sekali sehari, dan hanya pada jamnya.
+  // Selama belum dikenal dia tampil sebagai bayangan. Setelah dikenal dia jadi langganan istimewa di luar MAX_REGULARS.
+  // from sampai to = jam datang (boleh melewati tengah malam); when = petunjuk waktunya.
+  const SECRET = {
+    floor: 3, // mulai datang di lantai ini
+    visits: 3, // kunjungan bahagia sampai identitasnya terbuka; tiap kunjungan memberi satu petunjuk
+    patience: 75, // lebih sabar dari tamu biasa, supaya masih sempat menunggu kamar kosong
+    name: '???',
+  };
+  const SECRETS = [
+    { id: 'kunang', name: 'Kunang', trait: 'mager', pay: 120, stay: 40, like: 'lampion', from: 18.5, to: 5, when: 'malam hari' },
+    { id: 'kardus', name: 'Kapten Kardus', trait: 'rakus', pay: 130, stay: 40, like: 'tikar', from: 11, to: 15, when: 'siang hari' },
+    { id: 'payung', name: 'Nyonya Payung', trait: 'sultan', pay: 140, stay: 40, like: 'tanaman', from: 15, to: 18.5, when: 'sore hari' },
+    { id: 'hantu', name: 'Hantu Magang', trait: 'penakut', pay: 180, stay: 40, like: 'lukisan', from: 22, to: 2, when: 'sekitar tengah malam' },
+  ];
+
   // Dekorasi: beli sekali, lalu bisa dipasang di semua kamar. Satu barang per slot.
   const DECOR_FLOOR = 3; // "Hias kamar" terbuka setelah staf pertama direkrut, atau paling lambat di lantai ini
   const DECOR_MOOD = 2; // tambahan mood tiap dekorasi yang terpasang
@@ -211,17 +227,25 @@
   const fail = (reason) => ({ ok: false, reason });
   const pick = (list, rng) => list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
   const between = (lo, hi, rng) => lo + (hi - lo) * rng();
-  const catType = (id) => CATS.find((c) => c.id === id);
+  const secretType = (id) => SECRETS.find((c) => c.id === id);
+  const catType = (id) => CATS.find((c) => c.id === id) || secretType(id);
   const catRank = (id) => CATS.findIndex((c) => c.id === id);
   const getRoom = (s, id) => s.rooms.find((r) => r.id === id);
   const albumCount = (s) => CATS.filter((c) => s.album[c.id] > 0).length;
   const maxRoomLevel = (s) => Math.max(...s.rooms.map((r) => r.level));
   const isHome = (room) => Boolean(room.cat && !room.cat.away);
   const getDecor = (id) => DECOR.find((d) => d.id === id) || null;
-  const regularOf = (s, guest) => s.regulars.find((r) => r.name === guest.name) || null; // nama selalu unik
+  const secretKnown = (s, id) => s.secrets[id] >= SECRET.visits;
+  /** Kucing misterius yang identitasnya belum terbuka. */
+  const isHidden = (s, type) => Boolean(secretType(type)) && !secretKnown(s, type);
+  /** Kucing misterius yang sudah dikenal, dalam bentuk yang sama dengan langganan biasa. Salinan, bukan isi state. */
+  const secretFriend = (s, c) => ({ name: c.name, type: c.id, trait: c.trait, visits: s.secrets[c.id] - SECRET.visits });
+  const secretFriends = (s) => SECRETS.filter((c) => secretKnown(s, c.id)).map((c) => secretFriend(s, c));
+  const friendOf = (s, name) => s.regulars.concat(secretFriends(s)).find((r) => r.name === name) || null;
+  const regularOf = (s, guest) => friendOf(s, guest.name); // nama selalu unik
   const roomDecor = (room) => SLOT_IDS.map((slot) => room.decor[slot]).filter(Boolean);
   const decorCount = (s) => s.rooms.reduce((n, r) => n + roomDecor(r).length, 0);
-  const topBond = (s) => Math.max(0, ...s.regulars.map((r) => bondOf(r).level));
+  const topBond = (s) => Math.max(0, ...s.regulars.concat(secretFriends(s)).map((r) => bondOf(r).level));
 
   /** RNG berbenih (mulberry32) untuk tes dan simulasi. */
   function makeRng(seed) {
@@ -274,6 +298,8 @@
       missionBase: 0,
       missionSet: MISSION_SET,
       regulars: [],
+      secrets: {}, // kunjungan bahagia tiap kucing misterius
+      secretDay: 0, // hari terakhir kucing misterius datang
       owned: [], // id dekorasi yang sudah dibeli
       album: {},
       stats: {},
@@ -286,6 +312,7 @@
     };
     STAFF_IDS.forEach((id) => { s.staff[id] = { level: 0, resting: false, wageIn: WAGE_PERIOD, workIn: 0 }; });
     CATS.forEach((c) => { s.album[c.id] = 0; });
+    SECRETS.forEach((c) => { s.secrets[c.id] = 0; });
     STAT_KEYS.forEach((k) => { s.stats[k] = 0; });
     // Dua tamu pertama selalu kalem supaya pemain baru tidak kaget.
     s.queue.push(makeGuest(s, 'oren', 'mager', 'Mochi', 90));
@@ -305,6 +332,23 @@
     return { day: Math.floor(hours / 24) + 1, hour: Math.floor(hour), minute: Math.floor(hour % 1 * 6) * 10, phase: phase.id, name: phase.name };
   }
   const isNight = (s) => clock(s).phase === 'malam';
+
+  /** Hari untuk jadwal kucing misterius: berganti saat hotel buka, supaya satu malam tidak terhitung dua hari. */
+  const shiftDay = (s) => Math.floor(s.t / DAY_LENGTH) + 1;
+  function inHours(s, c) {
+    const hour = (OPENING_HOUR + s.t / DAY_LENGTH * 24) % 24;
+    return c.from < c.to ? hour >= c.from && hour < c.to : hour >= c.from || hour < c.to;
+  }
+
+  /** Kucing misterius yang sedang dicari, atau null kalau semua sudah dikenal. */
+  const nextSecret = (s) => SECRETS.find((c) => !secretKnown(s, c.id)) || null;
+
+  /** Kucing misterius yang datang sekarang, atau null. */
+  function secretDue(s) {
+    const c = nextSecret(s);
+    if (!c || s.guide || s.floors < SECRET.floor || s.secretDay >= shiftDay(s) || !inHours(s, c)) return null;
+    return allCats(s).some((x) => x.type === c.id) ? null : c;
+  }
 
   const unlockedCats = (s) => CATS.filter((c) => s.hearts >= c.hearts);
   const nextCat = (s) => CATS.find((c) => s.hearts < c.hearts) || null;
@@ -331,7 +375,7 @@
   function randomGuest(s, rng) {
     const patience = () => Math.round(between(40, 55, rng));
     const present = new Set(allCats(s).map((c) => c.name));
-    const friends = s.regulars.filter((r) => !present.has(r.name));
+    const friends = s.regulars.concat(secretFriends(s).filter((r) => inHours(s, secretType(r.type)))).filter((r) => !present.has(r.name));
     if (friends.length && rng() < REGULAR.back) {
       const r = pick(friends, rng);
       return makeGuest(s, r.type, r.trait, r.name, patience());
@@ -514,7 +558,7 @@
     s.queue = s.queue.filter((g) => g !== guest);
     const stay = catType(guest.type).stay;
     // Pertama kali jenis ini menginap: belum ada di album dan tidak ada yang sejenis di kamar lain.
-    const firstStay = !s.album[guest.type] && !s.rooms.some((r) => r.cat && r.cat.type === guest.type);
+    const firstStay = isNewKind(s, guest);
     room.cat = {
       id: guest.id,
       type: guest.type,
@@ -768,12 +812,24 @@
 
   /** Dipanggil saat tamu pulang bahagia: menambah keakraban langganan, atau mungkin jadi langganan baru. */
   function befriend(s, cat, rng, out) {
+    const secret = secretType(cat.type);
+    if (secret && !secretKnown(s, secret.id)) {
+      const n = ++s.secrets[secret.id];
+      s.tipAge = 0;
+      if (n < SECRET.visits) out.push({ type: 'clue', id: secret.id, n });
+      else out.push({ type: 'reveal', id: secret.id, regular: secretFriend(s, secret) });
+      return;
+    }
     const known = regularOf(s, cat);
     if (known) {
       const before = bondOf(known).level;
       known.visits++;
+      if (secret) s.secrets[secret.id]++;
       const { level } = bondOf(known);
-      if (level > before) out.push({ type: 'bond', regular: known, level, top: level === BONDS.length });
+      if (level <= before) return;
+      // Cerita milik jenisnya: kalau langganan sejenis sudah menceritakannya, tidak diulang.
+      const told = s.regulars.some((r) => r !== known && r.type === known.type && bondOf(r).level >= level);
+      out.push({ type: 'bond', regular: known, level, top: level === BONDS.length, told });
       return;
     }
     const chance = regularChance(s, cat);
@@ -1131,6 +1187,12 @@
       target: (s) => { const g = s.queue.find((x) => regularOf(s, x)); return { kind: 'guest', guestId: g.id, text: 'Ini ' + g.name + '. Tap dia' }; },
     },
     {
+      id: 'misterius', gap: 6, title: 'Siapa itu?',
+      text: 'Tamu ini tidak mau menyebut namanya. Buat dia pulang bahagia ' + SECRET.visits + ' kali supaya rahasianya terbuka. Dia datang sekali sehari.',
+      when: (s) => Boolean(freeRoom(s)) && s.queue.some((g) => isHidden(s, g.type)),
+      target: (s) => ({ kind: 'guest', guestId: s.queue.find((g) => isHidden(s, g.type)).id, text: 'Tap tamu misterius ini' }),
+    },
+    {
       id: 'suka', gap: 12, title: 'Dia suka ini!',
       text: 'Tanda hati berarti dekorasi itu kesukaannya. Moodnya naik lebih banyak dari dekorasi biasa.',
       when: (s) => s.rooms.some(likesHere),
@@ -1150,7 +1212,7 @@
   ]);
 
   const likesHere = (room) => isHome(room) && Boolean(likedDecor(room, room.cat.type));
-  const isNewKind = (s, g) => !s.album[g.type] && !s.rooms.some((r) => r.cat && r.cat.type === g.type);
+  const isNewKind = (s, g) => !secretType(g.type) && !s.album[g.type] && !s.rooms.some((r) => r.cat && r.cat.type === g.type);
 
   /**
    * Pelajaran yang pantas tampil sekarang, atau null. Fungsi murni: tidak mengubah state.
@@ -1416,7 +1478,9 @@
     if (s.queue.length >= MAX_QUEUE) return;
     s.nextGuest -= dt * (isViral(s) ? VIRAL_SPEED : 1);
     if (s.nextGuest > 0) return;
-    const guest = randomGuest(s, rng);
+    const secret = secretDue(s);
+    if (secret) s.secretDay = shiftDay(s);
+    const guest = secret ? makeGuest(s, secret.id, secret.trait, SECRET.name, SECRET.patience) : randomGuest(s, rng);
     s.queue.push(guest);
     s.nextGuest = GUEST_INTERVAL[s.floors] * between(0.7, 1.3, rng);
     out.push({ type: 'guest', guest });
@@ -1447,11 +1511,11 @@
     const hearts = heartsFor(cat.mood);
     const known = unlockedCats(s).length;
     const firstHearts = s.hearts === 0 && hearts > 0;
-    const firstVisit = !s.album[cat.type];
+    const firstVisit = !secretType(cat.type) && !s.album[cat.type];
     room.cat = null;
     addCoins(s, coins);
     s.hearts += hearts;
-    s.album[cat.type]++;
+    if (!secretType(cat.type)) s.album[cat.type]++;
     s.stats.served++;
     if (s.guide === 'mood' || s.guide === 'pulang') s.guide = 'misi';
     out.push({ type: 'checkout', roomId: room.id, cat, coins, hearts, firstVisit, firstHearts });
@@ -1548,6 +1612,8 @@
 
   function readGuest(raw) {
     const g = obj(raw);
+    const secret = secretType(g.type);
+    if (secret) return { id: int(g.id, 1, 1e12, 1), type: secret.id, trait: secret.trait, name: SECRET.name };
     if (!catType(g.type) || !Object.hasOwn(TRAITS, g.trait) || !CAT_NAMES.includes(g.name)) return null;
     return { id: int(g.id, 1, 1e12, 1), type: g.type, trait: g.trait, name: g.name };
   }
@@ -1570,7 +1636,7 @@
     const names = new Set();
     return (Array.isArray(raw) ? raw : []).map((item) => {
       const r = readGuest(item);
-      if (!r || names.has(r.name)) return null;
+      if (!r || secretType(r.type) || names.has(r.name)) return null;
       names.add(r.name);
       return { name: r.name, type: r.type, trait: r.trait, visits: int(item.visits, 0, 1e6, 0) };
     }).filter(Boolean).slice(0, MAX_REGULARS);
@@ -1631,6 +1697,12 @@
     });
 
     s.regulars = readRegulars(data.regulars);
+    const secrets = obj(data.secrets);
+    for (const c of SECRETS) { // berurutan: yang berikutnya baru dicari setelah yang ini dikenal
+      s.secrets[c.id] = int(secrets[c.id], 0, 1e6, 0);
+      if (!secretKnown(s, c.id)) break;
+    }
+    s.secretDay = Math.min(shiftDay(s), int(data.secretDay, 0, 1e12, 0));
     s.owned = DECOR.map((d) => d.id).filter((id) => Array.isArray(data.owned) && data.owned.includes(id));
 
     const savedRooms = Array.isArray(data.rooms) ? data.rooms.map(obj) : [];
@@ -1658,6 +1730,19 @@
       g.patience = num(raw2.patience, 1, g.maxPatience, g.maxPatience);
       return g;
     }).filter(Boolean);
+
+    // Kucing misterius hanya ada satu, dan yang belum gilirannya tidak mungkin sedang di hotel.
+    const here = new Set();
+    const realCat = (c) => {
+      const secret = c && secretType(c.type);
+      if (!secret) return c;
+      if (here.has(c.type) || (!secretKnown(s, c.type) && nextSecret(s) !== secret)) return null;
+      here.add(c.type);
+      c.name = secretKnown(s, c.type) ? secret.name : SECRET.name;
+      return c;
+    };
+    s.rooms.forEach((room) => { room.cat = realCat(room.cat); });
+    s.queue = s.queue.filter(realCat);
 
     // Kejadian yang belum selesai dilanjutkan hanya bila sederhana; sisanya dianggap bubar.
     const event = obj(data.event);
@@ -1718,7 +1803,7 @@
     FLOORS, FACILITIES, STAFF, STAFF_IDS, STAFF_INTERVAL, MISSIONS, EVENT_NAMES, EVENT_TIME, VIRAL_PAY, CAT_NAMES,
     CARE_ALL_FLOOR, CARE_ALL_MIN, CARE_ALL_WAIT, GUIDE_STEPS, TOUR_STEPS, PLAY_STEPS,
     ROOM_FLOOR_FACTOR, MOODS, EVENT_HEARTS, INSPECT, VIRAL_SPEED, LESSONS, TIP_GAP,
-    MAX_REGULARS, REGULAR, BONDS, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
+    MAX_REGULARS, REGULAR, BONDS, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
     getDecor, regularOf, roomDecor, bondOf, regularChance, releaseRegular, whereIs, guestPay,
     likedDecor, decorMood, decorOpen, decorStatus, placeDecor, removeDecor,
     makeRng, newState, tick, catType, catRank, getRoom, isHome, albumCount, unlockedCats, nextCat, missionAt,

@@ -884,6 +884,7 @@ const SCENES = {
   klinik: () => [pupil(5)],
   hias: () => { const s = pupil(2); E.hireStaff(s, 'perawat'); s.tipAge = 1000; return [s]; },
   langganan: () => { const s = pupil(); s.regulars = [friend('Mochi')]; s.queue = [guestOf('mager')]; return [s]; },
+  misterius: () => { const s = pupil(3); s.queue = [guestOf('mager', 'kunang')]; return [s]; },
   suka: () => { const s = pupil(3); E.placeDecor(s, '1A', 'tikar'); checkIn(s, '1A'); return [s]; },
   jenis: () => { const s = pupil(); s.album.oren = 1; s.queue = [guestOf('mager', 'belang')]; return [s]; },
   buku: () => [pupil(1, { seen: {} })],
@@ -967,7 +968,7 @@ test('simpanan lama: hal yang sudah dikenal tidak diajarkan, hanya diberi tahu a
   const s = E.restore(old, NOW);
   assert.equal(s.guide, null);
   assert.equal(s.tips, true);
-  assert.deepEqual(E.LESSONS.filter((l) => !s.seen[l.id]).map((l) => l.id), ['hias', 'langganan', 'suka', 'buku'], 'fitur baru tetap dikenalkan');
+  assert.deepEqual(E.LESSONS.filter((l) => !s.seen[l.id]).map((l) => l.id), ['hias', 'langganan', 'misterius', 'suka', 'buku'], 'fitur baru tetap dikenalkan');
   E.tick(s, 3, calm);
   assert.deepEqual([lessonId(s), E.nextLesson(s).note], ['buku', true]);
   assert.equal(E.learn(s, 'buku').kind, 'book');
@@ -1104,12 +1105,14 @@ function simulate(seed, minutes, reaction, options) {
   const rng = E.makeRng(seed);
   const s = E.newState(NOW);
   if (!options || options.careful !== false) E.startGuide(s); // yang tidak merawat dianggap melewati panduan
-  const log = { cards: [], hired: null, friends: [], visits: 0, served: 0, happy: 0, soulmate: null, floors: {}, firstUpgrade: null, cats: {}, state: s, events: {} };
+  const log = { cards: [], hired: null, friends: [], visits: 0, served: 0, happy: 0, soulmate: null, floors: {}, firstUpgrade: null, cats: {}, clues: 0, reveals: [], state: s, events: {} };
   while (s.t < minutes * 60) {
     E.tick(s, reaction, rng).forEach((e) => {
       if (e.type === 'regular') log.friends.push(s.t / 60);
       if (e.type === 'bond' && e.top && !log.soulmate) log.soulmate = s.t / 60;
       if (e.type === 'guest' && E.regularOf(s, e.guest)) log.visits++;
+      if (e.type === 'clue') log.clues++;
+      if (e.type === 'reveal') log.reveals.push(s.t / 60);
       if (e.type === 'unlock') log.cats[e.cat.id] = s.t / 60;
       if (e.type === 'event') log.events[e.kind] = (log.events[e.kind] || 0) + 1;
     });
@@ -1153,6 +1156,7 @@ for (const [who, options] of [['memakai dekorasi', {}], ['mengabaikan dekorasi',
     const times = runs.map((r) => r.floors[f]);
     t.diagnostic(`lantai ${f} (menit): ${Math.min(...times).toFixed(1)} - ${Math.max(...times).toFixed(1)}, median ${median(times).toFixed(1)}`);
   }
+  t.diagnostic('misterius dikenal dalam 60 menit: ' + runs.map((r) => r.reveals.length).join(' ') + ', yang pertama menit ' + median(runs.map((r) => r.reveals[0] || 60)).toFixed(1));
   t.diagnostic('jenis terbuka (menit, seed 1): ' + JSON.stringify(runs[0].cats, (k, v) => (typeof v === 'number' ? +v.toFixed(1) : v)));
   t.diagnostic('kejadian 60 menit (seed 1): ' + JSON.stringify(runs[0].events));
   runs.forEach((r) => {
@@ -1492,7 +1496,7 @@ test('jam hotel sama setelah disimpan dan dimuat, dan tidak maju saat ditinggal'
 
 test('kucing malam lebih sering datang saat malam, yang lain tetap datang', () => {
   const visits = (t) => {
-    const s = hotel(5, { t });
+    const s = hotel(5, { t, secretDay: 1e9 });
     E.CATS.forEach((c) => { s.album[c.id] = 1; });
     const rng = E.makeRng(3);
     const seen = [];
@@ -1514,4 +1518,156 @@ test('petunjuk misi selalu ada, juga saat album sudah lengkap', () => {
     E.CATS.forEach((c) => { s.album[c.id] = 1; });
     assert.ok(E.missionTarget(s).kind, 'misi ' + mission);
   }
+});
+
+// ---------------------------------------------------------------- Kucing misterius dan cerita
+
+const Stories = require('../js/stories.js');
+const HOUR = E.DAY_LENGTH / 24;
+/** Detik bermain pada hari ke-n (mulai 0) jam sekian. */
+const at = (day, hour) => day * E.DAY_LENGTH + ((hour - 7 + 24) % 24) * HOUR;
+/** Waktu tengah-tengah jam datang seekor kucing misterius. */
+const middle = (c) => (c.from < c.to ? (c.from + c.to) / 2 : ((c.from + c.to + 24) / 2) % 24);
+/** Membuka lobi sekali pada waktu itu, lalu mengembalikan tamu yang datang. */
+function nextArrival(s, t, rng = E.makeRng(1)) {
+  s.t = t; s.queue = []; s.nextGuest = 0;
+  const event = E.tick(s, 0.25, rng).find((e) => e.type === 'guest');
+  s.nextGuest = 1e9;
+  return event.guest;
+}
+/** Menginapkan tamu di antrean lalu memulangkannya dengan mood tertentu. */
+function stayOver(s, guest, mood) {
+  assert.ok(E.accept(s, guest.id, '1A').ok);
+  const { cat } = E.getRoom(s, '1A');
+  cat.mood = mood;
+  cat.left = 0.01;
+  return E.tick(s, 0.02, calm);
+}
+/** Hotel yang sudah mengenal n kucing misterius pertama. */
+const knowing = (n, extra) => {
+  const s = hotel(3, extra);
+  E.SECRETS.slice(0, n).forEach((c) => { s.secrets[c.id] = E.SECRET.visits; });
+  return s;
+};
+
+test('misterius: mulai lantai 3, hanya pada jamnya, sekali sehari, tidak saat panduan', () => {
+  E.SECRETS.forEach((c, i) => {
+    const s = knowing(i);
+    const strangers = (hour) => { const x = knowing(i); return E.isHidden(x, nextArrival(x, at(0, hour)).type); };
+    assert.equal(strangers(middle(c)), true, c.id);
+    assert.equal(strangers(c.from + 0.1), true, c.id + ' awal jam');
+    assert.equal(strangers((c.from + 23.5) % 24), false, c.id + ' sebelum jamnya');
+    assert.equal(strangers(c.to + 0.1), false, c.id + ' setelah jamnya');
+    const guest = nextArrival(s, at(0, middle(c)));
+    assert.deepEqual([guest.type, guest.name, guest.trait], [c.id, '???', c.trait]);
+    assert.notEqual(nextArrival(s, at(0, middle(c)) + 1).type, c.id, 'sekali sehari');
+    assert.equal(nextArrival(s, at(1, middle(c))).type, c.id, 'besok datang lagi');
+  });
+  const night = at(0, 23);
+  assert.notEqual(nextArrival(hotel(2), night).type, 'kunang');
+  assert.notEqual(nextArrival(hotel(3, { guide: 'misi' }), night).type, 'kunang');
+  // Satu malam tetap satu hari walau melewati tengah malam.
+  const s = knowing(3);
+  assert.equal(nextArrival(s, at(0, 23)).type, 'hantu');
+  assert.notEqual(nextArrival(s, at(0, 1)).type, 'hantu');
+});
+
+test('misterius: tiga kali bahagia membuka identitas, satu petunjuk tiap kali, tanpa hukuman', () => {
+  const s = hotel(3);
+  const visit = (day, mood) => stayOver(s, nextArrival(s, at(day, 20)), mood).filter((e) => ['clue', 'reveal', 'regular', 'bond', 'unlock'].includes(e.type));
+  const album = JSON.stringify(s.album);
+  assert.deepEqual(visit(0, 90), [{ type: 'clue', id: 'kunang', n: 1 }]);
+  assert.deepEqual(visit(1, 40), [], 'kurang bahagia tidak memberi petunjuk');
+  assert.equal(s.secrets.kunang, 1, 'dan tidak mengurangi yang sudah ada');
+  assert.deepEqual(visit(2, 90), [{ type: 'clue', id: 'kunang', n: 2 }]);
+  assert.equal(E.friendOf(s, 'Kunang'), null);
+  const [e] = visit(3, 90);
+  assert.deepEqual([e.type, e.id, e.regular.name, e.regular.visits], ['reveal', 'kunang', 'Kunang', 0]);
+  assert.equal(E.isHidden(s, 'kunang'), false);
+  assert.equal(E.nextSecret(s).id, 'kardus', 'giliran berikutnya');
+  assert.equal(JSON.stringify(s.album), album, 'album jenis tidak tercampur');
+  assert.equal(s.regulars.length, 0, 'tidak memakai jatah langganan');
+  // Ditolak atau ditinggal bosan juga tidak apa-apa.
+  const guest = nextArrival(s, at(4, 12));
+  assert.ok(E.reject(s, guest.id).ok);
+  assert.equal(nextArrival(s, at(5, 12)).type, 'kardus');
+});
+
+test('misterius: setelah dikenal jadi langganan istimewa yang datang pada jamnya', () => {
+  const s = knowing(4, { t: at(2, 20) });
+  assert.equal(E.nextSecret(s), null);
+  const rng = E.makeRng(4);
+  const met = (hour) => new Set(Array.from({ length: 200 }, () => nextArrival(s, at(3, hour), rng).name));
+  const night = met(20);
+  assert.ok(night.has('Kunang') && !night.has('Kapten Kardus') && !night.has('???'));
+  const noon = met(12);
+  assert.ok(noon.has('Kapten Kardus') && !noon.has('Kunang'));
+  // Keakrabannya naik lewat jalur yang sama, dan bayarannya ikut naik.
+  const levels = [];
+  for (let i = 0; i < 12; i++) {
+    s.t = at(4, 20);
+    s.queue = [{ id: s.nextId++, type: 'kunang', trait: 'mager', name: 'Kunang', patience: 50, maxPatience: 50 }];
+    if (i === 0) assert.equal(E.guestPay(s, s.queue[0]), Math.round(E.basePay(s.queue[0]) * 1.05));
+    stayOver(s, s.queue[0], 95).forEach((e) => { if (e.type === 'bond') levels.push([i + 1, e.level, e.told]); });
+  }
+  assert.deepEqual(levels, E.BONDS.slice(1).map((b, i) => [b.visits, i + 2, false]));
+  assert.equal(E.releaseRegular(s, 'Kunang').ok, false, 'tidak bisa dilepas');
+});
+
+test('misterius: simpan dan muat utuh, data rusak dibersihkan, simpanan lama tetap terbuka', () => {
+  const s = knowing(1, { t: at(1, 12) });
+  s.secrets.kardus = 2;
+  nextArrival(s, at(1, 12));
+  const load = (data) => E.restore(JSON.stringify(data), NOW);
+  const saved = E.toSave(s, NOW);
+  const back = load(saved);
+  assert.deepEqual([back.secrets, back.secretDay, back.queue[0].name, back.queue[0].type], [s.secrets, 2, '???', 'kardus']);
+  const guest = (type, id) => ({ id, type, trait: 'barbar', name: 'Mochi', patience: 9, maxPatience: 50 });
+  // Kembar, yang belum giliran, dan nama palsu.
+  const odd = load({ ...saved, queue: [guest('kardus', 5), guest('kardus', 6), guest('hantu', 7)], regulars: [{ ...guest('kunang', 1), visits: 9 }] });
+  assert.deepEqual(odd.queue.map((g) => [g.type, g.name, g.trait]), [['kardus', '???', 'rakus']]);
+  assert.deepEqual(odd.regulars, []);
+  const met = load({ ...saved, queue: [guest('kunang', 5)] });
+  assert.equal(met.queue[0].name, 'Kunang');
+  // Yang berikutnya tidak mungkin terbuka sebelum yang ini.
+  assert.deepEqual(load({ ...saved, secrets: { kunang: 1, kardus: 9, payung: 'x', hantu: -3 } }).secrets, { kunang: 1, kardus: 0, payung: 0, hantu: 0 });
+  [null, 7, 'x', [], { kunang: NaN }, { __proto__: { kunang: 9 } }].forEach((secrets) => {
+    const x = load({ ...saved, secrets, secretDay: 1e300, queue: [] });
+    assert.deepEqual(x.secrets, { kunang: 0, kardus: 0, payung: 0, hantu: 0 });
+    assert.ok(x.secretDay <= 2, 'tidak terkunci selamanya');
+  });
+  const old = { ...saved, queue: [] };
+  delete old.secrets; delete old.secretDay;
+  assert.equal(nextArrival(load(old), at(2, 20)).type, 'kunang');
+});
+
+test('cerita: tidak diulang kalau langganan sejenis sudah menceritakannya', () => {
+  const s = hotel(2);
+  s.regulars = [friend('Mochi', { visits: 1 }), friend('Cimol', { visits: 1 })];
+  const told = ['Mochi', 'Cimol'].map((name) => {
+    s.queue = [{ ...guestOf('mager'), id: s.nextId++, name }];
+    return stayOver(s, s.queue[0], 95).find((e) => e.type === 'bond').told;
+  });
+  assert.deepEqual(told, [false, true]);
+});
+
+test('cerita: lengkap untuk semua kucing, pendek, dan judulnya tidak kembar', () => {
+  const all = E.CATS.concat(E.SECRETS).map((c) => c.id);
+  assert.deepEqual(Object.keys(Stories.tales).sort(), all.slice().sort());
+  const titles = [];
+  all.forEach((id) => {
+    assert.equal(Stories.tales[id].length, E.BONDS.length - 1, id);
+    Stories.tales[id].forEach(({ title, text }) => {
+      titles.push(title);
+      const words = text.split(' ').length;
+      assert.ok(words >= 8 && words <= 32, `${title}: ${words} kata`);
+      assert.ok(!/[<>&"]/.test(title + text), title);
+    });
+  });
+  assert.equal(new Set(titles).size, titles.length);
+  E.SECRETS.forEach((c) => {
+    assert.equal(Stories.clues[c.id].length, E.SECRET.visits, c.id);
+    assert.ok(Stories.reveals[c.id] && E.getDecor(c.like) && E.TRAITS[c.trait], c.id);
+    Stories.clues[c.id].forEach((text) => assert.ok(!text.toLowerCase().includes(c.name.toLowerCase()), 'petunjuk tidak menyebut nama'));
+  });
 });

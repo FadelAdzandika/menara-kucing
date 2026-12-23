@@ -9,7 +9,9 @@ Diperbarui 23 Desember 2026.
 
 ## Berikutnya (tahap 2)
 1. Selesai: waktu (jam di bawah koin, pagi/siang/sore/malam, lampu, tamu malam). Dihitung dari `s.t`, tidak menambah isi simpanan
-2. Cerita langganan: satu cerita pendek tiap naik tingkat akrab, bisa dibaca ulang di Album
+2. Selesai: cerita langganan (satu cerita tiap naik tingkat akrab, dibaca ulang di Album) dan kucing misterius (mulai lantai 3, tampil sebagai bayangan, 3 kali pulang bahagia membuka identitasnya)
+   - Semua teks ada di `js/stories.js`: 4 cerita per jenis, 3 petunjuk per kucing misterius. Jam datang dan angkanya di `SECRETS` dan `SECRET` di `js/engine.js`
+   - Simpanan mendapat dua isi baru, `secrets` dan `secretDay`. Simpanan lama tetap terbuka dan mulai dari nol
 3. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
 4. Buku tamu: ulasan lucu berbintang sesuai kejadian, di Album
 5. Nama hotel sendiri (tap papan nama)

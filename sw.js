@@ -6,12 +6,13 @@
  */
 'use strict';
 
-const VERSION = 'aef45b94f2d9';
+const VERSION = '8e33141a5cfb';
 const PREFIX = 'menara-meong-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
   './',
   'js/engine.js',
+  'js/stories.js',
   'js/art.js',
   'js/ui.js',
   'js/offline.js',

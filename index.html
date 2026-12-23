@@ -459,6 +459,62 @@ b, strong { font-weight: 800; }
 .stamp b { display: block; font-size: 14.5px; }
 .stamp .count { font-weight: 800; color: var(--daun); display: block; }
 .stamp.unknown .cat { filter: brightness(0); opacity: .38; }
+.cat.bayang { filter: brightness(0) invert(16%) sepia(18%) saturate(1200%) hue-rotate(198deg) drop-shadow(0 0 1px white) drop-shadow(0 1px 1px #fff7d6); }
+.cat.bayang .art-cat > path, .cat.bayang circle[opacity] { display: none; }
+#party [data-key^="clue"] .burst {
+  background: radial-gradient(circle, #fff6cc 0 62px, #e9aa44 63px 65px, transparent 66px), repeating-conic-gradient(#ffcd60 0 15deg,#ffe18e 15deg 30deg);
+}
+#party [data-key^="clue"] .cat { width: 104px; }
+#party .clue, .tale {
+  position: relative; margin: 10px 0; padding: 12px 14px; background: var(--kertas);
+  border: 1px solid #d9c6a4; border-left: 5px solid #e86558; border-radius: 3px 9px 9px 3px;
+  box-shadow: 0 3px #eadfc8; text-align: left; line-height: 1.42;
+}
+#party .clue { font-weight: 700; text-align: center; margin: 16px 20px 6px; border-left-width: 1px; transform: rotate(-1deg); }
+#party .clue::before, .secret.now::before {
+  content: ""; position: absolute; width: 58px; height: 15px; left: calc(50% - 29px); top: -9px;
+  background: repeating-linear-gradient(115deg,#ffc559 0 6px,#ffdf93 6px 12px); transform: rotate(3deg); opacity: .88;
+}
+#party [data-key^="reveal"] { background: #fff9df; box-shadow: 0 0 0 4px #ffd65e, 0 8px 0 #26364b; }
+#party [data-key^="reveal"] .burst {
+  position: relative; height: 202px; border-bottom: 3px solid #e59a34;
+  background: radial-gradient(circle, #fffadd 0 70px, transparent 71px), repeating-conic-gradient(#ffbb35 0 12deg,#ffe486 12deg 24deg);
+}
+#party [data-key^="reveal"] .burst::before, #party [data-key^="reveal"] .burst::after {
+  content: "\2726"; position: absolute; left: 11%; top: 29%; font-size: 30px; color: #fff;
+  text-shadow: 7px 60px #bd374e, -14px 34px #156961; -webkit-text-stroke: 1.5px var(--tinta);
+}
+#party [data-key^="reveal"] .burst::after { left: auto; right: 11%; transform: rotate(180deg); top: 60%; }
+#party [data-key^="reveal"] .cat { width: 140px; }
+#party [data-key^="reveal"] h2 { font-size: 26px; color: #942e42; }
+#party p.gain { font-weight: 800; color: #125749; padding: 9px 16px 12px; }
+#party [data-key^="reveal"] .gain { margin: 0 18px 14px; background: #dcf4dc; border-block: 2px dashed #63a793; padding: 8px; }
+.tale b { display: block; color: #943143; font-size: 16px; margin-bottom: 3px; }
+.tale.shut { display: flex; align-items: center; gap: 7px; color: var(--tinta-lembut); background: none; border: 0; border-top: 2px dashed var(--garis); border-radius: 0; padding: 10px 0; margin: 0; box-shadow: none; }
+.tale.shut .ico, .clues .ico { width: 20px; height: 20px; flex: none; }
+#party .tale { margin: 10px 16px 0; }
+#party .tale p { padding: 0; text-wrap: pretty; }
+#party [data-key^="bond"] .burst { height: 136px; }
+#party [data-key^="bond"] .cat { width: 102px; }
+@media (max-height: 680px) {
+  #party [data-key^="bond"] .burst { height: 112px; margin-bottom: 8px; }
+  #party [data-key^="bond"] .cat { width: 82px; }
+  #party [data-key^="bond"] .center { padding-top: 4px; }
+  #party .tale { margin: 6px 12px 0; padding: 9px 11px; }
+}
+.secret { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 2px dashed var(--garis); }
+.secret .art { background: #dceae9; border-radius: 50%; height: 60px; }
+.secret .art .cat { width: 49px; }
+.secret .body { flex: 1; font-size: 13.5px; color: var(--tinta-lembut); }
+.secret .body > b, .secret .body > span { display: block; }
+.secret .body > b { font: 18px var(--display); color: var(--tinta); }
+.secret.now { position: relative; display: grid; grid-template-columns: 66px 1fr; margin: 12px 0; padding: 14px 12px 10px; background: #fff5d7; border: 2px solid #d8ad61; border-radius: 10px; box-shadow: 0 3px #efdfba; }
+.secret.now .art { width: 66px; height: 66px; background: #ffd669; }
+.secret.now .cat { width: 60px; }
+.secret.now .body { color: var(--tinta); font-weight: 700; }
+.clues { padding: 0; grid-column: 1/-1; list-style: none; font-size: 14px; }
+.clues li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px dashed #bf995f; }
+.clues .shut { color: var(--tinta-lembut); }
 .stamp.unknown .count { color: var(--tinta-lembut); }
 .cat-head { display: flex; gap: 12px; align-items: center; padding-bottom: 6px; }
 .cat-head .cat { width: 84px; flex: none; }
@@ -583,6 +639,7 @@ div.issue { display: flex; align-items: center; gap: 10px; }
 </div>
 <noscript>Game ini butuh JavaScript supaya kucingnya bisa bergerak.</noscript>
 <script src="js/engine.js"></script>
+<script src="js/stories.js"></script>
 <script src="js/art.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/offline.js"></script>

@@ -13,6 +13,7 @@ Buka `index.html` langsung di browser, atau `npx serve .` lalu buka alamatnya. S
 |---|---|
 | `index.html` | Kerangka halaman dan CSS |
 | `js/engine.js` | Aturan permainan, tanpa DOM, bisa dites |
+| `js/stories.js` | Teks cerita langganan dan petunjuk kucing misterius |
 | `js/art.js` | Semua gambar SVG kucing dan hotel |
 | `js/ui.js` | Tampilan dan input |
 | `js/offline.js`, `sw.js`, `manifest.webmanifest` | Main tanpa internet dan pasang ke layar utama |
