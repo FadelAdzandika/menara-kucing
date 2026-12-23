@@ -106,6 +106,7 @@
 
   const PAINTERS = {
     place: Art.place,
+    treat: Art.treat,
     cat: (type, mood, pose, hat, still) => Art.cat(type, { mood, pose, hat, still: Boolean(still) }),
     room: (level, floor, lantai, dinding, pojok) => Art.room(level, floor, { lantai, dinding, pojok }),
     front: (level, broken, liked) => Art.front(level, Boolean(broken), liked),
@@ -228,6 +229,7 @@
   }
 
   function catPose(cat) {
+    if (caring.has(cat)) return 'sit';
     if (E.urgentNeed(cat) || E.moodFace(cat.mood) === 'sad') return 'sit';
     const beat = Math.floor(state.t / 9 + cat.id) % 4;
     if (cat.trait === 'mager') return beat === 0 ? 'sit' : 'sleep';
@@ -1409,6 +1411,129 @@
     return el.animate(frames, { duration: ms, easing });
   }
 
+  // Jadwal milik tamu, bukan SVG yang berganti tiap kali pose berubah.
+  calmMotion.addEventListener('change', () => {
+    if (calmMotion.matches) document.querySelectorAll('.cat').forEach((box) => {
+      box.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    });
+  });
+  const gestures = new WeakMap();
+  const caring = new WeakMap();
+  function moveCat(svg, part, steps, ms) {
+    svg.querySelectorAll('.art-' + part).forEach((el) => {
+      animate(el, steps.map((transform) => ({ transform })), ms, 'ease-in-out');
+    });
+  }
+
+  function idleCat(svg, choice) {
+    const move = (part, steps, ms) => moveCat(svg, part, steps, ms);
+    const rest = 'none';
+    const show = (part, opacity, ms) => svg.querySelectorAll('.art-' + part).forEach((el) => animate(el, { opacity }, ms));
+    if (choice === 0 && ['payung', 'astro'].includes(svg.dataset.key)) choice = 1;
+    if (choice === 0) {
+      // Telinga menyatu dengan kepala. Selama berkedut, tekuk hanya bagian di atas mata.
+      svg.querySelectorAll('.art-head').forEach((head) => {
+        const ears = head.cloneNode(true);
+        ears.removeAttribute('class');
+        ears.style.cssText = 'clip-path:inset(-15% -15% 70% -15%);transform-origin:57px 37px';
+        head.style.clipPath = 'inset(29% -15% -15%)';
+        head.after(ears);
+        const a = animate(ears, [0, -13, 4, -8, 0].map((d) => ({ transform: `skewX(${d}deg)` })), 420);
+        const done = () => { head.style.clipPath = ''; ears.remove(); };
+        if (a) a.onfinish = a.oncancel = done; else done();
+        move('head', [rest, rest], 420);
+      });
+    } else if (choice === 1) {
+      move('head', [rest, 'translateX(6px) rotate(7deg)', 'translateX(6px) rotate(7deg)', rest], 1050);
+    } else if (choice === 2) {
+      move('head', [rest, 'translateY(6px) rotate(-6deg)', 'rotate(5deg)', rest], 1420);
+      show('lick', [0, 1, 1, 1, 0], 790);
+      move('lick', ['scaleY(0)', rest, 'scaleY(.2)', rest, 'scaleY(0)'], 790);
+      move('paw', [rest, 'translate(10px,-29px)', 'translate(10px,-29px)', 'translate(-8px,-64px)', 'translate(-9px,-38px)', rest], 1420);
+      show('paw', [0, 1, 1, 1, 0], 1420);
+      show('foot', [1, 0, 0, 0, 1], 1420);
+    } else if (choice === 3) {
+      move('head', [rest, 'translateY(-4px) rotate(4deg)', rest], 1260);
+      show('mouth', [1, 0, 0, 1], 1260);
+      show('yawn', [0, 1, 1, 0], 1260);
+      move('yawn', ['scaleY(0)', rest, rest, 'scaleY(0)'], 1260);
+      move('eyes', [rest, 'scaleY(.1)', 'scaleY(.1)', rest], 1260);
+    } else {
+      move('whole', [rest, 'scale(1.09,.89)', 'scale(.93,1.08) rotate(-3deg)', rest], 1380);
+    }
+  }
+
+  function idleRooms() {
+    if (calmMotion.matches || document.hidden) return;
+    state.rooms.forEach(({ cat, id }) => {
+      if (!cat || cat.away) return;
+      let g = gestures.get(cat);
+      if (!g) {
+        g = { next: state.t + 6 + Math.random() * 8, choice: Math.floor(Math.random() * 5) };
+        gestures.set(cat, g);
+      }
+      if (state.t < g.next || caring.has(cat) || catPose(cat) !== 'sit') return;
+      const svg = roomEl(id)?.querySelector('.cat:not(.bayang) .art-cat:not(.art-still)');
+      if (svg) idleCat(svg, g.choice);
+      g.next = state.t + 6 + Math.random() * 8;
+      g.choice = (g.choice + 1) % 5;
+    });
+  }
+
+  function reactCat(box, need) {
+    const svg = box?.querySelector('.art-cat:not(.art-still)');
+    if (!svg || !svg.animate || calmMotion.matches) return;
+    box.querySelector('.art-treat')?.remove();
+    box.insertAdjacentHTML('beforeend', PAINTERS.treat(need));
+    const prop = box.lastElementChild;
+    const play = need === 'main', bath = need === 'bersih';
+    const steps = play ? [0, 12, 0, -12, 0] : [0, 0, 0, 0, 0];
+    moveCat(svg, 'whole', [...steps.map((x) => `translateX(${x}px) rotate(${x / 2}deg)`),
+      'scale(1.08,.9)', 'translateY(-17px) rotate(4deg)', 'none'], 1330);
+    if (bath) {
+      prop.querySelectorAll('.art-bubble').forEach((el, i) => {
+        animate(el, { opacity: [0, 1, 1, 0], transform: ['translateY(25px)', `translateY(-${26 + i * 4}px)`] }, 660 + i * 50).onfinish = () => el.remove();
+      });
+      moveCat(svg, 'head', [0, -7, 7, -7, 7, 0].map((d) => `rotate(${d}deg)`), 820);
+    } else if (play) {
+      animate(prop, { transform: ['none', 'translate(58%,-16%)', 'translate(30%,0)', 'none'] }, 780, 'ease-in-out');
+    } else {
+      moveCat(svg, 'head', [0, 12, 2, 12, 2, 12, 0].map((y) => `translateY(${y}px)`), 860);
+      moveCat(svg, 'mouth', [1, 2, 1, 2, 1, 2, 1].map((y) => `scaleY(${y})`), 860);
+      moveCat(prop, 'crumb', ['none', 'translateY(-12px)', 'none', 'translateY(-14px)', 'none'], 790);
+    }
+    const fade = animate(prop, { opacity: [0, 1, 1, 1, 0] }, 990);
+    if (fade) fade.onfinish = fade.oncancel = () => prop.remove(); else prop.remove();
+  }
+
+  function careMotion(id, need) {
+    const cat = E.getRoom(state, id)?.cat;
+    if (!cat || calmMotion.matches) return;
+    clearTimeout(caring.get(cat));
+    const timer = setTimeout(() => caring.delete(cat), 1340);
+    caring.set(cat, timer);
+    // Tunggu render dari tap agar pose baru tidak memutus gerak.
+    queueMicrotask(() => {
+      if (caring.get(cat) !== timer) return;
+      reactCat(roomEl(id)?.querySelector('.cat'), need);
+      if (sheet?.kind === 'room' && sheet.id === id) reactCat($('sheet').querySelector('.cat-head .cat'), need);
+    });
+  }
+
+  function leaveRoom(e, mood) {
+    const bg = roomEl(e.roomId)?.querySelector('.bg');
+    if (!bg || calmMotion.matches) return;
+    bg.insertAdjacentHTML('beforeend', catSVG(e.cat.type, { mood }));
+    const box = bg.lastElementChild;
+    dress(box);
+    animate(roomEl(e.roomId).querySelector('.vacant'), { opacity: [0, 0, 1] }, 520, 'ease-in');
+    const jump = animate(box.firstElementChild, [
+      { transform: 'none' }, { transform: 'translate(10%,-12%) rotate(7deg)', opacity: 1 },
+      { transform: 'translate(31%,8%) scale(.6)', opacity: 0 },
+    ], 520, 'ease-in');
+    if (jump) jump.onfinish = jump.oncancel = () => box.remove(); else box.remove();
+  }
+
   const pop = (el) => animate(el, [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], 220);
   const shake = (el) => animate(el, [0, -5, 5, -3, 0].map((x) => ({ transform: `translateX(${x}px)` })), 240);
 
@@ -1516,8 +1641,9 @@
     events.forEach((e) => {
       if (e.type === 'checkout') {
         const face = E.moodFace(e.cat.mood);
+        leaveRoom(e, face);
         const hearts = e.hearts ? `${icon('heart')}+${e.hearts}` : '';
-        floatFrom(roomEl(e.roomId), `${icon(face)}${MOOD_TEXT[face]}${icon('kanan')}${icon('coin')}+${fmt(e.coins)} ${hearts}`, { ms: 2600, cls: 'bill' });
+        floatFrom(roomEl(e.roomId), `${icon(face)}${MOOD_TEXT[face]}${icon('kanan')}${icon('coin')}+${fmt(e.coins)} ${hearts}`, { delay: 360, ms: 2240, cls: 'bill' });
         pop($('coins'));
         play('coin');
         if (e.firstHearts) {
@@ -1567,7 +1693,12 @@
     selected = null;
     play('care');
     if (sheet) closeSheet(); else render();
-    pop(roomEl(roomId).querySelector('.cat'));
+    roomEl(roomId).querySelector('.bg .cat')?.remove();
+    animate(roomEl(roomId).querySelector('.art-cat'), [
+      { transform: 'translate(-27%,8%) scale(.65)', opacity: 0 },
+      { transform: 'translate(-10%,-13%) rotate(-6deg)', opacity: 1 },
+      { transform: 'scale(1.07,.93)' }, { transform: 'none' },
+    ], 540);
     focusNext = `#room-${roomId} .room-tap`;
     // Di tengah panduan perayaan ditahan supaya alurnya tidak terpotong.
     if (result.firstStay && !state.guide) celebrate({ kind: 'cat', id: guest.type, roomId });
@@ -1605,13 +1736,16 @@
       if (!attempt(result, el)) return;
       play('care');
       floatFrom(el, result.tip ? `${icon('coin')}+${result.tip}` : icon(el.dataset.need));
-      if (!sheet) pop(roomEl(id).querySelector('.cat'));
+      careMotion(id, el.dataset.need);
     },
     careAll(id, el) {
       const result = E.careAll(state);
       if (!attempt(result, el)) return;
       play('care');
-      result.cared.forEach((c, i) => floatFrom(roomEl(c.roomId), icon(c.need), { delay: i * 60 }));
+      result.cared.forEach((c, i) => {
+        careMotion(c.roomId, c.need);
+        floatFrom(roomEl(c.roomId), icon(c.need), { delay: i * 60 });
+      });
       toast(`${result.count} kucing dirawat${result.tip ? `, tip +${fmt(result.tip)} koin` : ''}`);
     },
     repair(id, el) {
@@ -1932,6 +2066,7 @@
     settleGuide();
     if (lost && !E.isHidden(state, lost.guest.type)) toast(`${lost.guest.name} keburu pergi. Pilih tamu lain.`, 'kabar');
     if (inLobby && document.activeElement === document.body) focusOn('#lobby .guest');
+    idleRooms();
     showEvents(events);
     announceKinds();
     nextParty();

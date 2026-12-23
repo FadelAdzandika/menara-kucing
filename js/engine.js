@@ -16,6 +16,8 @@
   const VERSION = 1;
   const MAX_FLOORS = 5;
   const MAX_QUEUE = 3;
+  const PATIENCE = [90, 120]; // detik tamu biasa mau menunggu di lobi
+  const FULL_PATIENCE = 1 / 3; // saat semua kamar terisi sabarnya berkurang lebih pelan: pemain memang tidak bisa apa-apa
   const MAX_ROOM_LEVEL = 5;
   const MAX_FACILITY_LEVEL = 3;
   const MAX_STAFF_LEVEL = 5;
@@ -160,7 +162,7 @@
   const SECRET = {
     floor: 3, // mulai datang di lantai ini
     visits: 3, // kunjungan bahagia sampai identitasnya terbuka; tiap kunjungan memberi satu petunjuk
-    patience: 75, // lebih sabar dari tamu biasa, supaya masih sempat menunggu kamar kosong
+    patience: 150, // lebih sabar dari tamu biasa, supaya masih sempat menunggu kamar kosong
     name: '???',
   };
   const SECRETS = [
@@ -532,7 +534,7 @@
   }
 
   function randomGuest(s, rng) {
-    const patience = () => Math.round(between(40, 55, rng));
+    const patience = () => Math.round(between(PATIENCE[0], PATIENCE[1], rng));
     const present = new Set(allCats(s).map((c) => c.name));
     const friends = s.regulars.concat(secretFriends(s).filter((r) => inHours(s, secretType(r.type)))).filter((r) => !present.has(r.name) && !(s.trip && s.trip.name === r.name));
     if (friends.length && rng() < REGULAR.back) {
@@ -1640,7 +1642,8 @@
 
   function tickQueue(s, dt, rng, out) {
     // Tamu tidak keburu pergi selama pemain masih belajar.
-    if (!s.guide) s.queue.forEach((g) => { g.patience -= dt; });
+    const wait = dt * (s.rooms.some((r) => !r.cat) ? 1 : FULL_PATIENCE);
+    if (!s.guide) s.queue.forEach((g) => { g.patience -= wait; });
     const gone = s.queue.filter((g) => g.patience <= 0);
     if (gone.length) {
       s.queue = s.queue.filter((g) => g.patience > 0);
@@ -2044,7 +2047,7 @@
     s.queue = (Array.isArray(data.queue) ? data.queue : []).slice(0, MAX_QUEUE).map((raw2) => {
       const g = readGuest(raw2);
       if (!g) return null;
-      g.maxPatience = num(raw2.maxPatience, 1, 120, 45);
+      g.maxPatience = num(raw2.maxPatience, 1, SECRET.patience, PATIENCE[0]);
       g.patience = num(raw2.patience, 1, g.maxPatience, g.maxPatience);
       return g;
     }).filter(Boolean);

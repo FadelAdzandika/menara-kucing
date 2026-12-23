@@ -602,12 +602,12 @@ div.issue { display: flex; align-items: center; gap: 10px; }
 /* Semua gerak hanya transform dan opacity. */
 .art-cat:not(.art-still) .art-eyes { transform-box: fill-box; transform-origin: center; animation: blink 5.1s infinite; }
 .art-cat:not(.art-still) .art-tail { transform-origin: 82px 108px; animation: tail 1.85s ease-in-out infinite alternate; }
-.art-cat:not(.art-still)[data-mood="sad"] .art-tail { animation-duration: .52s; }
+.art-cat:not(.art-still)[data-mood="sad"] .art-tail { animation: flick .42s ease-in-out infinite alternate; }
 .art-cat:not(.art-still) .art-head { transform-origin: 57px 77px; animation: nod 2.4s ease-in-out infinite alternate; }
 .art-cat:not(.art-still)[data-pose="sleep"] .art-head { transform-origin: 44px 110px; animation: nap 2s ease-in-out infinite alternate; }
 .art-cat:not(.art-still) .art-zzz { animation: puff 2s ease-in-out infinite alternate; }
-.art-cat:not(.art-still)[data-pose="play"] .art-whole { animation: hop .62s ease-in-out infinite alternate; }
-.art-cat:not(.art-still) .art-toy { transform-box: fill-box; transform-origin: center; animation: roll .62s ease-in-out infinite alternate; }
+.art-cat:not(.art-still)[data-pose="play"] .art-whole { transform-origin: 60px 116px; animation: pounce 1.6s ease-in-out infinite; }
+.art-cat:not(.art-still) .art-toy { transform-box: fill-box; transform-origin: center; animation: roll 1.6s ease-in-out infinite; }
 .room:nth-child(3n) .art-eyes, .guest:nth-child(2n) .art-eyes { animation-delay: -1.9s; } /* tidak berkedip serempak */
 .floor > .room:last-of-type .art-head { animation-delay: -1.1s; }
 .art-clouds { animation: drift 26s ease-in-out infinite alternate; }
@@ -627,8 +627,41 @@ div.issue { display: flex; align-items: center; gap: 10px; }
 @keyframes nap { to { transform: scaleY(.96); } }
 @keyframes puff { to { transform: translateY(-6px); opacity: .45; } }
 @keyframes blink { 0%, 92%, 97%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.06); } }
-@keyframes hop { to { transform: translateY(-5px) rotate(2deg); } }
-@keyframes roll { to { transform: translateX(5px) rotate(31deg); } }
+.art-paw, .art-yawn, .art-lick { opacity: 0; }
+.art-yawn, .art-lick { transform-box: fill-box; transform-origin: top center; }
+.lv1 .art-cat:not(.art-still)[data-pose="play"] .art-props { transform: translateY(-15px); }
+.art-cat:not(.art-still)[data-pose="play"] .art-paw { animation: bat 1.6s ease-in-out infinite; }
+.art-cat:not(.art-still)[data-pose="sleep"] .art-breath { transform-origin: 60px 118px; animation: breathe 1.85s ease-in-out infinite alternate; }
+.art-cat:not(.art-still) .art-curl { transform-origin: 58px 107px; animation: twitch 8s infinite; }
+.art-cat:not(.art-still)[data-mood="happy"] .art-tail { animation-name: wag; animation-duration: .85s; }
+.art-cat:not(.art-still)[data-pose="sit"][data-mood="happy"] .art-whole { transform-origin: 60px 116px; animation: sway 1s ease-in-out infinite alternate; }
+.art-cat:not(.art-still)[data-pose="sit"][data-mood="sad"] .art-head { animation-name: droop; }
+.art-cat:not(.art-still)[data-mood="meh"] .art-tail { animation-duration: 4s; }
+.art-cat:not(.art-still)[data-pose="sit"][data-mood="meh"] .art-head { animation: weary 3.6s ease-in-out infinite alternate; }
+.cat:not(.bayang) .art-cat:not(.art-still)[data-key="hantu"] .art-breath { animation: hoverCat 1.7s ease-in-out infinite alternate; }
+.cat:not(.bayang) .art-cat:not(.art-still)[data-key="kardus"]:not([data-pose="sleep"]) .art-head { animation: peep 5s ease-in-out infinite; }
+.art-cat:not(.art-still) .art-canopy { transform-origin: 95px 40px; animation: sway 1.8s ease-in-out infinite alternate; }
+.art-cat:not(.art-still) .art-spark { animation: sparkle 1.2s ease-in-out infinite alternate; }
+.art-cat:not(.art-still) .art-spark:nth-child(odd) { animation-delay: -.65s; }
+.cat > .art-treat { position: absolute; inset: 0; pointer-events: none; }
+.cat-head .cat { position: relative; }
+.art-mouth, .art-eyes { transform-box: fill-box; transform-origin: center; }
+.art-whole { transform-origin: 60px 116px; }
+@keyframes flick { from { transform: rotate(-18deg); } to { transform: rotate(9deg); } }
+@keyframes wag { from { transform: rotate(-18deg) scaleY(1.24); } to { transform: rotate(-6deg) scaleY(1.1); } }
+@keyframes sway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+@keyframes weary { to { transform: translateY(5px) rotate(-4deg); } }
+@keyframes droop { from { transform: translateY(5px) rotate(4deg); } to { transform: translateY(9px) rotate(7deg); } }
+@keyframes breathe { to { transform: scale(1.018,1.075); } }
+@keyframes twitch { 0%, 80%, 89%, 100% { transform: none; } 84%, 93% { transform: rotate(-7deg); } }
+@keyframes hoverCat { to { transform: translateY(-8px) scaleY(1.04); } }
+@keyframes peep { 0%, 54%, 100% { transform: none; } 70%, 82% { transform: translateY(17px); } }
+@keyframes sparkle { to { opacity: .38; } }
+@keyframes pounce { 26% { transform: translateY(-4px) rotate(3deg); } 40%, 48% { transform: translateX(-4px) rotate(-5deg); } }
+.art-cat:not(.art-still)[data-pose="play"] .art-foot { animation: liftPaw 1.6s ease-in-out infinite; }
+@keyframes liftPaw { 0%, 18%, 65%, 100% { opacity: 1; } 27%, 48% { opacity: 0; } }
+@keyframes bat { 0%, 18%, 65%, 100% { opacity: 0; } 27% { opacity: 1; transform: translate(0,-22px); } 40%, 48% { opacity: 1; transform: translate(-16px,-7px); } }
+@keyframes roll { 0%, 39%, 100% { transform: translateX(6px); } 64% { transform: translate(-10px,-18px) rotate(-110deg); } 80% { transform: translate(-6px,0) rotate(-60deg); } }
 /* Pemandangan tetap di belakang hotel. Hiasan atap ikut bergulir. */
 #weather, #roof, #pavement, .postcard, .decal, .memory, .trophy { pointer-events: none; }
 #weather { position: absolute; inset: 0; overflow: hidden; }

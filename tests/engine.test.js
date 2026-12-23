@@ -1925,3 +1925,23 @@ test('kartu pos: teks lengkap, lepas langganan membatalkan liburan, data rusak d
   E.releaseRegular(s, 'Mochi');
   assert.equal(s.trip, null);
 });
+
+test('tamu di lobi cukup sabar, dan lebih sabar lagi saat semua kamar penuh', () => {
+  const lost = (full) => {
+    const s = E.newState(0);
+    s.guide = null;
+    s.nextGuest = 60;
+    s.queue = [{ ...guestOf('mager'), patience: 90, maxPatience: 90 }];
+    s.rooms.forEach((r, i) => { r.cat = full ? { ...guestOf('mager'), id: 500 + i, needs: { makan: 100, bersih: 100, main: 100 }, mood: 100, stay: 500, left: 500 } : null; });
+    E.tick(s, 1, () => 0.5);
+    return 90 - s.queue[0].patience;
+  };
+  assert.ok(Math.abs(lost(false) - 1) < 1e-9);
+  assert.ok(Math.abs(lost(true) - 1 / 3) < 1e-9);
+  const s = E.newState(0);
+  s.guide = null;
+  s.queue = [];
+  s.nextGuest = 0;
+  E.tick(s, 0.2, () => 0.5);
+  assert.ok(s.queue[0].maxPatience >= 90);
+});

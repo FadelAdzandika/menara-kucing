@@ -135,7 +135,7 @@
           +line('M95 37V105Q95 119 83 111',ink,8)+line('M95 37V105Q95 119 83 111',gold,3)
           +path('M51 95Q78 110 95 90Q108 94 96 104Q76 117 51 95',this.fur)
           +paws(51,113)+path('M38 92L65 104V91L38 103Z',coral)+dot(51,97,4,gold)
-          +anim(move(head,sleep?'translate(9 52) rotate(-8 42 40) scale(.73)':'translate(8 34) scale(.75)'),'head')+canopy;
+          +anim(move(head,sleep?'translate(9 52) rotate(-8 42 40) scale(.73)':'translate(8 34) scale(.75)'),'head')+anim(canopy,'canopy');
       }
     },
     hantu:{
@@ -163,7 +163,7 @@
       eyes:[8.8,9.5,19,'#575198']
     }
   };
-  const lamp=(x,y,r)=>dot(x,y,r+4,'#efff65',' opacity=".32" stroke="none"')+dot(x,y,r,'#dcff52')+dot(x-1,y-1,r*.52,'#ffffd2',' stroke="none"');
+  const lamp=(x,y,r)=>anim(dot(x,y,r+4,'#efff65',' opacity=".32" stroke="none"')+dot(x,y,r,'#dcff52')+dot(x-1,y-1,r*.52,'#ffffd2',' stroke="none"'),'spark');
   const paws=(x,y,gap=11)=>dot(x-gap,y,7,milk)+dot(x+gap,y,7,milk);
   const hats = {
     perawat:()=>path('M38 25L36 10Q57-2 78 10L76 25Q57 20 38 25Z','#fff')+line('M57 9v10m-5-5h10',coral,4),
@@ -193,7 +193,9 @@
     }
     if(mood==='happy')snout=path('M48 63Q57 66 66 63Q64 74 57 74T48 63','#66263e',' stroke="'+fc+'" stroke-width="2"')+path('M51 70q6-5 12 0-6 7-12 0','#ff8991');
     else snout=line(mood==='sad'?'M49 70q8-8 16 0':mood==='meh'?'M51 68h12':'M48 '+(m+2)+'q4 5 9-1 5 6 9 1',fc,2.6);
-    return plain(path('M24 60a6 3.5 0 1 0 12 0a6 3.5 0 1 0-12 0M78 60a6 3.5 0 1 0 12 0a6 3.5 0 1 0-12 0','#ff8282',' opacity=".65"')+eyes+snout+
+    return plain(path('M24 60a6 3.5 0 1 0 12 0a6 3.5 0 1 0-12 0M78 60a6 3.5 0 1 0 12 0a6 3.5 0 1 0-12 0','#ff8282',' opacity=".65"')+eyes+anim(snout,'mouth')+
+      anim(dot(57,m+6,7,'#62283c')+dot(57,m+9,3.5,'#ff909e'),'yawn')+
+      anim(path('M53 66h8v5a4 4 0 0 1-8 0Z','#ff798d',' stroke="#69284b" stroke-width="1.5"'),'lick')+
       path('M53 '+(m-4)+'q4-2 8 0 0 4-4 5-4-1-4-5',dark?'#ffb2aa':'#ae5053'));
   }
   function cat(type, {mood='ok',pose='sit',hat='',still=false}={}) {
@@ -239,13 +241,18 @@
       else body+=flat('M37 81Q32 95 42 110H72Q82 95 77 81Z',type==='kecap'?'#514f71':milk)+
         flat(type==='telon'?'M80 79Q95 101 86 107Q72 102 80 79M23 103Q28 94 38 103L34 114Q25 115 23 103':'M27 95Q26 113 40 113L35 105L34 96ZM86 95L80 98L77 112Q91 114 86 95',type==='telon'?'#ee913c':k.shade);
       body+=line('M39 97l1 11M75 97l-1 11M57 99v12',ink,2.5)+
-        path('M36 114Q36 106 46 106T56 114Q56 120 46 120T36 114ZM58 114Q58 106 68 106T78 114Q78 120 68 120T58 114Z',k.feet)+flat('M38 115Q46 118 54 115Q51 122 38 115M60 115Q68 118 76 115Q73 122 60 115','#a88789')+k.neck();
+        anim(path('M36 114Q36 106 46 106T56 114Q56 120 46 120T36 114Z',k.feet)+flat('M38 115Q46 118 54 115Q51 122 38 115','#a88789'),'foot')+
+        path('M58 114Q58 106 68 106T78 114Q78 120 68 120T58 114Z',k.feet)+flat('M60 115Q68 118 76 115Q73 122 60 115','#a88789')+k.neck();
       if(pose==='play')prop=anim(dot(16,107,12,coral)+line('M7 102q12 1 16 12M12 98q10 3 13 10',milk,2.4),'toy');
+    }
+    // Telapak di depan wajah hanya muncul saat mengusap atau menepuk.
+    if(!still&&!sleep){
+      prop+=anim(dot(43,108,10,k.feet||k.fur)+line('M39 103v3M45 102v3',ink,1.8),'paw');
     }
     const art=outlined(k.scene?body:(sleep?'':tail)+body+anim(head,'head')+(sleep?tail:''),ink,3.1);
     return svg('cat'+(still?' art-still':''),120,124,
       path('M11 116a48 6 0 1 0 96 0a48 6 0 1 0-96 0','#422240',' opacity=".18"')+
-      anim(art,'whole')+outlined(prop,ink,3),'xMidYMax meet',' data-key="'+type+hat+'" data-mood="'+mood+'" data-pose="'+pose+'"');
+      anim(anim(art,'breath'),'whole')+outlined(anim(prop,'props'),ink,3),'xMidYMax meet',' data-key="'+type+hat+'" data-mood="'+mood+'" data-pose="'+pose+'"');
   }
   // Plester, panel kayu, lis, aksen dan lantai. Urutan mengikuti lantai hotel.
   const paints=[null,
@@ -828,7 +835,15 @@
     bulan:lunar.map((s,i)=>orbit+(i===2?'':move(earth,'translate(112 20)'))+outlined(s))
   };
   const place=(id,n=1)=>svg('place',160,100,placeArt[id]?.[n-1]||placeArt.pantai[0],'xMidYMid slice');
-  const Art = { place, decal, memory, trophy, festival, trim, weather, pavement, postcard, cat, room, front, decor, facility, roof, lot, sky, clouds, street };
+  function treat(need) {
+    const food=dot(48,88,7,'#bc6741')+dot(60,85,8,'#ee9244')+dot(71,89,7,'#bc6741')
+      +path('M35 90H84L78 105H41Z',coral)+line('M40 94H79',milk,3)
+      +anim(dot(45,82,3,gold)+dot(73,79,3,gold),'crumb');
+    const foam=repeat(7,i=>anim(dot(17+i*14,48+i%3*13,7+i%3,'#b7f3ff')+dot(15+i*14,45+i%3*13,3,'white',' stroke="none"'),'bubble'));
+    const ball=dot(24,87,12,coral)+line('M15 82q12 1 16 12M20 78l13 10',milk,2.4);
+    return svg('treat',120,124,outlined(need==='main'?ball:need==='bersih'?foam:food,ink,2.5),'xMidYMax meet');
+  }
+  const Art = { treat, place, decal, memory, trophy, festival, trim, weather, pavement, postcard, cat, room, front, decor, facility, roof, lot, sky, clouds, street };
   root.Art=Art;
   if(typeof module!=='undefined'&&module.exports)module.exports=Art;
 })(globalThis);

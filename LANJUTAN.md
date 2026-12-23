@@ -18,6 +18,8 @@ Diperbarui 23 Desember 2026.
    - Album sekarang daftar isi. Bagian baru cukup ditambah di `ALBUM` pada `js/ui.js`
 4. Selesai: kartu pos. Langganan akrab liburan sendiri dan pemain cukup tap amplopnya (`TRIP`, `POSTCARDS`)
 5. Selesai: musik latar (`js/music.js`), empat lagu orisinal mengikuti waktu hari. Not ditulis sebagai angka di `SONGS`; saklarnya terpisah dari efek suara
+   - Selesai: animasi kucing (`idleRooms`, `reactCat`, `leaveRoom` di `js/ui.js`, gerak berulang di CSS). Hanya transform dan opacity; kelas `art-still` tetap diam
+   - Selesai: tamu di lobi lebih sabar (`PATIENCE`, `FULL_PATIENCE` di `js/engine.js`)
 6. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
 7. Nama hotel sendiri (tap papan nama)
 8. Kucingku sendiri: nama, bentuk, dan warna; langsung jadi langganan
