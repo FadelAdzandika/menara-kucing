@@ -2,25 +2,38 @@
 
 Diperbarui 23 Desember 2026.
 
-## Sedang dikerjakan (tahap 1)
-Kode di branch ini sudah bisa dimainkan dan unit test lulus, tetapi tahap 1 belum selesai diuji di browser.
-- Pemasangan gambar baru kucing dan hotel (`js/art.js`)
-- UI lebih tenang: kamar hanya menampilkan nama, mood, dan balon; satu sorotan utama dalam satu waktu; "Hias kamar" terbuka setelah staf pertama
-- Setelah lolos uji: unggah ke Vercel
+## Tahap 1: lolos uji otomatis, belum diunggah
+- Gambar baru kucing dan hotel (`js/art.js`) serta UI yang lebih tenang sudah diuji di Edge pada 390x844 dan 360x640: semua lembar, semua kejadian, tap acak, dan simpanan rusak
+- Diperbaiki saat uji: papan "Bangun lantai" dan titik tab Bangun tidak lagi menyala bersamaan; teks di lembar Staf dan Bangun tidak lagi terjepit tombol harga
+- Belum: coba di HP sungguhan, lalu unggah ke Vercel
 
 ## Berikutnya (tahap 2)
-1. Waktu: tanggal dan jam di atas menara, 1 hari sekitar 6 menit main, pagi/siang/sore/malam, lampu menyala, tamu malam berbeda
-2. Cerita langganan: satu cerita pendek tiap naik tingkat akrab, bisa dibaca ulang di Album
-3. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
-4. Buku tamu: ulasan lucu berbintang sesuai kejadian, di Album
-5. Nama hotel sendiri (tap papan nama)
-6. Kucingku sendiri: nama, bentuk, dan warna; langsung jadi langganan
-7. Kartu pamer: satu gambar untuk dibagikan
+1. Selesai: waktu (jam di bawah koin, pagi/siang/sore/malam, lampu, tamu malam). Dihitung dari `s.t`, tidak menambah isi simpanan
+2. Selesai: cerita langganan (satu cerita tiap naik tingkat akrab, dibaca ulang di Album) dan kucing misterius (mulai lantai 3, tampil sebagai bayangan, 3 kali pulang bahagia membuka identitasnya)
+   - Semua teks ada di `js/stories.js`: 4 cerita per jenis, 3 petunjuk per kucing misterius. Jam datang dan angkanya di `SECRETS` dan `SECRET` di `js/engine.js`
+   - Simpanan mendapat dua isi baru, `secrets` dan `secretDay`. Simpanan lama tetap terbuka dan mulai dari nol
+3. Selesai: tema hari, musim, stiker, buku tamu, dan foto kenangan
+   - Angkanya di `THEMES`, `SEASONS`, `STICKERS`, `ORNAMENTS`, `REVIEW`, `SNAP`, dan `MOMENTS` di `js/engine.js`; teks ulasan dan foto di `js/stories.js`
+   - Tema dan musim dihitung dari hari, jadi tidak disimpan. Hari untuk keduanya berganti jam 7 pagi (`shiftDay`)
+   - Album sekarang daftar isi. Bagian baru cukup ditambah di `ALBUM` pada `js/ui.js`
+4. Selesai: kartu pos. Langganan akrab liburan sendiri dan pemain cukup tap amplopnya (`TRIP`, `POSTCARDS`)
+5. Selesai: musik latar (`js/music.js`), empat lagu orisinal mengikuti waktu hari. Not ditulis sebagai angka di `SONGS`; saklarnya terpisah dari efek suara
+   - Selesai: animasi kucing (`idleRooms`, `reactCat`, `leaveRoom` di `js/ui.js`, gerak berulang di CSS). Hanya transform dan opacity; kelas `art-still` tetap diam
+   - Selesai: tamu di lobi lebih sabar (`PATIENCE`, `FULL_PATIENCE` di `js/engine.js`)
+6. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
+7. Nama hotel sendiri (tap papan nama)
+8. Kucingku sendiri: nama, bentuk, dan warna; langsung jadi langganan
+9. Kartu pamer: satu gambar untuk dibagikan
+
+## Main tanpa internet
+Selesai: `sw.js` menyimpan seluruh game di perangkat setelah dibuka sekali lewat alamat web. Font sudah ada di `fonts/`.
+Setiap kali isi game berubah, jalankan `node --test tests/offline.test.js` dan ganti `VERSION` di `sw.js` dengan nilai yang diminta. Kalau lupa, pemain lama tidak mendapat versi baru.
 
 ## Aturan yang dijaga
+- Tetap casual: fitur baru cukup satu tap, tanpa bahan, stok, atau pilihan yang bisa salah.
 - Simpanan ada di localStorage `menara-meong-v1` dengan `VERSION = 1`. Simpanan lama harus selalu bisa dibuka; semua data masuk lewat `restore()`.
 - Jangan menambah tombol tetap di layar utama. Fitur baru dikenalkan satu per satu.
 - Angka di buku panduan diambil dari konstanta engine.
 - Teks dari pemain (nama hotel, nama kucing) wajib di-escape dan divalidasi.
-- Tanpa `alert`, `confirm`, `prompt`, atau sumber eksternal baru selain font.
+- Tanpa `alert`, `confirm`, `prompt`, atau sumber eksternal, termasuk font.
 - Target sentuh minimal 44px, tanpa scroll horizontal di 360x640 dan 390x844.

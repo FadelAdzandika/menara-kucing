@@ -1,0 +1,149 @@
+/*
+ * Menara Meong: semua teks cerita. Tidak ada logika di sini, jadi bebas disunting.
+ * tales: 4 cerita per jenis, terbuka di tingkat Akrab, Sahabat, Keluarga, lalu Belahan Jiwa. Dua sampai tiga kalimat.
+ * clues: 3 petunjuk tiap kucing misterius, satu tiap dia pulang bahagia. reveals: kalimat saat identitasnya terbuka.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Stories = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const tale = (title, text) => ({ title, text });
+
+  const tales = {
+    oren: [
+      tale('Raja tanpa istana', 'Di gang, semua memanggilku Raja. Tapi raja juga kehujanan kalau atap warungnya bocor.'),
+      tale('Mahkota tutup panci', 'Dulu aku punya mahkota dari tutup panci. Hilang waktu dikejar yang punya panci. Jangan bilang siapa-siapa.'),
+      tale('Rakyat yang pindah', 'Teman-teman gangku satu per satu diadopsi. Aku pura-pura tidak peduli, lalu duduk di gang itu sampai pagi.'),
+      tale('Titah terakhir', 'Hari ini aku turun takhta. Jadi raja itu sepi, jadi langgananmu tidak. Titah terakhirku: tambah makan.'),
+    ],
+    belang: [
+      tale('Cuti pertama', 'Sepuluh tahun aku menjaga pasar dan belum pernah cuti. Hari pertama libur, aku malah menjaga pintu kamarku sendiri.'),
+      tale('Pencuri ikan asin', 'Aku pernah mengejar pencuri ikan asin sampai tiga gang. Ternyata dia punya empat anak. Sejak itu ikanku sering hilang satu.'),
+      tale('Peluit tua', 'Peluit ini dari Pak Mamat, penjaga pasar sebelum aku. Bunyinya sudah sumbang, tapi aku tidak mau yang baru.'),
+      tale('Lapor, aman', 'Tiap malam aku keliling lorong hotelmu sebelum tidur. Tidak ada yang menyuruh. Aku cuma ingin kamu tidur nyenyak.'),
+    ],
+    kecap: [
+      tale('Payung yang tertinggal', 'Orang bilang aku pembawa sial. Padahal waktu itu aku cuma mau mengembalikan payung yang tertinggal.'),
+      tale('Bulan yang mampir', 'Dulu aku tidur di atap warung. Lampu hotelmu kukira bulan yang mampir.'),
+      tale('Satu suara di gelap', 'Aku tidak takut gelap. Aku cuma takut tidak ada yang mencariku di dalamnya. Lalu kamu memanggil namaku.'),
+      tale('Warna yang pas', 'Dulu aku ingin berbulu putih supaya disukai. Sekarang tidak lagi. Kamu selalu menemukanku, padahal aku sewarna malam.'),
+    ],
+    telon: [
+      tale('Rapat tiga warna', 'Yang oren mau makan, yang hitam mau tidur, yang putih mau pulang. Rapatnya alot. Akhirnya kami ke sini.'),
+      tale('Suara terbanyak', 'Dulu aku sulit memilih rumah. Tiga kali pindah, tiga kali menyesal. Di hotelmu, hasil suaranya tiga lawan nol.'),
+      tale('Kain perca', 'Ibuku bilang aku dijahit dari sisa selimut saudara-saudaraku. Jadi kalau rindu mereka, aku tinggal melihat perutku.'),
+      tale('Pendapat keempat', 'Kalau tiga warnaku bertengkar, sekarang aku bertanya padamu. Kamu pendapat keempat, dan biasanya yang benar.'),
+    ],
+    siam: [
+      tale('Bab satu', 'Jadi begini ceritanya. Tapi sebelum itu ada cerita lain dulu. Kamu tidak sedang buru-buru, kan?'),
+      tale('Surat tak terkirim', 'Aku menulis surat untuk sahabat lamaku setiap minggu. Tidak pernah kukirim, takut dia sudah lupa. Suratnya ada empat puluh.'),
+      tale('Balasan', 'Kemarin satu surat kukirim. Balasannya datang tadi pagi, sembilan halaman! Ternyata dia juga menyimpan surat.'),
+      tale('Diam yang enak', 'Aneh ya, denganmu aku bisa diam. Dulu aku bicara terus karena takut ditinggal. Sudah, itu saja ceritaku hari ini.'),
+    ],
+    persia: [
+      tale('Jadwal bulu', 'Senin disisir ke kiri, Selasa ke kanan. Rabu aku menangis karena lupa ini hari apa.'),
+      tale('Juara dua', 'Aku pernah ikut lomba kucing cantik dan dapat juara dua. Yang juara satu ternyata boneka. Tidak ada yang mau mengaku.'),
+      tale('Rambut kusut', 'Waktu kecil buluku kusut dan tidak ada yang mau menyisir. Makanya sekarang aku cerewet. Aku cuma belum percaya ada yang sabar.'),
+      tale('Hari tanpa sisir', 'Hari ini aku datang tanpa sisiran. Berantakan, pesek, apa adanya. Kamu tetap tersenyum, jadi jadwalnya kuhapus.'),
+    ],
+    sphynx: [
+      tale('Sweter nomor tujuh', 'Ini sweter nomor tujuh. Yang enam lagi sedang dicuci, dan aku bersembunyi sampai kering.'),
+      tale('Dikira kerupuk', 'Pernah aku tertidur di meja warung. Bangun-bangun aku sudah ditaruh di stoples. Hangat juga, sebenarnya.'),
+      tale('Rajutan nenek', 'Semua sweterku dirajut nenek di ujung gang. Matanya sudah rabun, jadi lengannya sering tiga. Aku pakai semuanya.'),
+      tale('Tidak kedinginan lagi', 'Tadi malam sweterku tertinggal di lemari dan aku baru sadar waktu pagi. Ternyata hotelmu sudah cukup hangat.'),
+    ],
+    astro: [
+      tale('Batu nomor satu', 'Batu bulan ini untukmu. Kelihatannya seperti batu parkiran, tapi percayalah, ongkos kirimnya beda.'),
+      tale('Sinyal dari jauh', 'Di bulan tidak ada suara. Aku bicara dengan bayanganku sendiri, dan dia selalu setuju. Membosankan.'),
+      tale('Titik kecil', 'Dari atas sana aku mencari hotelmu. Kecil sekali, satu titik kuning. Aku melambai tiap malam, barangkali kamu lihat.'),
+      tale('Pendaratan terakhir', 'Mereka menawariku terbang ke Mars. Kubilang nanti dulu. Aku sudah mendarat di tempat yang benar.'),
+    ],
+    kunang: [
+      tale('Lampu yang malu', 'Kalau aku senang, buluku makin terang. Maaf ya, semalam lorongmu silau. Itu gara-gara sarapannya.'),
+      tale('Teman anak kecil', 'Dulu ada anak yang takut gelap, jadi tiap malam aku duduk di jendelanya. Sekarang dia sudah besar dan berani. Aku bangga, tapi agak kesepian.'),
+      tale('Malam mati lampu', 'Waktu satu kampung mati lampu, aku keliling sampai pagi. Itu malam paling lelah dan paling bahagia dalam hidupku.'),
+      tale('Jendela yang baru', 'Aku sudah lama mencari jendela berikutnya untuk dijaga. Ternyata jendelanya banyak, bertingkat, dan ada papan namanya.'),
+    ],
+    kardus: [
+      tale('Samudra belakang pasar', 'Kapalku berlayar melewati samudra di belakang pasar. Kata orang itu genangan. Orang memang kurang imajinasi.'),
+      tale('Kapal yang karam', 'Kapal pertamaku karam kena hujan. Kapten sejati tidak menangis. Matanya cuma ikut kehujanan.'),
+      tale('Peta rahasia', 'Di dasar kardusku ada peta. Semua tempat kucoret karena tidak ada yang cocok untuk berlabuh. Tinggal satu yang belum dicoret.'),
+      tale('Berlabuh', 'Hari ini jangkar kuturunkan. Kardusku boleh kamu simpan di gudang. Kalau rindu laut, aku tinggal pinjam sebentar.'),
+    ],
+    payung: [
+      tale('Matahari yang galak', 'Sekali kena matahari, hidungku merah tiga hari. Matahari itu tidak sopan. Dia menyapa semua orang terlalu dekat.'),
+      tale('Payung bertambal', 'Payung ini sudah kutambal sebelas kali. Yang memberi dulu bilang, pakai sampai kita bertemu lagi.'),
+      tale('Janji di halte', 'Tiap sore aku menunggu di halte yang sama, takut dia tidak mengenaliku tanpa payung. Bertahun-tahun, tapi aku tidak menyesal.'),
+      tale('Payung dilipat', 'Tadi sore payungku kulipat dan aku duduk di jendelamu. Mataharinya hangat. Kurasa dia memang ingin aku sampai di sini.'),
+    ],
+    hantu: [
+      tale('Nilai C minus', 'Ujian menakutiku dapat C minus. Pengujinya bilang aku terlalu sopan karena mengetuk pintu dulu.'),
+      tale('Tugas praktik', 'Tugasku menakuti satu tamu hotel ini. Aku bilang bu, tamunya malah memberiku selimut. Nilainya jadi D.'),
+      tale('Surat dari kantor hantu', 'Mereka bilang aku tidak berbakat dan boleh pulang. Masalahnya, aku tidak tahu pulang itu ke mana.'),
+      tale('Pegawai tetap', 'Aku sudah berhenti magang. Sekarang tugasku menjaga supaya tidak ada yang takut malam-malam. Nilaiku sendiri: A.'),
+    ],
+  };
+
+  const clues = {
+    kunang: ['Lorong yang dia lewati tetap terang, padahal lampunya mati.', 'Di bantalnya tertinggal sehelai bulu yang masih menyala.', 'Seorang anak bilang, dulu ada cahaya kecil yang menjaga jendelanya.'],
+    kardus: ['Dia menolak kasur dan minta kamarnya disebut kabin.', 'Ada jejak lakban di lantai dan coretan gambar jangkar.', 'Sebelum pulang dia berteriak: angkat sauh!'],
+    payung: ['Dia berjalan memutar jauh demi tidak kena cahaya jendela.', 'Lantainya basah tetesan air, padahal di luar tidak hujan.', 'Dia minta tirai ditutup, lalu mengucapkan terima kasih dengan sangat anggun.'],
+    hantu: ['Terdengar suara pelan: bu. Lalu: maaf, mengganggu ya?', 'Dia lupa cara menembus tembok dan akhirnya mengetuk pintu.', 'Kartu namanya jatuh. Tulisannya: masih belajar.'],
+  };
+
+  const reveals = {
+    kunang: 'Bulunya menyala dalam gelap. Selama ini dia mencari jendela baru untuk dijaga.',
+    kardus: 'Penjelajah tujuh samudra, semuanya dari dalam satu kardus.',
+    payung: 'Anggun, selalu membawa payung, dan takut sekali pada matahari.',
+    hantu: 'Hantu baru yang belum bisa menakuti siapa pun. Dia malah minta ditemani.',
+  };
+
+  // Isi buku tamu menurut kejadiannya (REVIEW_TOPICS di engine.js). Dipakai bergiliran.
+  const reviews = {
+    bahagia: ['Saya datang untuk satu malam, pulangnya lupa jalan.', 'Pelayanannya cepat. Baru curhat dua kalimat, makanannya sudah datang.', 'Bintang lima. Bintang keenam saya simpan untuk kunjungan berikutnya.', 'Dielus sebelum diminta. Ini hotel atau surga?', 'Saya bilang ke tetangga hotelnya jelek, supaya tetap sepi.'],
+    lumayan: ['Bagus. Bintangnya kurang satu karena saya kucing.', 'Lumayan. Saya cari-cari kesalahannya dan hampir ketemu.', 'Enak, tapi tidak ada yang menyapa ekor saya.', 'Boleh juga. Jangan besar kepala.'],
+    suka: ['Ada barang kesukaan saya di kamar. Siapa yang membocorkan?', 'Dekorasinya saya pandangi tiga jam. Tidak menyesal.', 'Barang di pojok itu boleh dibawa pulang? Sudah telanjur di tas.'],
+    kardus: ['Kamarnya kardus mi. Sempurna, jangan diganti.', 'Kasurnya bertuliskan rasa ayam bawang. Tidurnya jadi lapar.', 'Sederhana, tapi kardusnya asli.'],
+    mewah: ['Kamarnya terlalu mewah. Saya jadi menyisir kumis dulu sebelum tidur.', 'Bantalnya lebih empuk dari saya. Tersinggung sedikit.', 'Saya berpura-pura jadi orang kaya. Tidak ada yang curiga.'],
+    tetangga: ['Kasurnya empuk, tapi tetangga saya makan tembok.', 'Kamar sebelah latihan perang jam dua siang.', 'Temboknya tipis. Saya jadi tahu semua masalah kamar sebelah.'],
+    langganan: ['Datang lagi. Bukan karena rindu, kebetulan lewat. Setiap hari.', 'Mereka hafal nama saya. Saya pura-pura tidak terharu.', 'Sudah seperti rumah, cuma lebih banyak yang mengelus.'],
+    rusak: ['Kamarnya punya ventilasi tambahan berbentuk lubang.', 'Pintunya copot. Katanya konsep terbuka.', 'Ada palu di kamar saya. Apakah saya karyawan?'],
+    sempit: ['Saya Sultan. Mahkota saya tidak muat di kamar ini.', 'Kamarnya kecil sekali, pelayan saya terpaksa tidur di koper.', 'Karpet merahnya mana?'],
+    makan: ['Perut saya berbunyi lebih keras dari bel kamar.', 'Saya memesan makan. Yang datang harapan.', 'Akhirnya saya makan brosur hotelnya.'],
+    bersih: ['Masuk warna putih, keluar warna abu-abu.', 'Sampo hanya terlihat di iklan.', 'Kutu saya ikut memberi bintang satu.'],
+    main: ['Saking bosannya, saya menghitung bulu sendiri. Ada empat ribu.', 'Hiburannya cuma menatap tembok. Temboknya menang.', 'Bola benangnya dipajang, tidak boleh dimainkan?'],
+    hujan: ['Kehujanan di jalan, dihanduki di lobi. Saya hampir menangis, untung sudah basah.', 'Hujan deras, tapi di sini hangat. Payung saya tertinggal dengan sengaja.'],
+    pasar: ['Ramai sekali. Saya sempat antre di barisan yang salah dan membeli terong.', 'Datang untuk belanja, malah menginap. Ikannya saya titip di resepsionis.'],
+    purnama: ['Semalam semua melolong. Saya ikut, padahal saya kucing.', 'Bulannya bagus. Saya lari keliling kamar delapan puluh kali.'],
+    malas: ['Ulasan ini saya tulis sambil tidur. Zzz.', 'Tidak melakukan apa-apa seharian. Capek juga.'],
+    gajian: ['Baru gajian, langsung ke sini. Besok makan angin lagi.', 'Semua tamu pakai perhiasan. Saya pakai tutup botol. Tidak ada bedanya.'],
+  };
+
+  // Keterangan tiap foto kenangan (MOMENTS di engine.js).
+  const photoLines = {
+    mager: 'Sudah tiga kali difoto. Belum pernah bangun.', kenyang: 'Bukan gendut. Ini persediaan.', tersangka: 'Katanya kamarnya memang sudah begitu.',
+    gemetar: 'Bukan kedinginan. Itu tetangganya lewat.', jatuhmiskin: 'Dia bilang ini cuma sementara.', kembar: 'Yang kiri asli. Atau yang kanan.',
+    sahabat: 'Senyum ini tidak diberikan ke sembarang hotel.', istimewa: 'Buktinya ada. Dia memang nyata.', basah: 'Payungnya dipinjam ikan.',
+    melolong: 'Tiket habis. Tetangga menangis.', rebah: 'Agenda: tidur. Hasil: disetujui.', tenar: 'Minta difoto dari sisi yang lebih berbulu.',
+  };
+
+  // Isi kartu pos: 3 untuk tiap tempat (POSTCARDS di engine.js). Dipakai semua jenis kucing.
+  const postcards = {
+    pantai1: 'Lautnya luas sekali. Aku minum sedikit, ternyata asin. Siapa yang menumpahkan garam?',
+    pantai2: 'Aku membuat istana pasir. Lalu kupakai buang air. Rajanya marah.',
+    pantai3: 'Ada kepiting mengajak salaman. Jangan mau. Hidungku masih merah.',
+    gunung1: 'Akhirnya sampai puncak! Pemandangannya kabut semua. Bagus, katanya.',
+    gunung2: 'Dingin sekali di sini. Aku tidur di dalam topi pendaki. Pendakinya belum sadar.',
+    gunung3: 'Aku berteriak meong, gunungnya menjawab meong. Kami sekarang berteman.',
+    malam1: 'Naik bianglala dua belas kali. Turunnya jalanku miring sampai sekarang.',
+    malam2: 'Aku menang lempar gelang! Hadiahnya ikan. Ikannya sudah tidak ada, jangan tanya.',
+    malam3: 'Ada topeng kucing dijual di sini. Kupakai. Tidak ada yang melihat bedanya.',
+    bulan1: 'Aku melompat sekali, turunnya tiga hari kemudian. Tolong simpan makan malamku.',
+    bulan2: 'Ternyata bulan bukan keju. Sudah kujilat di empat tempat berbeda.',
+    bulan3: 'Dari sini hotelmu kelihatan kecil. Aku melambai. Kamu tidak balas. Tidak apa-apa.',
+  };
+
+  return { postcards, photoLines, tales, clues, reveals, reviews };
+});

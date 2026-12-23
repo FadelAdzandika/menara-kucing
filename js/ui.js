@@ -7,6 +7,7 @@
   'use strict';
 
   const E = window.Engine;
+  const { tales, clues, reveals, reviews, photoLines, postcards } = window.Stories;
   const SAVE_KEY = 'menara-meong-v1';
   const INK = '#25263c';
   const $ = (id) => document.getElementById(id);
@@ -58,6 +59,9 @@
   const S = `stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
   const LINE = 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
   const ICONS = {
+    amplop: `<path d="M2.500 5.500h19v14h-19z" fill="#fff6df" ${S}/><path d="M3 6l9 7.500L21 6" fill="none" ${S}/><path d="M12 17.500c-4-2.500-2-5 0-3.300 2-1.700 4 .8 0 3.300z" fill="#eb5260"/>`,
+    tamu: `<path d="M4 3h15v18H4Q2 21 2 19V5Q2 3 4 3Z" fill="#49baa6" ${S}/><path d="M6 3v18M3 17h16" ${S}/><path d="M4 18h14v2H4Z" fill="#fff6df"/><path d="M9 13q4-9 8 0q0 2-4 1-4 1-4-1" fill="#fff6df"/><circle cx="9" cy="9" r="1.4" fill="#fff6df"/><circle cx="13" cy="7" r="1.4" fill="#fff6df"/><circle cx="17" cy="9" r="1.4" fill="#fff6df"/><path d="M19 10l3-6-5 4-3 6Z" fill="#ffca47" ${S}/>`,
+    kamera: `<path d="M3 7.500h4l1.500-3h7l1.500 3h4v12H3z" fill="#fff6df" ${S}/><circle cx="12" cy="13" r="4" fill="#65c9f3" ${S}/>`,
     orang: `<path d="M4 21c0-6 3-8 8-8s8 2 8 8zM6.500 9L6 2.500l4 2.500h4l4-2.500L17.500 9a5.500 5.500 0 0 1-11 0z" fill="#ff9f43" ${S}/>`,
     coin: `<circle cx="12" cy="12" r="9.5" fill="#ffca47" ${S}/><path d="M5.400 14a7 7 0 0 1 9.600-8.300" fill="none" stroke="#fff1b0" stroke-width="1.800" stroke-linecap="round"/><path d="M7.500 16.500V8l3 2.400h3l3-2.400v8.500q-4.500 2.800-9 0z" fill="#c9862a"/>`,
     heart: `<path d="M12 20.5C-1.5 11 5 2.5 12 8c7-5.5 13.5 3 0 12.500z" fill="#ff5b7f" ${S}/>`,
@@ -101,11 +105,15 @@
   const art = (cls, kind, ...args) => `<span class="${cls}" data-art="${[kind, ...args].map((x) => x || '').join('/')}"></span>`;
 
   const PAINTERS = {
+    place: Art.place,
+    treat: Art.treat,
     cat: (type, mood, pose, hat, still) => Art.cat(type, { mood, pose, hat, still: Boolean(still) }),
     room: (level, floor, lantai, dinding, pojok) => Art.room(level, floor, { lantai, dinding, pojok }),
     front: (level, broken, liked) => Art.front(level, Boolean(broken), liked),
     facility: (floor, level) => Art.facility(floor, level),
     decor: (id) => Art.decor(id),
+    festival: Art.festival, trim: Art.trim, weather: Art.weather, pavement: Art.pavement,
+    decal: Art.decal, memory: Art.memory, trophy: Art.trophy, postcard: Art.postcard,
     roof: () => Art.roof(),
     lot: () => Art.lot(),
     sky: () => Art.sky() + Art.clouds(),
@@ -130,12 +138,15 @@
   }
 
   /** mood: happy | ok | meh | sad, pose: sit | sleep | play */
-  const catSVG = (type, { mood = 'ok', pose = 'sit', hat = '', still = false } = {}) => art('cat ' + pose, 'cat', type, mood, pose, hat, still ? 1 : '');
+  /** Kucing misterius yang belum dikenal selalu tampil sebagai bayangan, di mana pun dia digambar. */
+  const catSVG = (type, { mood = 'ok', pose = 'sit', hat = '', still = false } = {}) => art('cat ' + pose + (state && E.isHidden(state, type) ? ' bayang' : ''), 'cat', type, mood, pose, hat, still ? 1 : '');
   const roomArt = (level, floor, decor = {}) => art('bg', 'room', level, floor, decor.lantai, decor.dinding, decor.pojok);
   /** Lapisan di depan kucing: kardus, kerusakan, dan tanda suka di dekorasi kesukaan. */
   const frontArt = (level, broken, liked) => art('front', 'front', level, broken ? 1 : '', liked && E.getDecor(liked).slot);
   const facilityArt = (floor, level = 1) => art('bg', 'facility', floor, level);
   const decorThumb = (id) => art('pict', 'decor', id);
+
+  const kindName = (type) => (E.isHidden(state, type) ? 'Tamu misterius' : E.catType(type).name);
 
   const BUBBLE = `<svg class="shape" viewBox="0 0 50 54" aria-hidden="true"><path d="M25 2a22 22 0 1 1-9 42l-9 8 2-13A22 22 0 0 1 25 2z" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></svg>`;
 
@@ -184,11 +195,21 @@
   function buyButton(act, id, label, cost, lock) {
     const short = cost - state.coins;
     const off = lock || short > 0;
-    const detail = lock || (short > 0 ? `Kurang ${fmt(short)} dari ${fmt(cost)} koin` : `${icon('coin')} ${fmt(cost)} koin`);
+    const detail = lock || (short > 0 ? `${fmt(cost)} koin <span class="shortfall">Kurang ${fmt(short)}</span>` : `${icon('coin')} ${fmt(cost)} koin`);
     return `<button class="btn${off ? ' off' : ''}" data-act="${act}" data-id="${id}"${off ? ' aria-disabled="true"' : ''}><span>${label}</span><small>${detail}</small></button>`;
   }
 
   function renderHud() {
+    const { day, hour, minute, phase } = E.clock(state);
+    const app = $('app');
+    if (app.dataset.waktu !== phase) app.dataset.waktu = phase;
+    const theme = E.themeId(state);
+    const season = E.seasonId(state) || '';
+    if ((app.dataset.musim || '') !== season) app.dataset.musim = season;
+    if ((app.dataset.tema || '') !== (theme || '')) app.dataset.tema = theme || '';
+    const clock = $('clock-text');
+    const time = `${theme ? E.THEMES[theme].short : `Hari ${day}`} · ${String(hour).padStart(2, '0')}.${String(minute).padStart(2, '0')}`;
+    if (clock.textContent !== time) clock.textContent = time;
     patch($('coins'), `${icon('coin')}<div><span class="sr">Koin</span><span class="num">${fmtShort(state.coins)}</span></div>`);
     const goal = E.nextGoal(state);
     const count = goal ? `${fmtShort(state.hearts)}<i>/${fmt(goal.at)}</i>` : fmtShort(state.hearts);
@@ -208,6 +229,7 @@
   }
 
   function catPose(cat) {
+    if (caring.has(cat)) return 'sit';
     if (E.urgentNeed(cat) || E.moodFace(cat.mood) === 'sad') return 'sit';
     const beat = Math.floor(state.t / 9 + cat.id) % 4;
     if (cat.trait === 'mager') return beat === 0 ? 'sit' : 'sleep';
@@ -255,11 +277,12 @@
     const loud = isSpot('balon') && spot.roomId === room.id ? ' top' : '';
     if (room.broken) bubble = `<button class="bubble${loud}" data-key="palu" data-act="repair" data-id="${room.id}" aria-label="Perbaiki kamar ${room.id}">${BUBBLE}${icon('palu')}</button>`;
     else if (need) bubble = `<button class="bubble${loud}" data-key="${need}" data-act="care" data-id="${room.id}" data-need="${need}" aria-label="${NEED_TEXT[need].act} ${cat.name}">${BUBBLE}${icon(need)}</button>`;
+    const snap = state.snap && state.snap.roomId === room.id && !placing ? `<button class="snap" data-key="snap" data-act="snap" aria-label="Foto ${cat ? cat.name : 'momen'}">${icon('kamera')}</button>` : '';
     const mark = !placing ? '' : !rank ? ' dim' : rank.best ? ' target best' : rank.issue ? ' target warn' : ' target';
     return `<div class="room lv${room.level}${mark}${bubble ? ' art-busy' : ''}" id="room-${room.id}" data-key="${room.id}">
       ${roomArt(room.level, room.floor, room.decor)}<div>${inside}</div>${frontArt(room.level, room.broken, shownLike(room))}
       <button class="room-tap" data-act="room" data-id="${room.id}" aria-label="${label}"></button>
-      <div>${over}${plate}</div><div>${bubble}</div></div>`;
+      <div>${over}${plate}</div><div>${bubble}</div><div>${snap}</div></div>`;
   }
 
   function floorHTML(floor) {
@@ -279,10 +302,16 @@
 
   /** Setiap lantai punya wadah sendiri supaya penambalan murah dan urutannya stabil. */
   function renderTower() {
-    patch($('roof'), art('roof', 'roof'));
+    const prizes = E.ornaments(state).map((o) => o.id);
+    const season = E.seasonId(state);
+    const theme = E.themeId(state);
+    patch($('weather'), art('atmosphere', 'weather', theme));
+    patch($('pavement'), theme ? art('parade', 'pavement', theme) : '');
+    patch($('roof'), (prizes.length ? art('festival', 'festival', ...prizes) : '') +
+      art('roof', 'roof') + (season ? art('trim', 'trim', season) : ''));
     const next = E.floorCost(state);
     const lock = next && state.hearts < next.hearts ? `Kurang ${fmt(next.hearts - state.hearts)} dari ${fmt(next.hearts)} hati` : '';
-    const loud = isSpot('panduan') || (isSpot('tab') && spot.tab === 'bangun');
+    const loud = isSpot('panduan'); // saat mampu membangun, yang menyala hanya titik di tab: papan ini bisa tergulir keluar layar
     patch($('lot'), next ? `<div class="lot${loud ? ' top' : ''}">${art('bg', 'lot')}${buyButton('floor', '', `Bangun lantai ${state.floors + 1}: ${next.name}`, next.cost, lock)}</div>` : '');
     const box = $('floors');
     while (box.children.length > state.floors) box.firstChild.remove();
@@ -291,15 +320,15 @@
   }
 
   function guestCard(guest) {
-    const type = E.catType(guest.type);
+    const kind = kindName(guest.type);
     const trait = E.TRAITS[guest.trait];
     const regular = E.regularOf(state, guest);
     const pay = E.guestPay(state, guest);
     const wait = Math.max(0, Math.round((guest.patience / guest.maxPatience) * 25) / 25);
-    return `<button class="guest${regular ? ' regular' : ''}" data-key="g${guest.id}" data-act="pick" data-id="${guest.id}" aria-label="${regular ? 'Langganan' : 'Tamu'} ${guest.name}, ${type.name}, ${trait.name}, bayar sekitar ${pay} koin. Pilih kamar">
+    return `<button class="guest${regular ? ' regular' : ''}" data-key="g${guest.id}" data-act="pick" data-id="${guest.id}" aria-label="${regular ? 'Langganan' : 'Tamu'} ${guest.name}, ${kind}, ${trait.name}, bayar sekitar ${pay} koin. Pilih kamar">
       ${catSVG(guest.type, { mood: wait < 0.3 ? 'meh' : 'ok' })}
       <span class="pay">bayar<span class="num">${fmt(pay)}</span></span>
-      <span class="who"><b>${regular ? icon('tapak') + guest.name : type.name}</b><span class="trait">${icon(guest.trait)} ${trait.name}</span></span>
+      <span class="who"><b>${regular ? icon('tapak') + guest.name : kind}</b><span class="trait">${icon(guest.trait)} ${trait.name}</span></span>
       <i class="wait${wait < 0.3 ? ' low' : ''}" style="width:${percent(wait)}"></i></button>`;
   }
 
@@ -368,7 +397,9 @@
   function renderCareAll() {
     const c = E.careAllStatus(state);
     const show = c.unlocked && selected === null && (c.wait > 0 || c.count >= E.CARE_ALL_MIN);
-    patch($('careall'), show ? `<button class="btn careall${c.ready ? '' : ' off'}" data-act="careAll"${c.ready ? '' : ' aria-disabled="true"'}><span>Rawat semua</span><small>${c.wait > 0 ? `${c.wait} detik` : `${c.count} kucing`}</small></button>` : '');
+    // Amplop muncul hanya saat ada kartu pos, di atas kolom fasilitas supaya tidak menutupi kamar.
+    const mail = state.mail && selected === null && !state.guide ? `<button class="mail" data-key="mail" data-act="mail" aria-label="Buka kartu pos dari ${state.mail.name}">${icon('amplop')}<span>Kartu pos</span></button>` : '';
+    patch($('careall'), mail + (show ? `<button class="btn careall${c.ready ? '' : ' off'}" data-act="careAll"${c.ready ? '' : ' aria-disabled="true"'}><span>Rawat semua</span><small>${c.wait > 0 ? `${c.wait} detik` : `${c.count} kucing`}</small></button>` : ''));
   }
 
   /** Potongan kamar kecil untuk ilustrasi. */
@@ -377,6 +408,22 @@
   const facilityThumb = (floor, level) => `<div class="thumb">${facilityArt(floor, level)}</div>`;
 
   const cardHTML = (key, pic, title, body, buttons) => `<div class="card" data-key="${key}"><div class="awning"></div><div class="burst">${pic}</div><h2 id="party-title">${title}</h2>${body}<div class="choices">${buttons}</div></div>`;
+
+  /** Kartu pagi tiap tema: jenis kucing, mood, pose, dan kalimatnya. */
+  const THEME_TEXT = {
+    hujan: ['kecap', 'meh', 'sit', () => `Tamu datang basah kuyup dan cepat kotor. Mereka bayar ${percent(E.THEMES.hujan.pay - 1)} lebih.`],
+    pasar: ['belang', 'happy', 'sit', () => 'Jalanan ramai! Tamu datang lebih cepat, siapkan kamar kosong.'],
+    purnama: ['astro', 'happy', 'play', () => `Semua minta diajak main. Kucing malam bayar ${percent(E.THEMES.purnama.nightPay - 1)} lebih.`],
+    malas: ['persia', 'happy', 'sleep', () => 'Semua mengantuk dan jarang minta apa-apa. Hari ini boleh santai.'],
+    gajian: ['siam', 'happy', 'sit', () => `Tamu Sultan lebih sering datang. Siapkan kamar Lv ${E.SULTAN_LEVEL} ke atas.`],
+  };
+
+  const SEASON_TEXT = {
+    kemarau: ['oren', 'happy', 'sit', () => 'Udara kering, bulu tidak gampang kotor.'],
+    hujan: ['kecap', 'ok', 'sit', () => `Tamu betah di dalam dan bayar ${percent(E.SEASONS.hujan.pay - 1)} lebih.`],
+    lebaran: ['telon', 'happy', 'sit', () => `Semua sedang murah hati dan bayar ${percent(E.SEASONS.lebaran.pay - 1)} lebih.`],
+    tahunbaru: ['belang', 'happy', 'play', () => 'Banyak yang liburan, tamu datang lebih cepat.'],
+  };
 
   // Putaran main, dipakai di kartu penutup panduan
   const LOOP = [['orang', 'Taruh', 'Tamu ke kamar kosong'], ['makan', 'Rawat', 'Tap balonnya'], ['coin', 'Pulang', 'Dapat koin dan hati'], ['palu', 'Bangun', 'Kamar dan lantai baru']];
@@ -399,9 +446,36 @@
     regular: ({ regular }) => cardHTML('regular' + regular.name, catSVG(regular.type, { mood: 'happy' }) + badge('tapak'), `${regular.name} jadi langganan!`,
       `<p>Dia akan sering datang lagi dan bayar +${percent(E.bondOf(regular).pay)}.</p>${likeLine(regular.type)}`,
       '<button class="btn" data-act="closeParty">Lanjut</button>'),
-    bond: ({ regular }) => cardHTML('bond' + regular.name, catSVG(regular.type, { mood: 'happy' }), `${regular.name} Belahan Jiwamu!`,
-      `<div class="center">${paws(E.BONDS.length)}</div><p>Keakraban tertinggi. Mulai sekarang dia bayar +${percent(E.bondOf(regular).pay)}.</p>`,
+    bond({ regular, level }) {
+      const bond = E.BONDS[level - 1];
+      const top = level === E.BONDS.length;
+      return cardHTML(`bond${level}${regular.name}`, catSVG(regular.type, { mood: 'happy' }), top ? `${regular.name} Belahan Jiwamu!` : `${regular.name} makin akrab`,
+        `<div class="center">${paws(level)}</div>${taleHTML(tales[regular.type][level - 2])}<p class="gain">${bond.name}: bayar +${percent(bond.pay)}</p>`,
+        '<button class="btn" data-act="closeParty">Lanjut</button>');
+    },
+    clue: ({ id, n }) => cardHTML(`clue${id}${n}`, catSVG(id, { still: true }), `Petunjuk ${n} dari ${E.SECRET.visits}`,
+      `<p class="clue">${clues[id][n - 1]}</p><p>${n === E.SECRET.visits - 1 ? 'Sekali lagi pulang bahagia, rahasianya terbuka.' : 'Siapa dia, ya? Petunjuknya tersimpan di Album.'}</p>`,
       '<button class="btn" data-act="closeParty">Lanjut</button>'),
+    reveal: ({ id, regular }) => cardHTML('reveal' + id, catSVG(id, { mood: 'happy' }), `Ternyata ${regular.name}!`,
+      `<p>${reveals[id]}</p><p class="gain">Sekarang dia langganan istimewa: bayar +${percent(E.BONDS[0].pay)}</p>`,
+      '<button class="btn" data-act="closeParty">Lanjut</button>'),
+    morning({ theme, season }) {
+      const [type, mood, pose, text] = theme ? THEME_TEXT[theme] : SEASON_TEXT[season];
+      const extra = season ? `<p class="gain">${theme ? `${E.SEASONS[season].name} dimulai! ` : ''}${SEASON_TEXT[season][3]()}</p>` : '';
+      return cardHTML(`morning${theme || season}`, art('postcard', 'postcard', theme || season) + catSVG(type, { mood, pose }), theme ? E.THEMES[theme].name : E.SEASONS[season].name, (theme ? `<p>${text()}</p>` : '') + extra,
+        '<button class="btn" data-act="closeParty">Buka hotel</button>');
+    },
+    postcard: ({ id, name, type, coins, hearts }) => cardHTML('postcard' + id, postcardHTML(id, type), `Kartu pos dari ${name}`,
+      `<p>${postcards[id]}</p><p class="gain">${icon('coin')} +${fmt(coins)} ${icon('heart')} +${hearts}</p>`, '<button class="btn" data-act="closeParty">Simpan</button>'),
+    photo: ({ id, count }) => cardHTML('photo' + id, photoHTML(id), E.MOMENTS.find((m) => m.id === id).name,
+      `<p>${photoLines[id]}</p><p class="gain">Foto ${count} dari ${E.MOMENTS.length} tersimpan di Album</p>`, '<button class="btn" data-act="closeParty">Simpan</button>'),
+    sticker({ id, count, ornament }) {
+      const x = E.STICKERS.find((y) => y.id === id);
+      const prize = ornament && E.ORNAMENTS.find((o) => o.id === ornament);
+      return cardHTML('sticker' + id, stickerArt(x) + (prize ? art('trophy', 'trophy', ornament) : ''), prize ? `${count} stiker!` : 'Stiker pertamamu!',
+        `<p><b>${x.name}.</b> ${x.how}.</p><p class="gain">${prize ? `Hiasan baru di menara: ${prize.name}` : `Stiker lain menunggu di Album. ${E.ORNAMENTS[0].at} stiker membuka hiasan menara.`}</p>`,
+        '<button class="btn" data-act="closeParty">Tempel</button>');
+    },
     lesson: ({ lesson }) => cardHTML('l' + lesson.id, lessonArt(lesson.id), lesson.title, `<p>${lesson.text}</p>`,
       '<button class="btn" data-act="closeParty">Mengerti</button>'),
   };
@@ -417,7 +491,11 @@
     return `<div class="fav"><span class="photo">${decorThumb(d.id)}</span><span>Kesukaannya<b>${d.name}</b></span></div>`;
   }
 
+  const taleHTML = ({ title, text }) => `<div class="tale"><b>${title}</b><p>${text}</p></div>`;
+
   function lessonArt(id) {
+    if (id === 'foto') return catSVG('telon', { mood: 'happy' }) + badge('kamera');
+    if (id === 'misterius') return catSVG((E.nextSecret(state) || E.SECRETS[0]).id);
     if (E.TRAITS[id]) {
       const guest = state.queue.find((g) => g.id === selected);
       return catSVG(guest ? guest.type : 'oren', { mood: id === 'penakut' ? 'meh' : 'ok', pose: id === 'mager' ? 'sleep' : 'sit' }) + badge(id);
@@ -439,7 +517,7 @@
     }
     if (id === 'rusak') return miniRoom(1, 1, null, true) + badge('palu');
     if (id === 'jenis') {
-      const guest = state.queue.find((g) => !state.album[g.type]);
+      const guest = state.queue.find((g) => state.album[g.type] === 0);
       return catSVG(guest ? guest.type : 'belang', { mood: 'happy' });
     }
     const [mood, extra] = { kabur: ['ok'], viral: ['happy', 'viral'], inspektur: ['meh', 'inspektur'], sabar: ['meh'], rawatSemua: ['happy', 'makan'], offline: ['happy', 'coin'] }[id];
@@ -532,6 +610,13 @@
     return `<div class="issue"><p><b>${cause.text}.</b> ${why}</p><button class="btn${off ? ' off' : ''}" data-act="${act}" data-id="${room.id}"${need ? ` data-need="${need}"` : ''}${off ? ' aria-disabled="true"' : ''}>${label}</button></div>`;
   }
 
+  /** Keterangan main tanpa internet, hanya di alamat web yang gamenya sudah tersimpan utuh (lihat offline.js). */
+  function offlineRow() {
+    const o = window.Offline;
+    if (!o || !o.ready) return '';
+    return `<div class="row"><div class="body"><b>Siap tanpa internet</b><span>${o.installed ? 'Game tersimpan di perangkat ini' : 'Supaya mudah dibuka, pasang dari menu browser: Instal aplikasi atau Tambah ke Layar Utama. Di iPhone, bawa progresmu dengan Pindahkan.'}</span></div></div>`;
+  }
+
   const SHEETS = {
     bangun() {
       if (!sheet.order) sheet.order = buildOrder();
@@ -547,27 +632,16 @@
         const m = state.staff[id];
         const cost = E.staffCost(state, id);
         const lock = state.floors < info.floor ? `Butuh lantai ${info.floor}` : '';
-        const speed = (level) => `1 kamar tiap ${decimal.format(E.STAFF_INTERVAL[level])} detik, gaji ${fmt(E.staffWage(id, level))}/menit`;
+        const speed = (level) => `${decimal.format(E.STAFF_INTERVAL[level])} detik/kamar<br>Gaji ${fmt(E.staffWage(id, level))}/menit`;
         const status = m.level
-          ? `<span>${speed(m.level)}</span>${m.level < E.MAX_STAFF_LEVEL ? `<span>Lv ${m.level + 1}: ${speed(m.level + 1)}</span>` : ''}${m.resting ? '<span><b>Istirahat, gaji belum terbayar</b></span>' : ''}`
+          ? `<span>${speed(m.level)}</span>${m.level < E.MAX_STAFF_LEVEL ? `<span class="upnext">Lv ${m.level + 1}: ${speed(m.level + 1)}</span>` : ''}${m.resting ? '<span><b>Istirahat, gaji belum terbayar</b></span>' : ''}`
           : `<span>${speed(1)}</span>`;
-        html += `<div class="row" data-key="${id}"><div style="width:62px;flex:none">${catSVG(STAFF_CAT[id], { mood: m.resting ? 'meh' : 'ok', pose: m.resting ? 'sleep' : 'sit', hat: id })}</div><div class="body"><b>${info.name}</b>${pips(m.level, E.MAX_STAFF_LEVEL)}<span>${info.job}</span>${status}</div>${cost === null ? maxed : buyButton('hire', id, m.level ? `Latih ke Lv ${m.level + 1}` : `Rekrut ${info.name}`, cost, lock)}</div>`;
+        html += `<div class="row staff-row" data-key="${id}"><div class="portrait">${catSVG(STAFF_CAT[id], { mood: m.resting ? 'meh' : 'ok', pose: m.resting ? 'sleep' : 'sit', hat: id })}</div><div class="body"><b>${info.name}</b>${pips(m.level, E.MAX_STAFF_LEVEL)}<span>${info.job}</span>${status}</div>${cost === null ? maxed : buyButton('hire', id, m.level ? `Latih ke Lv ${m.level + 1}` : `Rekrut<span class="sr"> ${info.name}</span>`, cost, lock)}</div>`;
       });
       return ['Staf', html];
     },
 
-    album(id) {
-      const friends = id === 'langganan';
-      const tabs = segment('album', [['jenis', `Jenis ${E.albumCount(state)}/${E.CATS.length}`], ['langganan', `Langganan ${state.regulars.length}/${E.MAX_REGULARS}`]], friends ? 'langganan' : 'jenis');
-      if (friends) return ['Album', tabs + friendList()];
-      const cards = E.CATS.map((c) => {
-        const visits = state.album[c.id];
-        const open = state.hearts >= c.hearts;
-        if (!visits) return `<div class="stamp unknown" data-key="${c.id}"><div class="pic">${catSVG(c.id, { still: true })}</div><b>???</b><span class="count">${open ? 'Sudah bisa datang' : `Datang mulai ${fmt(c.hearts)} hati`}</span></div>`;
-        return `<div class="stamp" data-key="${c.id}ok"><div class="pic">${catSVG(c.id, { mood: 'happy' })}</div><b>${c.name}</b><span class="count">${fmt(visits)} kali menginap</span><span class="likes">${icon('heart')} ${E.getDecor(c.like).name}</span>${c.blurb}</div>`;
-      });
-      return ['Album', `${tabs}<div class="stamps">${cards.join('')}</div>`];
-    },
+    album: (id) => (ALBUM[id] ? [ALBUM[id].title, ALBUM[id].body(), { act: 'album', label: 'Kembali ke isi album' }] : albumIndex()),
 
     friend: (name) => friendSheet(name),
 
@@ -595,7 +669,7 @@
       if (cat) {
         const trait = E.TRAITS[cat.trait];
         const face = E.moodFace(cat.mood);
-        html += `<div class="cat-head">${catSVG(cat.type, { mood: face })}<div><p class="name">${cat.name}${E.regularOf(state, cat) ? ` ${paws(E.bondOf(E.regularOf(state, cat)).level)}` : ''}</p><p>${E.catType(cat.type).name}, mood <b>${MOOD_TEXT[face]}</b></p><p>${icon(cat.trait)} <b>${trait.name}.</b> ${trait.desc}</p><p>${cat.away ? 'Sedang kabur, cari di lantai lain' : `Pulang ${Math.ceil(cat.left)} detik lagi, bayar ${fmt(E.payout(state, room))}`}</p>${E.decorOpen(state) ? `<p>${icon('heart')} Suka <b>${E.getDecor(E.catType(cat.type).like).name}</b>${E.likedDecor(room, cat.type) ? ', ada di sini' : ''}</p>` : ''}</div></div>`;
+        html += `<div class="cat-head">${catSVG(cat.type, { mood: face })}<div><p class="name">${cat.name}${E.regularOf(state, cat) ? ` ${paws(E.bondOf(E.regularOf(state, cat)).level)}` : ''}</p><p>${kindName(cat.type)}, mood <b>${MOOD_TEXT[face]}</b></p><p>${icon(cat.trait)} <b>${trait.name}.</b> ${trait.desc}</p><p>${cat.away ? 'Sedang kabur, cari di lantai lain' : `Pulang ${Math.ceil(cat.left)} detik lagi, bayar ${fmt(E.payout(state, room))}`}</p>${E.decorOpen(state) ? `<p>${icon('heart')} Suka <b>${E.getDecor(E.catType(cat.type).like).name}</b>${E.likedDecor(room, cat.type) ? ', ada di sini' : ''}</p>` : ''}</div></div>`;
         const cause = E.moodCause(state, room);
         if (cause) html += causeHTML(cause, room);
         if (!cat.away) {
@@ -607,7 +681,7 @@
         }
       } else if (!room.broken) {
         html += state.queue.length ? '<h3>Taruh tamu di sini</h3>' : '<p>Kamar siap. Tamu berikutnya sebentar lagi sampai di lobi.</p>';
-        html += state.queue.map((g) => `<div class="row" data-key="q${g.id}"><div style="width:50px;flex:none">${catSVG(g.type)}</div><div class="body"><b>${E.regularOf(state, g) ? icon('tapak') + ' ' : ''}${g.name}, ${E.catType(g.type).name}</b><span>${E.TRAITS[g.trait].name}, bayar ${fmt(E.guestPay(state, g))}</span></div><button class="btn" data-act="placeHere" data-id="${g.id}" data-room="${id}">Masukkan</button></div>`).join('');
+        html += state.queue.map((g) => `<div class="row" data-key="q${g.id}"><div style="width:50px;flex:none">${catSVG(g.type)}</div><div class="body"><b>${E.regularOf(state, g) ? icon('tapak') + ' ' : ''}${E.isHidden(state, g.type) ? kindName(g.type) : g.name + (g.name === kindName(g.type) ? '' : ', ' + kindName(g.type))}</b><span>${E.TRAITS[g.trait].name}, bayar ${fmt(E.guestPay(state, g))}</span></div><button class="btn" data-act="placeHere" data-id="${g.id}" data-room="${id}">Masukkan</button></div>`).join('');
       }
       if (E.decorOpen(state)) {
         const n = E.roomDecor(room).length;
@@ -622,10 +696,11 @@
 
     menu() {
       return ['Pengaturan', `<div class="row"><div class="body"><b>Buku Panduan</b><span>Semua penjelasan, dari dasar sampai fitur lanjutan</span></div><button class="btn" data-act="book">Buka buku</button></div>
-        <div class="row"><div class="body"><b>Suara</b><span>${state.mute ? 'Sedang mati' : 'Sedang menyala'}</span></div><button class="btn plain" data-act="mute">${state.mute ? 'Nyalakan suara' : 'Matikan suara'}</button></div>
+        <div class="row"><div class="body"><b>Musik</b><span>${state.music ? 'Lagunya ikut pagi, siang, sore, dan malam' : 'Sedang mati'}</span></div><button class="btn plain" data-act="music">${state.music ? 'Matikan musik' : 'Nyalakan musik'}</button></div>
+        <div class="row"><div class="body"><b>Efek suara</b><span>${state.mute ? 'Sedang mati' : 'Sedang menyala'}</span></div><button class="btn plain" data-act="mute">${state.mute ? 'Nyalakan efek' : 'Matikan efek'}</button></div>
         <div class="row"><div class="body"><b>Tips saat main</b><span>${state.tips ? 'Kartu singkat saat ada hal baru' : 'Sedang mati'}</span></div><button class="btn plain" data-act="tips">${state.tips ? 'Matikan tips' : 'Nyalakan tips'}</button></div>
         <div class="row"><div class="body"><b>Panduan awal</b><span>Mulai dari nol, semua tips juga muncul lagi. Hotelmu tetap aman.</span></div><button class="btn plain" data-act="replay">Ulangi panduan</button></div>
-        <h3>Simpanan</h3><div class="row"><div class="body"><b>${saveOk ? 'Tersimpan otomatis' : 'Tidak bisa menyimpan'}</b><span>${saveOk ? 'Di browser perangkat ini' : 'Browser memblokir penyimpanan. Salin kodenya sebelum keluar.'}</span></div><button class="btn plain" data-act="sheet" data-id="pindah">Pindahkan</button></div>
+        <h3>Simpanan</h3><div class="row"><div class="body"><b>${saveOk ? 'Tersimpan otomatis' : 'Tidak bisa menyimpan'}</b><span>${saveOk ? 'Di browser perangkat ini' : 'Browser memblokir penyimpanan. Salin kodenya sebelum keluar.'}</span></div><button class="btn plain" data-act="sheet" data-id="pindah">Pindahkan</button></div>${offlineRow()}
         <div class="actions"><button class="btn plain" data-act="sheet" data-id="reset">Mulai dari awal</button></div>`];
     },
 
@@ -658,32 +733,158 @@
 
   const bondNext = (bond) => (bond.next ? `${bond.left} kunjungan bahagia lagi ke ${bond.next}` : 'Sudah tingkat tertinggi');
 
+  /** Bagian Album. open = syarat tampil, count = ringkasan di daftar isi. */
+  const ALBUM = {
+    jenis: {
+      title: 'Jenis kucing', art: () => catSVG('oren', { still: true }), count: () => `${E.albumCount(state)} dari ${E.CATS.length}`,
+      body: () => `<div class="stamps">${E.CATS.map(stampHTML).join('')}</div>`,
+    },
+    langganan: {
+      title: 'Langganan', art: () => icon('tapak'), count: () => `${state.regulars.length} dari ${E.MAX_REGULARS}`, body: () => friendList(),
+    },
+    misterius: {
+      title: 'Kucing misterius', art: () => catSVG((E.nextSecret(state) || E.SECRETS[0]).id, { still: true }), open: () => state.floors >= E.SECRET.floor,
+      count: () => `${E.secretFriends(state).length} dari ${E.SECRETS.length} dikenal`, body: () => secretList(),
+    },
+    stiker: {
+      title: 'Stiker', art: () => stickerArt(E.STICKERS.filter((x) => state.stickers[x.id]).pop()), open: () => state.floors >= 2,
+      count: () => `${E.stickerCount(state)} dari ${E.STICKERS.length}`, body: () => stickerList(),
+    },
+    pos: {
+      title: 'Kartu pos', art: () => icon('amplop'), open: () => state.floors >= E.TRIP.floor,
+      count: () => `${Object.keys(state.cards).length} dari ${E.POSTCARDS.length}`, body: () => postcardList(),
+    },
+    foto: {
+      title: 'Foto kenangan', art: () => icon('kamera'), open: () => state.floors >= E.SNAP.floor,
+      count: () => `${Object.keys(state.photos).length} dari ${E.MOMENTS.length}`, body: () => photoList(),
+    },
+    tamu: {
+      title: 'Buku tamu', art: () => icon('tamu'), open: () => state.floors >= 2,
+      count: () => (state.rating.count ? `${starText(E.rating(state))} dari 5 bintang` : 'Belum ada ulasan'), body: () => reviewList(),
+    },
+  };
+
+  const albumIndex = () => ['Album', Object.keys(ALBUM).filter((id) => !ALBUM[id].open || ALBUM[id].open())
+    .map((id) => `<button class="chapter" data-key="${id}" data-act="album" data-id="${id}"><span class="art">${ALBUM[id].art()}</span><b>${ALBUM[id].title}<small>${ALBUM[id].count()}</small></b>${icon('kanan')}</button>`).join('')];
+
+  function stampHTML(c) {
+    const visits = state.album[c.id];
+    const night = c.night ? '<span class="count">Sering datang malam</span>' : '';
+    const open = state.hearts >= c.hearts;
+    if (!visits) return `<div class="stamp unknown" data-key="${c.id}"><div class="pic">${catSVG(c.id, { still: true })}</div><b>???</b><span class="count">${open ? 'Sudah bisa datang' : `Datang mulai ${fmt(c.hearts)} hati`}</span>${night}</div>`;
+    return `<div class="stamp" data-key="${c.id}ok"><div class="pic">${catSVG(c.id, { mood: 'happy' })}</div><b>${c.name}</b><span class="count">${fmt(visits)} kali menginap</span><span class="likes">${icon('heart')} ${E.getDecor(c.like).name}</span>${night}${c.blurb}</div>`;
+  }
+
+  /** Gambar tiap stiker: [jenis, mood, pose]. */
+  const STICKER_CAT = {
+    pertama: ['oren', 'happy'], rajin: ['belang', 'ok'], seratus: ['persia', 'happy', 'sleep'], begadang: ['kecap', 'meh'], raja: ['persia', 'happy'], puncak: ['belang', 'happy'],
+    dekor: ['telon', 'happy'], kolektor: ['siam', 'happy'], geng: ['oren', 'happy', 'play'], jiwa: ['kecap', 'happy'], detektif: ['belang', 'meh'], terang: ['kunang', 'happy'],
+    payung: ['payung', 'happy'], pasar: ['belang', 'happy', 'play'], lolong: ['astro', 'happy'], rebahan: ['oren', 'happy', 'sleep'], sultan: ['siam', 'ok'], kinclong: ['persia', 'ok'],
+    rusak: ['telon', 'sad'], comblang: ['hantu', 'happy'], tolak: ['siam', 'meh'], dompet: ['sphynx', 'sad'], kembar: ['oren', 'ok'], ngambek: ['kecap', 'sad'],
+  };
+  function stickerArt(x) {
+    if (!x) return '<span class="sticker shut">?</span>';
+    let [type, mood, pose = 'sit'] = STICKER_CAT[x.id];
+    if (E.isHidden(state, type)) type = 'telon'; // stiker tidak membocorkan wajah kucing misterius
+    return `<span class="sticker s-${x.id}">${catSVG(type, { mood, pose, still: true })}${art('decal', 'decal', x.id)}</span>`;
+  }
+
+  /** Pose tiap momen: [mood, pose]. */
+  const PHOTO_POSE = {
+    mager: ['ok', 'sleep'], kenyang: ['happy', 'sit'], tersangka: ['meh', 'sit'], gemetar: ['sad', 'sit'], jatuhmiskin: ['sad', 'sit'], kembar: ['ok', 'sit'],
+    sahabat: ['happy', 'sit'], istimewa: ['happy', 'sit'], basah: ['meh', 'sit'], melolong: ['happy', 'play'], rebah: ['happy', 'sleep'], tenar: ['happy', 'sit'],
+  };
+  function photoHTML(id) {
+    const p = state.photos[id];
+    const [mood, pose] = PHOTO_POSE[id];
+    const subject = catSVG(p.type, { mood, pose, still: true });
+    return `<span class="polaroid p-${id}"><span class="mini">${roomArt(p.level, p.floor)}${subject}${id === 'kembar' ? subject : ''}${frontArt(p.level, id === 'tersangka')}${art('memory', 'memory', id)}</span></span>`;
+  }
+  const photoList = () => `<p class="note">Kamera muncul sebentar saat ada momen lucu. Terlewat? Nanti ada lagi.</p><div class="photos">${E.MOMENTS.map((m) => {
+    const p = state.photos[m.id];
+    if (!p) return `<figure class="shut" data-key="${m.id}"><span class="polaroid"><span class="mini">${icon('kamera')}</span></span><b>???</b><figcaption>${m.how}</figcaption></figure>`;
+    return `<figure data-key="${m.id}ok">${photoHTML(m.id)}<b>${m.name}</b><figcaption>${p.name}, hari ${p.day}. ${photoLines[m.id]}</figcaption></figure>`;
+  }).join('')}</div>`;
+
+  const placeOf = (id) => E.POSTCARDS.find((c) => c.id === id).place;
+  const postcardHTML = (id, type) => `<span class="mailcard">${art('place-art', 'place', placeOf(id), id.slice(-1))}${catSVG(type, { mood: 'happy', still: true })}</span>`;
+  const postcardList = () => `<p class="note">Langganan yang sudah akrab kadang liburan sendiri. Kartu posnya datang besok paginya.</p><div class="photos">${E.POSTCARDS.map((c) => {
+    const from = state.cards[c.id];
+    if (!from) return `<figure class="shut" data-key="${c.id}"><span class="mailcard">${icon('amplop')}</span><b>???</b><figcaption>Belum datang</figcaption></figure>`;
+    return `<figure data-key="${c.id}ok">${postcardHTML(c.id, from.type)}<b>${from.name} di ${E.PLACES[c.place]}</b><figcaption>${postcards[c.id]}</figcaption></figure>`;
+  }).join('')}</div>`;
+
+  function stickerList() {
+    const n = E.stickerCount(state);
+    const next = E.ORNAMENTS.find((o) => o.at > n);
+    const row = E.ORNAMENTS.map((o) => `<li class="${n >= o.at ? 'on' : ''}">${n >= o.at ? art('trophy', 'trophy', o.id) : ''}<b>${o.at}</b>${n >= o.at ? o.name : '???'}</li>`).join('');
+    return `<p class="note">${next ? `${next.at - n} stiker lagi untuk hiasan menara berikutnya.` : 'Semua stiker terkumpul. Menaramu paling meriah!'}</p><ol class="ornaments">${row}</ol><div class="stickers">${E.STICKERS.map((x) => {
+      const got = state.stickers[x.id];
+      return `<div class="slot${got ? '' : ' shut'}" data-key="${x.id}${got ? 'ok' : ''}">${stickerArt(got && x)}<b>${got || !x.rare ? x.name : '???'}</b><span>${got || !x.rare ? x.how : 'Rahasia'}</span></div>`;
+    }).join('')}</div>`;
+  }
+
+  const starText = (n) => n.toFixed(1).replace('.', ',');
+  const stars = (n) => `<span class="stars" role="img" aria-label="${n} dari 5 bintang">${[1, 2, 3, 4, 5].map((i) => `<i${i <= n ? ' class="on"' : ''}>★</i>`).join('')}</span>`;
+  const reviewText = (r) => reviews[r.about][r.line % reviews[r.about].length];
+
+  function reviewList() {
+    if (!state.reviews.length) return `<div class="center empty">${catSVG('siam', { still: true })}<p><b>Bukunya masih kosong</b></p><p>Sebagian tamu menulis ulasan saat pulang. Tunggu saja, mereka jujur sekali.</p></div>`;
+    return `<div class="rating"><b>${starText(E.rating(state))}</b>${stars(Math.round(E.rating(state)))}<span>dari ${fmt(state.rating.count)} ulasan</span></div>`
+      + state.reviews.map((r) => {
+        const hidden = E.isHidden(state, r.type);
+        const special = E.SECRETS.find((c) => c.id === r.type);
+        return `<div class="review" data-key="u${r.line}">${catSVG(r.type, { mood: { 5: 'happy', 4: 'ok', 2: 'meh', 1: 'sad' }[r.stars] || 'ok', still: true })}<div><b>${hidden ? 'Tamu misterius' : special ? special.name : r.name}</b>${stars(r.stars)}<p>${reviewText(r)}</p><small>Hari ${r.day}</small></div></div>`;
+      }).join('');
+  }
+
+  function friendRow(r, note) {
+    const bond = E.bondOf(r);
+    return `<button class="chapter friend" data-key="${r.name}" data-act="sheet" data-id="friend" data-arg="${r.name}"><span class="art">${catSVG(r.type, { mood: 'happy', still: true })}</span><span class="body"><b>${r.name}</b><span class="line">${paws(bond.level)}${bond.name}</span><span>${bond.next ? `${bond.left} kali bahagia lagi ke ${bond.next}` : 'Sudah tingkat tertinggi'}</span><span>${note || `${icon('heart')} ${E.getDecor(E.catType(r.type).like).name}`}</span></span>${icon('kanan')}</button>`;
+  }
+
   function friendList() {
     if (!state.regulars.length) {
       return `<div class="center empty">${catSVG('oren', { still: true })}<p><b>Belum ada langganan</b></p><p>Pulangkan tamu dengan mood bahagia. Mulai lantai ${E.REGULAR.floor}, kadang dia jadi langganan, lalu datang lagi dan bayar lebih banyak.</p></div>`;
     }
     const full = state.regulars.length >= E.MAX_REGULARS;
     return `<p class="note">${full ? 'Sudah penuh. Lepas satu supaya ada tempat untuk langganan baru.' : 'Tamu yang pulang bahagia kadang jadi langganan baru.'}</p>`
-      + state.regulars.map((r) => {
-        const bond = E.bondOf(r);
-        return `<button class="chapter friend" data-key="${r.name}" data-act="sheet" data-id="friend" data-arg="${r.name}"><span class="art">${catSVG(r.type, { mood: 'happy', still: true })}</span><span class="body"><b>${r.name}</b><span class="line">${paws(bond.level)}${bond.name}</span><span>${bond.next ? `${bond.left} kali bahagia lagi ke ${bond.next}` : 'Sudah tingkat tertinggi'}</span><span>${icon('heart')} ${E.getDecor(E.catType(r.type).like).name}</span></span>${icon('kanan')}</button>`;
-      }).join('');
+      + state.regulars.map((r) => friendRow(r)).join('');
   }
 
+  /** Halaman rahasia: yang sudah dikenal bisa dibuka, yang sedang dicari menampilkan petunjuknya, sisanya menunggu giliran. */
+  function secretList() {
+    const now = E.nextSecret(state);
+    return `<p class="note">${now ? 'Mereka datang satu per satu, paling banyak sekali sehari.' : 'Semua rahasia sudah terbuka!'}</p>` + E.SECRETS.map((c) => {
+      if (!E.isHidden(state, c.id)) return friendRow(E.friendOf(state, c.name), `Datang ${c.when}`);
+      const open = c === now;
+      const n = state.secrets[c.id];
+      const list = open ? clues[c.id].map((text, i) => `<li${i < n ? '' : ' class="shut"'}>${icon(i < n ? 'tapak' : 'kunci')}${i < n ? text : `Petunjuk ${i + 1} belum didapat`}</li>`).join('') : '';
+      return `<div class="secret${open ? ' now' : ''}" data-key="${c.id}"><span class="art">${catSVG(c.id, { still: true })}</span><div class="body"><b>???</b><span>${open ? `Terlihat ${c.when}` : 'Datang setelah yang di atas dikenal'}</span></div>${open ? `<ol class="clues">${list}</ol>` : ''}</div>`;
+    }).join('');
+  }
+
+  /** Empat cerita sebuah jenis. Yang belum terbuka menyebut tingkat yang dibutuhkan. */
+  const taleList = (r) => {
+    const { level } = E.bondOf(r);
+    return '<h3>Ceritanya</h3>' + tales[r.type].map((t, i) => (i + 2 <= level ? taleHTML(t) : `<div class="tale shut">${icon("kunci")}<p>Terbuka di tingkat ${E.BONDS[i + 1].name}</p></div>`)).join('');
+  };
+
   function friendSheet(name) {
-    const r = state.regulars.find((x) => x.name === name);
+    const r = E.friendOf(state, name);
+    const special = !state.regulars.includes(r);
     const type = E.catType(r.type);
     const trait = E.TRAITS[r.trait];
     const bond = E.bondOf(r);
     const like = E.getDecor(type.like);
     const at = E.whereIs(state, name);
-    const now = { room: `Menginap di kamar ${at.roomId}`, lobby: 'Menunggu di lobi', away: 'Sedang di luar, nanti datang lagi' }[at.place];
+    const now = { room: `Menginap di kamar ${at.roomId}`, lobby: 'Menunggu di lobi', trip: 'Sedang liburan, besok pulang', away: special ? `Biasanya datang ${type.when}` : 'Sedang di luar, nanti datang lagi' }[at.place];
     const pay = `Bayar +${percent(bond.pay)}${bond.next ? `, naik jadi +${percent(E.BONDS[bond.level].pay)} di tingkat ${bond.next}` : ''}`;
-    return [name, `<div class="cat-head">${catSVG(r.type, { mood: 'happy' })}<div><p><b>${type.name}</b></p><p>${icon(r.trait)} <b>${trait.name}.</b> ${trait.desc}</p><p>${now}.</p></div></div>
+    return [name, `<div class="cat-head">${catSVG(r.type, { mood: 'happy' })}<div><p><b>${special ? 'Langganan istimewa' : type.name}</b></p><p>${icon(r.trait)} <b>${trait.name}.</b> ${trait.desc}</p><p>${now}.</p></div></div>
       <div class="row"><div class="art">${icon('tapak')}</div><div class="body"><b>${bond.name}</b>${paws(bond.level)}<span>${bondNext(bond)}</span></div></div>
       <div class="row"><div class="art">${icon('coin')}</div><div class="body"><b>Bonus bayaran</b><span>${pay}</span></div></div>
       <div class="row"><div class="art"><span class="photo">${decorThumb(like.id)}</span></div><div class="body"><b>Suka ${like.name}</b><span>Mood +${E.LIKE_MOOD} kalau ada di kamarnya. ${state.owned.includes(like.id) ? 'Kamu sudah punya.' : 'Kamu belum punya.'}</span></div></div>
-      <div class="actions"><button class="btn plain" data-act="sheet" data-id="lepas" data-arg="${name}">Lepas langganan</button></div>`, { act: 'sheet', id: 'album', arg: 'langganan', label: 'Kembali ke daftar langganan' }];
+      ${taleList(r)}${special ? '' : `<div class="actions"><button class="btn plain" data-act="sheet" data-id="lepas" data-arg="${name}">Lepas langganan</button></div>`}`, { act: 'sheet', id: 'album', arg: special ? 'misterius' : 'langganan', label: special ? 'Kembali ke kucing misterius' : 'Kembali ke daftar langganan' }];
   }
 
   function decorButton(room, d) {
@@ -779,7 +980,7 @@
       },
     },
     kamar: {
-      title: 'Kamar dan upgrade',
+      title: 'Naikkan level kamar',
       art: () => miniRoom(1, 3),
       body: () => '<p>Makin tinggi level kamar, makin mahal bayaran tamu di sana.</p>'
         + E.ROOM_LEVELS.slice(1).map((l, i) => bookRow(miniRoom(1, i + 1), `Lv ${i + 1}: ${l.name}`, l.pay > 1 ? `Bayaran +${percent(l.pay - 1)} dari Lv 1` : 'Kamar awal', l.cost ? price(l.cost) : '')).join('')
@@ -802,12 +1003,23 @@
         }).join('')
         + points('Koin kurang untuk gaji? Staf istirahat, lalu kerja lagi sendiri.', `Latih sampai Lv ${E.MAX_STAFF_LEVEL} supaya kerjanya lebih cepat. Gajinya ikut naik.`, 'Mengajak main tetap tugasmu.'),
     },
+    hari: {
+      title: 'Tema hari dan musim',
+      art: () => catSVG('kecap', { mood: 'meh', still: true }),
+      body: () => `<p>Mulai lantai ${E.THEME_FLOOR}, hampir tiap hari punya suasana sendiri. Satu hari sekitar ${E.DAY_LENGTH / 60} menit main, dan berganti saat hotel buka jam 7 pagi.</p>`
+        + Object.keys(E.THEMES).map((id) => { const [type, mood, pose, text] = THEME_TEXT[id]; return bookRow(catSVG(type, { mood, pose, still: true }), E.THEMES[id].name, text()); }).join('')
+        + points('Nama temanya tampil di sebelah jam.')
+        + `<h3>Musim, berganti tiap ${E.SEASON_DAYS} hari</h3>`
+        + Object.keys(E.SEASONS).map((id) => { const [type, mood, pose, text] = SEASON_TEXT[id]; return bookRow(catSVG(type, { mood, pose, still: true }), E.SEASONS[id].name, text()); }).join(''),
+    },
     langganan: {
       title: 'Kucing langganan',
       art: () => icon('tapak'),
       body: () => '<p>Tamu yang pulang bahagia kadang jadi langganan. Dia datang lagi dengan nama dan sifat yang sama.</p>'
         + E.BONDS.map((b, i) => `<div class="row"><div class="body"><b>${b.name}</b>${paws(i + 1)}<span>${i ? `Setelah ${b.visits} kunjungan bahagia` : 'Baru jadi langganan'}</span></div><div class="side">bayar +${percent(b.pay)}</div></div>`).join('')
-        + points(`Mulai muncul setelah lantai ${E.REGULAR.floor} dibangun.`, 'Di lobi, langganan ditandai tapak dan namanya.', 'Keakraban tidak pernah turun.', `Paling banyak ${E.MAX_REGULARS} langganan. Kalau penuh, lepas satu lewat tab <b>Album</b>, bagian Langganan.`),
+        + points(`Mulai muncul setelah lantai ${E.REGULAR.floor} dibangun.`, 'Di lobi, langganan ditandai tapak dan namanya.', 'Keakraban tidak pernah turun.', `Paling banyak ${E.MAX_REGULARS} langganan. Kalau penuh, lepas satu lewat tab <b>Album</b>, bagian Langganan.`, 'Tiap naik tingkat dia bercerita. Baca lagi dengan membuka namanya di Album.')
+        + '<h3>Kucing misterius</h3>'
+        + points(`Mulai lantai ${E.SECRET.floor}, ada tamu yang tampil sebagai bayangan. Dia datang paling banyak sekali sehari, pada jam tertentu.`, `Pulangkan dia bahagia ${E.SECRET.visits} kali. Tiap kali kamu dapat satu petunjuk, lalu rahasianya terbuka.`, 'Terlewat atau kurang bahagia? Tidak apa-apa, dia datang lagi besok.', 'Yang sudah dikenal jadi langganan istimewa, di luar batas langganan biasa.'),
     },
     hias: {
       title: 'Hias kamar',
@@ -818,7 +1030,7 @@
         + points('Beli sekali, lalu pasang di semua kamar.', 'Tiap kamar muat 3: lantai, dinding, dan pojok.')
         + '<h3>Dekorasi dan yang menyukainya</h3>'
         + E.DECOR.map((d) => {
-          const fan = E.CATS.find((c) => c.like === d.id);
+          const fan = E.CATS.concat(E.SECRETS).find((c) => c.like === d.id && !E.isHidden(state, c.id));
           return bookRow(`<span class="photo">${decorThumb(d.id)}</span>`, d.name, fan ? `Kesukaan ${fan.name}` : 'Cocok untuk siapa saja', `${price(d.cost)}${d.hearts ? `<br>${icon('heart')} ${fmt(d.hearts)}` : ''}`);
         }).join(''),
     },
@@ -844,6 +1056,9 @@
       body: () => bookRow(icon('misi'), 'Misi', 'Tujuan kecil di baris atas layar. Tap untuk ditunjukkan tempatnya.')
         + bookRow(icon('coin'), 'Ambil hadiah', 'Kalau barisnya jadi kuning, tap untuk ambil koin.')
         + bookRow(catSVG('siam', { still: true }), `Album: ${E.albumCount(state)} dari ${E.CATS.length}`, 'Tiap jenis masuk album setelah pertama kali pulang.')
+        + bookRow(stickerArt(null), `Stiker: ${E.stickerCount(state)} dari ${E.STICKERS.length}`, `Didapat dari hal hebat dan hal konyol. Tiap ${E.ORNAMENTS[0].at} stiker membuka satu hiasan menara.`)
+        + bookRow(icon('kamera'), `Foto kenangan: ${Object.keys(state.photos).length} dari ${E.MOMENTS.length}`, `Kamera muncul ${E.SNAP.time} detik saat ada momen lucu. Tap sebelum hilang.`)
+        + bookRow(icon('tamu'), 'Buku tamu', 'Sebagian tamu menulis ulasan. Bintangnya hanya untuk hiburan, tidak mengubah bayaran.')
         + '<h3>Jenis kucing, hati yang dibutuhkan, dan bayarannya</h3>'
         + `<div class="kinds">${E.CATS.map((c) => `<div>${catSVG(c.id, { still: true })}<b>${c.name}</b><span>${icon('heart')} ${fmt(c.hearts)}</span><span>${price(c.pay)}</span></div>`).join('')}</div>`,
     },
@@ -906,7 +1121,7 @@
     if (party || sheet) return;
     const card = E.guideCard(state);
     // Perayaan tidak memotong pemain yang sedang memilih kamar.
-    const next = card ? { kind: card } : (selected === null && parties.length && parties[0].at <= Date.now() && parties.shift()) || nextLesson();
+    const next = card ? { kind: card } : (selected === null && parties.length && parties[0].at <= Date.now() && parties.shift()) || nextMorning() || nextLesson();
     if (!next) return;
     party = Object.assign(next, { shownAt: Date.now() });
     $('party').hidden = false;
@@ -916,6 +1131,15 @@
     play(party.kind === 'lesson' ? 'care' : 'build');
     animate($('party').querySelector('.card'), [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'scale(1.04)', opacity: 1, offset: 0.7 }, { transform: 'none' }], 260);
     $('party').querySelector('.btn').focus({ preventScroll: true });
+  }
+
+  /** Kartu tema hari ini, sekali tiap pagi. */
+  function nextMorning() {
+    const card = !tip && selected === null && !state.event && E.morning(state);
+    if (!card) return null;
+    E.greet(state);
+    save();
+    return { kind: 'morning', ...card };
   }
 
   /** Pelajaran berikutnya. Menunggu penunjuk yang sedang tampil, supaya tidak saling menimpa. */
@@ -1006,7 +1230,7 @@
     const room = `#room-${t.roomId}`;
     if (t.kind === 'look') {
       return {
-        coins: '#coins', hearts: '#hearts', mission: '#mission .mission', lobby: '#lobby', room, bubble: `${room} .bubble`,
+        coins: '.balance', hearts: '#hearts', mission: '#mission .mission', lobby: '#lobby', room, bubble: `${room} .bubble`,
         mood: `${room} .tag`, like: `${room} .like`, book: '#help', guest: '#lobby .pick .info', trait: `#lobby [data-id="${t.guestId}"] .trait`,
       }[t.look];
     }
@@ -1015,6 +1239,7 @@
       room,
       care: `${room} .bubble`,
       repair: `${room} .bubble`,
+      snap: `${room} .snap`,
       upgrade: '#tabs [data-id="bangun"]',
       lot: '#lot .btn',
       fac: `.floor[data-key="f${t.floor}"] .fac`,
@@ -1186,6 +1411,129 @@
     return el.animate(frames, { duration: ms, easing });
   }
 
+  // Jadwal milik tamu, bukan SVG yang berganti tiap kali pose berubah.
+  calmMotion.addEventListener('change', () => {
+    if (calmMotion.matches) document.querySelectorAll('.cat').forEach((box) => {
+      box.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    });
+  });
+  const gestures = new WeakMap();
+  const caring = new WeakMap();
+  function moveCat(svg, part, steps, ms) {
+    svg.querySelectorAll('.art-' + part).forEach((el) => {
+      animate(el, steps.map((transform) => ({ transform })), ms, 'ease-in-out');
+    });
+  }
+
+  function idleCat(svg, choice) {
+    const move = (part, steps, ms) => moveCat(svg, part, steps, ms);
+    const rest = 'none';
+    const show = (part, opacity, ms) => svg.querySelectorAll('.art-' + part).forEach((el) => animate(el, { opacity }, ms));
+    if (choice === 0 && ['payung', 'astro'].includes(svg.dataset.key)) choice = 1;
+    if (choice === 0) {
+      // Telinga menyatu dengan kepala. Selama berkedut, tekuk hanya bagian di atas mata.
+      svg.querySelectorAll('.art-head').forEach((head) => {
+        const ears = head.cloneNode(true);
+        ears.removeAttribute('class');
+        ears.style.cssText = 'clip-path:inset(-15% -15% 70% -15%);transform-origin:57px 37px';
+        head.style.clipPath = 'inset(29% -15% -15%)';
+        head.after(ears);
+        const a = animate(ears, [0, -13, 4, -8, 0].map((d) => ({ transform: `skewX(${d}deg)` })), 420);
+        const done = () => { head.style.clipPath = ''; ears.remove(); };
+        if (a) a.onfinish = a.oncancel = done; else done();
+        move('head', [rest, rest], 420);
+      });
+    } else if (choice === 1) {
+      move('head', [rest, 'translateX(6px) rotate(7deg)', 'translateX(6px) rotate(7deg)', rest], 1050);
+    } else if (choice === 2) {
+      move('head', [rest, 'translateY(6px) rotate(-6deg)', 'rotate(5deg)', rest], 1420);
+      show('lick', [0, 1, 1, 1, 0], 790);
+      move('lick', ['scaleY(0)', rest, 'scaleY(.2)', rest, 'scaleY(0)'], 790);
+      move('paw', [rest, 'translate(10px,-29px)', 'translate(10px,-29px)', 'translate(-8px,-64px)', 'translate(-9px,-38px)', rest], 1420);
+      show('paw', [0, 1, 1, 1, 0], 1420);
+      show('foot', [1, 0, 0, 0, 1], 1420);
+    } else if (choice === 3) {
+      move('head', [rest, 'translateY(-4px) rotate(4deg)', rest], 1260);
+      show('mouth', [1, 0, 0, 1], 1260);
+      show('yawn', [0, 1, 1, 0], 1260);
+      move('yawn', ['scaleY(0)', rest, rest, 'scaleY(0)'], 1260);
+      move('eyes', [rest, 'scaleY(.1)', 'scaleY(.1)', rest], 1260);
+    } else {
+      move('whole', [rest, 'scale(1.09,.89)', 'scale(.93,1.08) rotate(-3deg)', rest], 1380);
+    }
+  }
+
+  function idleRooms() {
+    if (calmMotion.matches || document.hidden) return;
+    state.rooms.forEach(({ cat, id }) => {
+      if (!cat || cat.away) return;
+      let g = gestures.get(cat);
+      if (!g) {
+        g = { next: state.t + 6 + Math.random() * 8, choice: Math.floor(Math.random() * 5) };
+        gestures.set(cat, g);
+      }
+      if (state.t < g.next || caring.has(cat) || catPose(cat) !== 'sit') return;
+      const svg = roomEl(id)?.querySelector('.cat:not(.bayang) .art-cat:not(.art-still)');
+      if (svg) idleCat(svg, g.choice);
+      g.next = state.t + 6 + Math.random() * 8;
+      g.choice = (g.choice + 1) % 5;
+    });
+  }
+
+  function reactCat(box, need) {
+    const svg = box?.querySelector('.art-cat:not(.art-still)');
+    if (!svg || !svg.animate || calmMotion.matches) return;
+    box.querySelector('.art-treat')?.remove();
+    box.insertAdjacentHTML('beforeend', PAINTERS.treat(need));
+    const prop = box.lastElementChild;
+    const play = need === 'main', bath = need === 'bersih';
+    const steps = play ? [0, 12, 0, -12, 0] : [0, 0, 0, 0, 0];
+    moveCat(svg, 'whole', [...steps.map((x) => `translateX(${x}px) rotate(${x / 2}deg)`),
+      'scale(1.08,.9)', 'translateY(-17px) rotate(4deg)', 'none'], 1330);
+    if (bath) {
+      prop.querySelectorAll('.art-bubble').forEach((el, i) => {
+        animate(el, { opacity: [0, 1, 1, 0], transform: ['translateY(25px)', `translateY(-${26 + i * 4}px)`] }, 660 + i * 50).onfinish = () => el.remove();
+      });
+      moveCat(svg, 'head', [0, -7, 7, -7, 7, 0].map((d) => `rotate(${d}deg)`), 820);
+    } else if (play) {
+      animate(prop, { transform: ['none', 'translate(58%,-16%)', 'translate(30%,0)', 'none'] }, 780, 'ease-in-out');
+    } else {
+      moveCat(svg, 'head', [0, 12, 2, 12, 2, 12, 0].map((y) => `translateY(${y}px)`), 860);
+      moveCat(svg, 'mouth', [1, 2, 1, 2, 1, 2, 1].map((y) => `scaleY(${y})`), 860);
+      moveCat(prop, 'crumb', ['none', 'translateY(-12px)', 'none', 'translateY(-14px)', 'none'], 790);
+    }
+    const fade = animate(prop, { opacity: [0, 1, 1, 1, 0] }, 990);
+    if (fade) fade.onfinish = fade.oncancel = () => prop.remove(); else prop.remove();
+  }
+
+  function careMotion(id, need) {
+    const cat = E.getRoom(state, id)?.cat;
+    if (!cat || calmMotion.matches) return;
+    clearTimeout(caring.get(cat));
+    const timer = setTimeout(() => caring.delete(cat), 1340);
+    caring.set(cat, timer);
+    // Tunggu render dari tap agar pose baru tidak memutus gerak.
+    queueMicrotask(() => {
+      if (caring.get(cat) !== timer) return;
+      reactCat(roomEl(id)?.querySelector('.cat'), need);
+      if (sheet?.kind === 'room' && sheet.id === id) reactCat($('sheet').querySelector('.cat-head .cat'), need);
+    });
+  }
+
+  function leaveRoom(e, mood) {
+    const bg = roomEl(e.roomId)?.querySelector('.bg');
+    if (!bg || calmMotion.matches) return;
+    bg.insertAdjacentHTML('beforeend', catSVG(e.cat.type, { mood }));
+    const box = bg.lastElementChild;
+    dress(box);
+    animate(roomEl(e.roomId).querySelector('.vacant'), { opacity: [0, 0, 1] }, 520, 'ease-in');
+    const jump = animate(box.firstElementChild, [
+      { transform: 'none' }, { transform: 'translate(10%,-12%) rotate(7deg)', opacity: 1 },
+      { transform: 'translate(31%,8%) scale(.6)', opacity: 0 },
+    ], 520, 'ease-in');
+    if (jump) jump.onfinish = jump.oncancel = () => box.remove(); else box.remove();
+  }
+
   const pop = (el) => animate(el, [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], 220);
   const shake = (el) => animate(el, [0, -5, 5, -3, 0].map((x) => ({ transform: `translateX(${x}px)` })), 240);
 
@@ -1238,6 +1586,7 @@
   }
 
   let audio = null;
+  let band = null; // pemutar musik
   const TUNES = { // [frekuensi, mulai, lama]
     tap: [[520, 0, 0.05]], care: [[660, 0, 0.07], [880, 0.07, 0.09]], coin: [[988, 0, 0.06], [1319, 0.06, 0.14]],
     buy: [[523, 0, 0.08], [659, 0.08, 0.08], [784, 0.16, 0.16]], no: [[196, 0, 0.12]],
@@ -1263,12 +1612,25 @@
     } catch (e) { /* suara hanya pelengkap */ }
   }
   function wakeAudio() {
-    if (state.mute) return;
+    if (state.mute && !state.music) return;
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!audio && Ctx) audio = new Ctx();
-      if (audio && audio.state === 'suspended') audio.resume();
+      // Selain 'suspended', iPhone memakai 'interrupted' setelah ada telepon.
+      if (audio && audio.state !== 'running') audio.resume().catch(() => {});
     } catch (e) { audio = null; }
+  }
+  /** Dipanggil tiap putaran. Musik mengecil saat ada kartu atau lembar yang dibaca. */
+  function playMusic() {
+    if (!audio || audio.state !== 'running') return;
+    try {
+      if (!band) band = Music.player(audio);
+      band.update(state.music ? E.clock(state).phase : null, paused() ? 0.45 : 1);
+    } catch (e) { /* musik hanya pelengkap */ }
+  }
+  /** Tab disembunyikan atau layar mati: semua suara ikut berhenti. */
+  function sleepAudio() {
+    if (audio && audio.state === 'running') audio.suspend().catch(() => {});
   }
 
   const roomEl = (id) => $('room-' + id);
@@ -1279,19 +1641,30 @@
     events.forEach((e) => {
       if (e.type === 'checkout') {
         const face = E.moodFace(e.cat.mood);
+        leaveRoom(e, face);
         const hearts = e.hearts ? `${icon('heart')}+${e.hearts}` : '';
-        floatFrom(roomEl(e.roomId), `${icon(face)}${MOOD_TEXT[face]}${icon('kanan')}${icon('coin')}+${fmt(e.coins)} ${hearts}`, { ms: 2600, cls: 'bill' });
+        floatFrom(roomEl(e.roomId), `${icon(face)}${MOOD_TEXT[face]}${icon('kanan')}${icon('coin')}+${fmt(e.coins)} ${hearts}`, { delay: 360, ms: 2240, cls: 'bill' });
         pop($('coins'));
         play('coin');
         if (e.firstHearts) {
           toast('Hati membuka lantai dan kucing baru', 'kabar');
           pop($('hearts'));
-        } else if (e.firstVisit) toast(`${E.catType(e.cat.type).name} masuk album!`, 'obrolan');
+        } else if (E.isHidden(state, e.cat.type) && face !== 'happy') toast('Tamu misterius pulang tanpa bercerita. Besok dia datang lagi.', 'kabar');
+        else if (e.firstVisit) toast(`${E.catType(e.cat.type).name} masuk album!`, 'obrolan');
       } else if (e.type === 'regular') celebrate({ kind: 'regular', regular: e.regular }, BILL_TIME);
       else if (e.type === 'bond') {
         const bond = E.bondOf(e.regular);
-        if (e.top) celebrate({ kind: 'bond', regular: e.regular }, BILL_TIME);
+        if (e.top || !e.told) celebrate({ kind: 'bond', regular: e.regular, level: e.level }, BILL_TIME);
         else toast(`${e.regular.name} sekarang ${bond.name}, bayar +${percent(bond.pay)}`, 'kabar');
+      } else if (e.type === 'trip') toast(`${e.name} pergi liburan. Besok pulang.`, 'obrolan');
+      else if (e.type === 'mail') toast(`Ada kartu pos dari ${e.name}`, 'kabar');
+      else if (e.type === 'snap') $('live').textContent = `Ada momen lucu di kamar ${e.roomId}. Tap kameranya.`;
+      else if (e.type === 'sticker') {
+        if (e.count === 1 || e.ornament) celebrate({ ...e, kind: 'sticker' }, BILL_TIME);
+        else toast(`Stiker baru di Album: ${E.STICKERS.find((x) => x.id === e.id).name}`, 'kabar');
+      } else if (e.type === 'clue' || e.type === 'reveal') celebrate({ ...e, kind: e.type }, BILL_TIME);
+      else if (e.type === 'guestLeft') {
+        if (E.isHidden(state, e.guest.type)) toast('Tamu misterius keburu pergi. Besok dia datang lagi.', 'kabar');
       } else if (e.type === 'broken') toast(`${e.name} merusak kamar ${e.roomId}. Tap palu 3 kali.`, 'kabar');
       else if (e.type === 'staffWork') floatFrom(roomEl(e.roomId), icon(e.id === 'teknisi' ? 'palu' : E.STAFF[e.id].need));
       else if (e.type === 'staffRest') toast(`Kas kurang untuk gaji. ${E.STAFF[e.id].name} istirahat dulu.`, 'kabar');
@@ -1320,7 +1693,12 @@
     selected = null;
     play('care');
     if (sheet) closeSheet(); else render();
-    pop(roomEl(roomId).querySelector('.cat'));
+    roomEl(roomId).querySelector('.bg .cat')?.remove();
+    animate(roomEl(roomId).querySelector('.art-cat'), [
+      { transform: 'translate(-27%,8%) scale(.65)', opacity: 0 },
+      { transform: 'translate(-10%,-13%) rotate(-6deg)', opacity: 1 },
+      { transform: 'scale(1.07,.93)' }, { transform: 'none' },
+    ], 540);
     focusNext = `#room-${roomId} .room-tap`;
     // Di tengah panduan perayaan ditahan supaya alurnya tidak terpotong.
     if (result.firstStay && !state.guide) celebrate({ kind: 'cat', id: guest.type, roomId });
@@ -1339,10 +1717,11 @@
     },
     unpick() { selected = null; focusNext = '#lobby .guest'; },
     reject(id, el) {
+      const guest = state.queue.find((g) => g.id === Number(id));
       if (!attempt(E.reject(state, Number(id)), el)) return;
       selected = null;
       focusNext = '#lobby .guest';
-      toast('Tamu pamit, tidak apa-apa');
+      toast(guest && E.isHidden(state, guest.type) ? 'Tamu misterius pamit. Besok dia datang lagi.' : 'Tamu pamit, tidak apa-apa');
     },
     place(id, el) { place(selected, id, el); },
     placeHere(id, el) { place(Number(id), el.dataset.room, el); },
@@ -1357,13 +1736,16 @@
       if (!attempt(result, el)) return;
       play('care');
       floatFrom(el, result.tip ? `${icon('coin')}+${result.tip}` : icon(el.dataset.need));
-      if (!sheet) pop(roomEl(id).querySelector('.cat'));
+      careMotion(id, el.dataset.need);
     },
     careAll(id, el) {
       const result = E.careAll(state);
       if (!attempt(result, el)) return;
       play('care');
-      result.cared.forEach((c, i) => floatFrom(roomEl(c.roomId), icon(c.need), { delay: i * 60 }));
+      result.cared.forEach((c, i) => {
+        careMotion(c.roomId, c.need);
+        floatFrom(roomEl(c.roomId), icon(c.need), { delay: i * 60 });
+      });
       toast(`${result.count} kucing dirawat${result.tip ? `, tip +${fmt(result.tip)} koin` : ''}`);
     },
     repair(id, el) {
@@ -1428,6 +1810,23 @@
       play('buy');
       toast(`Ketemu! +${fmt(result.coins)} koin, +${result.hearts} hati`);
     },
+    mail(id, el) {
+      const result = E.openMail(state);
+      if (!attempt(result, el)) return;
+      play('buy');
+      celebrate({ ...result, kind: 'postcard' });
+      save();
+    },
+    snap(id, el) {
+      const result = E.takePhoto(state);
+      if (!attempt(result, el)) return;
+      play('buy');
+      floatFrom(el, `${icon('heart')}+${result.hearts}`);
+      const m = E.MOMENTS.find((x) => x.id === result.id);
+      celebrate({ kind: 'photo', id: result.id, count: result.count });
+      $('live').textContent = `Foto ${m.name} tersimpan`;
+      save();
+    },
     goMission() {
       play('tap');
       selected = null;
@@ -1485,7 +1884,7 @@
       play('tap');
     },
     sheet(id, el) { play('tap'); openSheet(id, el.dataset.arg); },
-    album(id) { play('tap'); sheet.id = id; focusSegment(); },
+    album(id) { play('tap'); openSheet('album', id || undefined); },
     slot(id) { play('tap'); sheet.slot = id; focusSegment(); },
     hias(id) { play('tap'); openSheet('hias', id); },
     decor(id, el) {
@@ -1509,6 +1908,7 @@
       save();
     },
     close() { closeSheet(); },
+    music() { state.music = !state.music; save(); wakeAudio(); playMusic(); },
     mute() { state.mute = !state.mute; save(); if (!state.mute) { wakeAudio(); play('care'); } },
     copyCode() {
       const box = $('code-out');
@@ -1536,9 +1936,10 @@
       toast('Hotelmu sudah pindah ke sini');
     },
     reset() {
-      const mute = state.mute;
+      const { mute, music } = state;
       const next = freshState();
       next.mute = mute;
+      next.music = music;
       swapState(next);
       toast('Hotel baru, kucing baru');
     },
@@ -1644,6 +2045,7 @@
 
   function loop() {
     if (document.hidden) return;
+    playMusic();
     const now = Date.now();
     const dt = (now - lastFrame) / 1000;
     // Tab yang sempat tidur diperlakukan sebagai offline, bukan dikejar dengan simulasi.
@@ -1662,8 +2064,9 @@
     render();
     const lost = events.find((e) => e.type === 'guestLeft' && e.guest.id === chosen);
     settleGuide();
-    if (lost) toast(`${lost.guest.name} keburu pergi. Pilih tamu lain.`, 'kabar');
+    if (lost && !E.isHidden(state, lost.guest.type)) toast(`${lost.guest.name} keburu pergi. Pilih tamu lain.`, 'kabar');
     if (inLobby && document.activeElement === document.body) focusOn('#lobby .guest');
+    idleRooms();
     showEvents(events);
     announceKinds();
     nextParty();
@@ -1690,7 +2093,7 @@
     nextParty();
     $('app').addEventListener('click', onClick);
     document.addEventListener('keydown', onKey);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else comeBack(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sleepAudio(); } else { if (audio) wakeAudio(); comeBack(); } });
     window.addEventListener('pagehide', save);
     window.addEventListener('resize', () => { pointerKey = ''; }); // sasaran yang terdorong keluar layar digulir lagi
     setInterval(loop, 200);
