@@ -12,8 +12,11 @@ Diperbarui 23 Desember 2026.
 2. Selesai: cerita langganan (satu cerita tiap naik tingkat akrab, dibaca ulang di Album) dan kucing misterius (mulai lantai 3, tampil sebagai bayangan, 3 kali pulang bahagia membuka identitasnya)
    - Semua teks ada di `js/stories.js`: 4 cerita per jenis, 3 petunjuk per kucing misterius. Jam datang dan angkanya di `SECRETS` dan `SECRET` di `js/engine.js`
    - Simpanan mendapat dua isi baru, `secrets` dan `secretDay`. Simpanan lama tetap terbuka dan mulai dari nol
-3. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
-4. Buku tamu: ulasan lucu berbintang sesuai kejadian, di Album
+3. Selesai: tema hari, musim, stiker, buku tamu, dan foto kenangan
+   - Angkanya di `THEMES`, `SEASONS`, `STICKERS`, `ORNAMENTS`, `REVIEW`, `SNAP`, dan `MOMENTS` di `js/engine.js`; teks ulasan dan foto di `js/stories.js`
+   - Tema dan musim dihitung dari hari, jadi tidak disimpan. Hari untuk keduanya berganti jam 7 pagi (`shiftDay`)
+   - Album sekarang daftar isi. Bagian baru cukup ditambah di `ALBUM` pada `js/ui.js`
+4. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
 5. Nama hotel sendiri (tap papan nama)
 6. Kucingku sendiri: nama, bentuk, dan warna; langsung jadi langganan
 7. Kartu pamer: satu gambar untuk dibagikan

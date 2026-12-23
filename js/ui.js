@@ -7,7 +7,7 @@
   'use strict';
 
   const E = window.Engine;
-  const { tales, clues, reveals, reviews } = window.Stories;
+  const { tales, clues, reveals, reviews, photoLines } = window.Stories;
   const SAVE_KEY = 'menara-meong-v1';
   const INK = '#25263c';
   const $ = (id) => document.getElementById(id);
@@ -59,6 +59,7 @@
   const S = `stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
   const LINE = 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
   const ICONS = {
+    kamera: `<path d="M3 7.500h4l1.500-3h7l1.500 3h4v12H3z" fill="#fff6df" ${S}/><circle cx="12" cy="13" r="4" fill="#65c9f3" ${S}/>`,
     orang: `<path d="M4 21c0-6 3-8 8-8s8 2 8 8zM6.500 9L6 2.500l4 2.500h4l4-2.500L17.500 9a5.500 5.500 0 0 1-11 0z" fill="#ff9f43" ${S}/>`,
     coin: `<circle cx="12" cy="12" r="9.5" fill="#ffca47" ${S}/><path d="M5.400 14a7 7 0 0 1 9.600-8.300" fill="none" stroke="#fff1b0" stroke-width="1.800" stroke-linecap="round"/><path d="M7.500 16.500V8l3 2.400h3l3-2.400v8.500q-4.500 2.800-9 0z" fill="#c9862a"/>`,
     heart: `<path d="M12 20.5C-1.5 11 5 2.5 12 8c7-5.5 13.5 3 0 12.500z" fill="#ff5b7f" ${S}/>`,
@@ -197,6 +198,8 @@
     const app = $('app');
     if (app.dataset.waktu !== phase) app.dataset.waktu = phase;
     const theme = E.themeId(state);
+    const season = E.seasonId(state) || '';
+    if ((app.dataset.musim || '') !== season) app.dataset.musim = season;
     if ((app.dataset.tema || '') !== (theme || '')) app.dataset.tema = theme || '';
     const clock = $('clock-text');
     const time = `${theme ? E.THEMES[theme].short : `Hari ${day}`} · ${String(hour).padStart(2, '0')}.${String(minute).padStart(2, '0')}`;
@@ -267,11 +270,12 @@
     const loud = isSpot('balon') && spot.roomId === room.id ? ' top' : '';
     if (room.broken) bubble = `<button class="bubble${loud}" data-key="palu" data-act="repair" data-id="${room.id}" aria-label="Perbaiki kamar ${room.id}">${BUBBLE}${icon('palu')}</button>`;
     else if (need) bubble = `<button class="bubble${loud}" data-key="${need}" data-act="care" data-id="${room.id}" data-need="${need}" aria-label="${NEED_TEXT[need].act} ${cat.name}">${BUBBLE}${icon(need)}</button>`;
+    const snap = state.snap && state.snap.roomId === room.id && !placing ? `<button class="snap" data-key="snap" data-act="snap" aria-label="Foto ${cat ? cat.name : 'momen'}">${icon('kamera')}</button>` : '';
     const mark = !placing ? '' : !rank ? ' dim' : rank.best ? ' target best' : rank.issue ? ' target warn' : ' target';
     return `<div class="room lv${room.level}${mark}${bubble ? ' art-busy' : ''}" id="room-${room.id}" data-key="${room.id}">
       ${roomArt(room.level, room.floor, room.decor)}<div>${inside}</div>${frontArt(room.level, room.broken, shownLike(room))}
       <button class="room-tap" data-act="room" data-id="${room.id}" aria-label="${label}"></button>
-      <div>${over}${plate}</div><div>${bubble}</div></div>`;
+      <div>${over}${plate}</div><div>${bubble}</div><div>${snap}</div></div>`;
   }
 
   function floorHTML(floor) {
@@ -399,6 +403,13 @@
     gajian: ['siam', 'happy', 'sit', () => `Tamu Sultan lebih sering datang. Siapkan kamar Lv ${E.SULTAN_LEVEL} ke atas.`],
   };
 
+  const SEASON_TEXT = {
+    kemarau: ['oren', 'happy', 'sit', () => 'Udara kering, bulu tidak gampang kotor.'],
+    hujan: ['kecap', 'ok', 'sit', () => `Tamu betah di dalam dan bayar ${percent(E.SEASONS.hujan.pay - 1)} lebih.`],
+    lebaran: ['telon', 'happy', 'sit', () => `Semua sedang murah hati dan bayar ${percent(E.SEASONS.lebaran.pay - 1)} lebih.`],
+    tahunbaru: ['belang', 'happy', 'play', () => 'Banyak yang liburan, tamu datang lebih cepat.'],
+  };
+
   // Putaran main, dipakai di kartu penutup panduan
   const LOOP = [['orang', 'Taruh', 'Tamu ke kamar kosong'], ['makan', 'Rawat', 'Tap balonnya'], ['coin', 'Pulang', 'Dapat koin dan hati'], ['palu', 'Bangun', 'Kamar dan lantai baru']];
 
@@ -433,11 +444,14 @@
     reveal: ({ id, regular }) => cardHTML('reveal' + id, catSVG(id, { mood: 'happy' }), `Ternyata ${regular.name}!`,
       `<p>${reveals[id]}</p><p class="gain">Sekarang dia langganan istimewa: bayar +${percent(E.BONDS[0].pay)}</p>`,
       '<button class="btn" data-act="closeParty">Lanjut</button>'),
-    morning({ theme }) {
-      const [type, mood, pose, text] = THEME_TEXT[theme];
-      return cardHTML('morning' + theme, catSVG(type, { mood, pose }), E.THEMES[theme].name, `<p>${text()}</p>`,
+    morning({ theme, season }) {
+      const [type, mood, pose, text] = theme ? THEME_TEXT[theme] : SEASON_TEXT[season];
+      const extra = season ? `<p class="gain">${theme ? `${E.SEASONS[season].name} dimulai! ` : ''}${SEASON_TEXT[season][3]()}</p>` : '';
+      return cardHTML(`morning${theme || season}`, catSVG(type, { mood, pose }), theme ? E.THEMES[theme].name : E.SEASONS[season].name, (theme ? `<p>${text()}</p>` : '') + extra,
         '<button class="btn" data-act="closeParty">Buka hotel</button>');
     },
+    photo: ({ id, count }) => cardHTML('photo' + id, photoHTML(id), E.MOMENTS.find((m) => m.id === id).name,
+      `<p>${photoLines[id]}</p><p class="gain">Foto ${count} dari ${E.MOMENTS.length} tersimpan di Album</p>`, '<button class="btn" data-act="closeParty">Simpan</button>'),
     sticker({ id, count, ornament }) {
       const x = E.STICKERS.find((y) => y.id === id);
       const prize = ornament && E.ORNAMENTS.find((o) => o.id === ornament);
@@ -463,6 +477,7 @@
   const taleHTML = ({ title, text }) => `<div class="tale"><b>${title}</b><p>${text}</p></div>`;
 
   function lessonArt(id) {
+    if (id === 'foto') return catSVG('telon', { mood: 'happy' }) + badge('kamera');
     if (id === 'misterius') return catSVG((E.nextSecret(state) || E.SECRETS[0]).id);
     if (E.TRAITS[id]) {
       const guest = state.queue.find((g) => g.id === selected);
@@ -717,6 +732,10 @@
       title: 'Stiker', art: () => stickerArt(E.STICKERS.filter((x) => state.stickers[x.id]).pop()), open: () => state.floors >= 2,
       count: () => `${E.stickerCount(state)} dari ${E.STICKERS.length}`, body: () => stickerList(),
     },
+    foto: {
+      title: 'Foto kenangan', art: () => icon('kamera'), open: () => state.floors >= E.SNAP.floor,
+      count: () => `${Object.keys(state.photos).length} dari ${E.MOMENTS.length}`, body: () => photoList(),
+    },
     tamu: {
       title: 'Buku tamu', art: () => icon('misi'), open: () => state.floors >= 2,
       count: () => (state.rating.count ? `${starText(E.rating(state))} dari 5 bintang` : 'Belum ada ulasan'), body: () => reviewList(),
@@ -747,6 +766,22 @@
     if (E.isHidden(state, type)) type = 'telon'; // stiker tidak membocorkan wajah kucing misterius
     return `<span class="sticker s-${x.id}">${catSVG(type, { mood, pose, still: true })}</span>`;
   }
+
+  /** Pose tiap momen: [mood, pose]. */
+  const PHOTO_POSE = {
+    mager: ['ok', 'sleep'], kenyang: ['happy', 'sit'], tersangka: ['meh', 'sit'], gemetar: ['sad', 'sit'], jatuhmiskin: ['sad', 'sit'], kembar: ['ok', 'sit'],
+    sahabat: ['happy', 'sit'], istimewa: ['happy', 'sit'], basah: ['meh', 'sit'], melolong: ['happy', 'play'], rebah: ['happy', 'sleep'], tenar: ['happy', 'sit'],
+  };
+  function photoHTML(id) {
+    const p = state.photos[id];
+    const [mood, pose] = PHOTO_POSE[id];
+    return `<span class="polaroid p-${id}"><span class="mini">${roomArt(p.level, p.floor)}${catSVG(p.type, { mood, pose, still: true })}${frontArt(p.level, id === 'tersangka')}</span></span>`;
+  }
+  const photoList = () => `<p class="note">Kamera muncul sebentar saat ada momen lucu. Terlewat? Nanti ada lagi.</p><div class="photos">${E.MOMENTS.map((m) => {
+    const p = state.photos[m.id];
+    if (!p) return `<figure class="shut" data-key="${m.id}"><span class="polaroid"><span class="mini">${icon('kamera')}</span></span><b>???</b><figcaption>${m.how}</figcaption></figure>`;
+    return `<figure data-key="${m.id}ok">${photoHTML(m.id)}<b>${m.name}</b><figcaption>${p.name}, hari ${p.day}. ${photoLines[m.id]}</figcaption></figure>`;
+  }).join('')}</div>`;
 
   function stickerList() {
     const n = E.stickerCount(state);
@@ -938,11 +973,13 @@
         + points('Koin kurang untuk gaji? Staf istirahat, lalu kerja lagi sendiri.', `Latih sampai Lv ${E.MAX_STAFF_LEVEL} supaya kerjanya lebih cepat. Gajinya ikut naik.`, 'Mengajak main tetap tugasmu.'),
     },
     hari: {
-      title: 'Tema hari',
+      title: 'Tema hari dan musim',
       art: () => catSVG('kecap', { mood: 'meh', still: true }),
       body: () => `<p>Mulai lantai ${E.THEME_FLOOR}, hampir tiap hari punya suasana sendiri. Satu hari sekitar ${E.DAY_LENGTH / 60} menit main, dan berganti saat hotel buka jam 7 pagi.</p>`
         + Object.keys(E.THEMES).map((id) => { const [type, mood, pose, text] = THEME_TEXT[id]; return bookRow(catSVG(type, { mood, pose, still: true }), E.THEMES[id].name, text()); }).join('')
-        + points('Nama temanya tampil di sebelah jam.'),
+        + points('Nama temanya tampil di sebelah jam.')
+        + `<h3>Musim, berganti tiap ${E.SEASON_DAYS} hari</h3>`
+        + Object.keys(E.SEASONS).map((id) => { const [type, mood, pose, text] = SEASON_TEXT[id]; return bookRow(catSVG(type, { mood, pose, still: true }), E.SEASONS[id].name, text()); }).join(''),
     },
     langganan: {
       title: 'Kucing langganan',
@@ -989,6 +1026,7 @@
         + bookRow(icon('coin'), 'Ambil hadiah', 'Kalau barisnya jadi kuning, tap untuk ambil koin.')
         + bookRow(catSVG('siam', { still: true }), `Album: ${E.albumCount(state)} dari ${E.CATS.length}`, 'Tiap jenis masuk album setelah pertama kali pulang.')
         + bookRow(stickerArt(null), `Stiker: ${E.stickerCount(state)} dari ${E.STICKERS.length}`, `Didapat dari hal hebat dan hal konyol. Tiap ${E.ORNAMENTS[0].at} stiker membuka satu hiasan menara.`)
+        + bookRow(icon('kamera'), `Foto kenangan: ${Object.keys(state.photos).length} dari ${E.MOMENTS.length}`, `Kamera muncul ${E.SNAP.time} detik saat ada momen lucu. Tap sebelum hilang.`)
         + bookRow(icon('misi'), 'Buku tamu', 'Sebagian tamu menulis ulasan. Bintangnya hanya untuk hiburan, tidak mengubah bayaran.')
         + '<h3>Jenis kucing, hati yang dibutuhkan, dan bayarannya</h3>'
         + `<div class="kinds">${E.CATS.map((c) => `<div>${catSVG(c.id, { still: true })}<b>${c.name}</b><span>${icon('heart')} ${fmt(c.hearts)}</span><span>${price(c.pay)}</span></div>`).join('')}</div>`,
@@ -1170,6 +1208,7 @@
       room,
       care: `${room} .bubble`,
       repair: `${room} .bubble`,
+      snap: `${room} .snap`,
       upgrade: '#tabs [data-id="bangun"]',
       lot: '#lot .btn',
       fac: `.floor[data-key="f${t.floor}"] .fac`,
@@ -1448,7 +1487,8 @@
         const bond = E.bondOf(e.regular);
         if (e.top || !e.told) celebrate({ kind: 'bond', regular: e.regular, level: e.level }, BILL_TIME);
         else toast(`${e.regular.name} sekarang ${bond.name}, bayar +${percent(bond.pay)}`, 'kabar');
-      } else if (e.type === 'sticker') {
+      } else if (e.type === 'snap') $('live').textContent = `Ada momen lucu di kamar ${e.roomId}. Tap kameranya.`;
+      else if (e.type === 'sticker') {
         if (e.count === 1 || e.ornament) celebrate({ ...e, kind: 'sticker' }, BILL_TIME);
         else toast(`Stiker baru di Album: ${E.STICKERS.find((x) => x.id === e.id).name}`, 'kabar');
       } else if (e.type === 'clue' || e.type === 'reveal') celebrate({ ...e, kind: e.type }, BILL_TIME);
@@ -1590,6 +1630,16 @@
       if (!attempt(result, el)) return;
       play('buy');
       toast(`Ketemu! +${fmt(result.coins)} koin, +${result.hearts} hati`);
+    },
+    snap(id, el) {
+      const result = E.takePhoto(state);
+      if (!attempt(result, el)) return;
+      play('buy');
+      floatFrom(el, `${icon('heart')}+${result.hearts}`);
+      const m = E.MOMENTS.find((x) => x.id === result.id);
+      celebrate({ kind: 'photo', id: result.id, count: result.count });
+      $('live').textContent = `Foto ${m.name} tersimpan`;
+      save();
     },
     goMission() {
       play('tap');

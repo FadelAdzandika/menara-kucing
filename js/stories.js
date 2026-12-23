@@ -121,5 +121,13 @@
     gajian: ['Baru gajian, langsung ke sini. Besok makan angin lagi.', 'Semua tamu pakai perhiasan. Saya pakai tutup botol. Tidak ada bedanya.'],
   };
 
-  return { tales, clues, reveals, reviews };
+  // Keterangan tiap foto kenangan (MOMENTS di engine.js).
+  const photoLines = {
+    mager: 'Sudah tiga kali difoto. Belum pernah bangun.', kenyang: 'Bukan gendut. Ini persediaan.', tersangka: 'Katanya kamarnya memang sudah begitu.',
+    gemetar: 'Bukan kedinginan. Itu tetangganya lewat.', jatuhmiskin: 'Dia bilang ini cuma sementara.', kembar: 'Yang kiri asli. Atau yang kanan.',
+    sahabat: 'Senyum ini tidak diberikan ke sembarang hotel.', istimewa: 'Buktinya ada. Dia memang nyata.', basah: 'Payungnya dipinjam ikan.',
+    melolong: 'Tiket habis. Tetangga menangis.', rebah: 'Agenda: tidur. Hasil: disetujui.', tenar: 'Minta difoto dari sisi yang lebih berbulu.',
+  };
+
+  return { photoLines, tales, clues, reveals, reviews };
 });

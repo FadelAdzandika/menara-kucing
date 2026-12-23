@@ -77,6 +77,37 @@
   };
   const THEME_IDS = Object.keys(THEMES);
 
+  const SULTAN_LEVEL = 3;
+
+  // Musim: berganti tiap beberapa hari dan menghias menara. Efeknya kecil, memakai isian yang sama dengan tema.
+  const SEASON_DAYS = 5;
+  const SEASONS = {
+    kemarau: { name: 'Musim Kemarau', speed: { bersih: 0.85 }, pay: 1 },
+    hujan: { name: 'Musim Hujan', speed: {}, pay: 1.05 },
+    lebaran: { name: 'Lebaran Kucing', speed: {}, pay: 1.1 },
+    tahunbaru: { name: 'Tahun Baru', speed: {}, pay: 1, guests: 1.15 },
+  };
+  const SEASON_IDS = Object.keys(SEASONS);
+
+  // Foto kenangan: kamera muncul sebentar saat ada momen yang belum pernah difoto. find mengembalikan kamarnya.
+  const SNAP = { floor: 2, first: 150, every: [60, 110], time: 10, hearts: 1 };
+  const shown = (s) => s.rooms.filter((r) => isHome(r) && !isHidden(s, r.cat.type));
+  const beside = (s, room, test) => shown(s).some((r) => r !== room && r.floor === room.floor && test(r.cat));
+  const MOMENTS = [
+    { id: 'mager', name: 'Tidur Siang Abadi', how: 'Tamu Mager sedang menginap', find: (s) => shown(s).find((r) => r.cat.trait === 'mager') },
+    { id: 'kenyang', name: 'Perut Bulat', how: 'Tamu Rakus yang kenyang', find: (s) => shown(s).find((r) => r.cat.trait === 'rakus' && r.cat.needs.makan > 80) },
+    { id: 'tersangka', name: 'Tersangka Utama', how: 'Barbar di kamar yang rusak', find: (s) => shown(s).find((r) => r.cat.trait === 'barbar' && r.broken) },
+    { id: 'gemetar', name: 'Gemetar Berjamaah', how: 'Penakut di sebelah Barbar', find: (s) => shown(s).find((r) => r.cat.trait === 'penakut' && barbarNextDoor(s, r)) },
+    { id: 'jatuhmiskin', name: 'Sultan Jatuh Miskin', how: 'Sultan di kamar di bawah Lv ' + SULTAN_LEVEL, find: (s) => shown(s).find((r) => r.cat.trait === 'sultan' && r.level < SULTAN_LEVEL) },
+    { id: 'kembar', name: 'Cermin Hidup', how: 'Dua kucing sejenis bersebelahan', find: (s) => shown(s).find((r) => beside(s, r, (c) => c.type === r.cat.type)) },
+    { id: 'sahabat', name: 'Senyum Langganan', how: 'Langganan setingkat Sahabat yang bahagia', find: (s) => shown(s).find((r) => { const f = regularOf(s, r.cat); return f && bondOf(f).level >= 3 && moodFace(r.cat.mood) === 'happy'; }) },
+    { id: 'istimewa', name: 'Tertangkap Kamera', how: 'Kucing misterius yang sudah dikenal', find: (s) => shown(s).find((r) => secretType(r.cat.type)) },
+    { id: 'basah', name: 'Basah Kuyup', how: 'Seekor tamu di Hari Hujan', find: (s) => (themeId(s) === 'hujan' ? shown(s).find((r) => r.cat.needs.bersih < 70) : null) },
+    { id: 'melolong', name: 'Konser Tengah Malam', how: 'Malam hari saat Bulan Purnama', find: (s) => (themeId(s) === 'purnama' && isNight(s) ? shown(s)[0] : null) },
+    { id: 'rebah', name: 'Rapat Bantal', how: 'Dua tamu selantai di Hari Malas', find: (s) => (themeId(s) === 'malas' ? shown(s).find((r) => beside(s, r, () => true)) : null) },
+    { id: 'tenar', name: 'Artis Dadakan', how: 'Saat hotel sedang viral', find: (s) => (isViral(s) ? shown(s)[0] : null) },
+  ];
+
   // Ulasan di buku tamu. Hanya hiburan: bintangnya tidak mengubah bayaran.
   const REVIEW = { chance: 0.3, keep: 20 }; // peluang tamu menulis, dan jumlah ulasan yang disimpan
   const REVIEW_TOPICS = ['bahagia', 'lumayan', 'suka', 'kardus', 'mewah', 'tetangga', 'langganan', 'rusak', 'sempit', 'makan', 'bersih', 'main',
@@ -91,7 +122,6 @@
     penakut: { name: 'Penakut', desc: 'Mood turun kalau kamar sebelah berisi Barbar.', pay: 1 },
   };
   const TRAIT_IDS = Object.keys(TRAITS);
-  const SULTAN_LEVEL = 3;
 
   const CAT_NAMES = [
     'Mochi', 'Cimol', 'Bakso', 'Tahu', 'Tempe', 'Onde', 'Klepon', 'Cilok', 'Gembul', 'Ucok', 'Jaka', 'Sari',
@@ -361,6 +391,10 @@
       today: newToday(1),
       reviews: [], // ulasan terbaru lebih dulu
       rating: { sum: 0, count: 0 },
+      photos: {}, // foto kenangan menurut momennya
+      snap: null, // kamera yang sedang muncul
+      nextSnap: SNAP.first,
+      seasonSeen: 0, // musim terakhir yang sudah diumumkan
       greeted: 0, // hari terakhir kartu paginya dibaca
       secretDay: 0, // hari terakhir kucing misterius datang
       owned: [], // id dekorasi yang sudah dibeli
@@ -419,12 +453,26 @@
     return order[(day - 2) % 6];
   }
   const themeId = (s) => (s.guide || s.floors < THEME_FLOOR ? null : themeOn(shiftDay(s)));
-  const theme = (s) => THEMES[themeId(s)] || null;
+  const seasonTurn = (day) => Math.floor((day - 1) / SEASON_DAYS);
+  const seasonOn = (day) => SEASON_IDS[seasonTurn(day) % SEASON_IDS.length];
+  const seasonId = (s) => (s.guide || s.floors < THEME_FLOOR ? null : seasonOn(shiftDay(s)));
 
-  /** Kartu pagi yang belum dibaca: { theme } atau null. */
-  const morning = (s) => (themeId(s) && s.greeted < shiftDay(s) ? { theme: themeId(s) } : null);
+  /** Gabungan efek tema dan musim hari ini: pengali untuk kebutuhan, bayaran, dan kedatangan tamu. */
+  const moods = (s) => [THEMES[themeId(s)], SEASONS[seasonId(s)]].filter(Boolean);
+  const daySpeed = (s, need) => moods(s).reduce((x, m) => x * (m.speed[need] || 1), 1);
+  const dayGuests = (s) => moods(s).reduce((x, m) => x * (m.guests || 1), 1);
+  const dayPay = (s, type) => moods(s).reduce((x, m) => x * m.pay * (m.nightPay && catType(type).night ? m.nightPay : 1), 1);
+
+  /** Kartu pagi yang belum dibaca: { theme, season } atau null. season hanya terisi saat musimnya baru berganti. */
+  function morning(s) {
+    const day = shiftDay(s);
+    if (s.greeted >= day || !seasonId(s)) return null;
+    const season = s.seasonSeen === seasonTurn(day) + 1 ? null : seasonId(s);
+    return themeId(s) || season ? { theme: themeId(s), season } : null;
+  }
   function greet(s) {
     s.greeted = shiftDay(s);
+    s.seasonSeen = seasonTurn(s.greeted) + 1;
     s.tipAge = 0; // kartu lain tidak langsung menyusul
   }
 
@@ -496,9 +544,7 @@
   /** Bayaran dasar ditambah bonus keakraban kalau dia langganan, dan bonus tema hari ini. */
   function guestPay(s, guest) {
     const regular = regularOf(s, guest);
-    const today = theme(s);
-    const bonus = today ? today.pay * (today.nightPay && catType(guest.type).night ? today.nightPay : 1) : 1;
-    return Math.round(basePay(guest) * (1 + (regular ? bondOf(regular).pay : 0)) * bonus);
+    return Math.round(basePay(guest) * (1 + (regular ? bondOf(regular).pay : 0)) * dayPay(s, guest.type));
   }
 
   const moodMultiplier = (mood) => 0.6 + 0.6 * clamp(mood, 0, 100) / 100;
@@ -525,8 +571,7 @@
     let rate = NEED_DECAY[need] * (1 - 0.06 * (room.level - 1));
     const trait = TRAITS[cat.trait];
     if (trait.need === need) rate *= trait.speed;
-    const today = theme(s);
-    if (today) rate *= today.speed[need] || 1;
+    rate *= daySpeed(s, need);
     for (const id of Object.keys(FACILITIES)) {
       const f = FACILITIES[id];
       if (f.need === need) rate *= 1 - f.slow[s.facilities[id]];
@@ -1292,6 +1337,12 @@
       target: (s) => ({ kind: 'guest', guestId: s.queue.find((g) => isHidden(s, g.type)).id, text: 'Tap tamu misterius ini' }),
     },
     {
+      id: 'foto', gap: 1, title: 'Ada momen lucu!',
+      text: 'Kamera muncul sebentar di kamar tamu. Tap kameranya sebelum hilang, fotonya tersimpan di Album.',
+      when: (s) => Boolean(s.snap),
+      target: (s) => ({ kind: 'snap', roomId: s.snap.roomId, text: 'Tap kameranya' }),
+    },
+    {
       id: 'suka', gap: 12, title: 'Dia suka ini!',
       text: 'Tanda hati berarti dekorasi itu kesukaannya. Moodnya naik lebih banyak dari dekorasi biasa.',
       when: (s) => s.rooms.some(likesHere),
@@ -1576,8 +1627,7 @@
       gone.forEach((g) => out.push({ type: 'guestLeft', guest: g }));
     }
     if (s.queue.length >= MAX_QUEUE) return;
-    const today = theme(s);
-    s.nextGuest -= dt * (isViral(s) ? VIRAL_SPEED : 1) * ((today && today.guests) || 1);
+    s.nextGuest -= dt * (isViral(s) ? VIRAL_SPEED : 1) * dayGuests(s);
     if (s.nextGuest > 0) return;
     const secret = secretDue(s);
     if (secret) s.secretDay = shiftDay(s);
@@ -1700,6 +1750,38 @@
     });
   }
 
+  const newMoments = (s) => MOMENTS.map((m) => (s.photos[m.id] ? null : { id: m.id, room: m.find(s) })).filter((m) => m && m.room);
+
+  /** Kamera muncul di kamar yang momennya belum difoto, lalu hilang sendiri. Tidak ada hukuman kalau terlewat. */
+  function tickSnap(s, dt, rng, out) {
+    if (s.guide || s.floors < SNAP.floor) return;
+    if (s.snap) {
+      const room = getRoom(s, s.snap.roomId);
+      s.snap.left -= dt;
+      if (s.snap.left <= 0 || !isHome(room) || room.cat.id !== s.snap.catId) s.snap = null;
+      return;
+    }
+    s.nextSnap -= dt;
+    if (s.nextSnap > 0 || (s.event && !isViral(s))) return;
+    const found = newMoments(s);
+    if (!found.length) { s.nextSnap = 5; return; }
+    const { id, room } = pick(found, rng);
+    s.snap = { id, roomId: room.id, catId: room.cat.id, left: SNAP.time };
+    s.nextSnap = between(...SNAP.every, rng);
+    out.push({ type: 'snap', id, roomId: room.id });
+  }
+
+  function takePhoto(s) {
+    const room = s.snap && getRoom(s, s.snap.roomId);
+    if (!room || !isHome(room)) return fail('Momennya sudah lewat');
+    const { id } = s.snap;
+    const { type, name } = room.cat;
+    s.photos[id] = { type, name, floor: room.floor, level: room.level, day: clock(s).day };
+    s.snap = null;
+    s.hearts += SNAP.hearts;
+    return { ok: true, id, hearts: SNAP.hearts, count: MOMENTS.filter((m) => s.photos[m.id]).length };
+  }
+
   const stickerCount = (s) => STICKERS.filter((x) => s.stickers[x.id]).length;
   const ornaments = (s) => ORNAMENTS.filter((o) => stickerCount(s) >= o.at);
 
@@ -1730,6 +1812,7 @@
       if (!guideHolds(s)) s.rooms.forEach((room) => tickRoom(s, room, step, rng, out));
       tickStaff(s, step, out);
       tickEvent(s, step, rng, out);
+      tickSnap(s, step, rng, out);
       syncGuide(s);
     }
     tickStickers(s, out);
@@ -1871,6 +1954,16 @@
     const rated = obj(data.rating);
     s.rating.count = int(rated.count, 0, 1e9, 0);
     s.rating.sum = int(rated.sum, s.rating.count, s.rating.count * 5, s.rating.count * 5);
+    const photos = obj(data.photos);
+    MOMENTS.forEach((m) => {
+      const p = Object.hasOwn(photos, m.id) ? obj(photos[m.id]) : {};
+      const g = readGuest({ ...p, trait: 'mager' });
+      if (!g || isHidden(s, g.type)) return;
+      const secret = secretType(g.type);
+      s.photos[m.id] = { type: g.type, name: secret ? secret.name : g.name, floor: int(p.floor, 1, s.floors, 1), level: int(p.level, 1, MAX_ROOM_LEVEL, 1), day: int(p.day, 1, 1e9, 1) };
+    });
+    s.nextSnap = num(data.nextSnap, 0, SNAP.first, SNAP.first);
+    s.seasonSeen = int(data.seasonSeen, 0, 1e12, 0);
     s.greeted = Math.min(shiftDay(s), int(data.greeted, 0, 1e12, 0));
     s.secretDay = Math.min(shiftDay(s), int(data.secretDay, 0, 1e12, 0));
     s.owned = DECOR.map((d) => d.id).filter((id) => Array.isArray(data.owned) && data.owned.includes(id));
@@ -1977,7 +2070,7 @@
     FLOORS, FACILITIES, STAFF, STAFF_IDS, STAFF_INTERVAL, MISSIONS, EVENT_NAMES, EVENT_TIME, VIRAL_PAY, CAT_NAMES,
     CARE_ALL_FLOOR, CARE_ALL_MIN, CARE_ALL_WAIT, GUIDE_STEPS, TOUR_STEPS, PLAY_STEPS,
     ROOM_FLOOR_FACTOR, MOODS, EVENT_HEARTS, INSPECT, VIRAL_SPEED, LESSONS, TIP_GAP,
-    MAX_REGULARS, REGULAR, BONDS, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
+    MAX_REGULARS, REGULAR, BONDS, SEASONS, SEASON_DAYS, seasonOn, seasonId, SNAP, MOMENTS, takePhoto, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
     getDecor, regularOf, roomDecor, bondOf, regularChance, releaseRegular, whereIs, guestPay,
     likedDecor, decorMood, decorOpen, decorStatus, placeDecor, removeDecor,
     makeRng, newState, tick, catType, catRank, getRoom, isHome, albumCount, unlockedCats, nextCat, missionAt,

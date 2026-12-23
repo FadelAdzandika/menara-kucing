@@ -531,6 +531,17 @@ b, strong { font-weight: 800; }
 .ornaments li { padding: 6px 2px; border-radius: 8px; background: var(--mati); }
 .ornaments li.on { background: var(--kunyit); }
 .ornaments b { display: block; font-size: 16px; }
+.snap { position: absolute; left: 0; bottom: 0; width: 50px; height: 50px; display: grid; place-items: center; z-index: 2; }
+.snap .ico { width: 36px; height: 36px; padding: 5px; background: #fff; border: 2px solid var(--tinta); border-radius: 50%; }
+.polaroid { display: inline-block; background: #fff; padding: 7px 7px 20px; box-shadow: 0 2px 6px #0005; transform: rotate(-2deg); }
+.polaroid .mini { display: grid; place-items: center; width: 116px; height: 96px; border: 0; border-radius: 0; }
+#party .burst .polaroid .mini { width: 150px; height: 112px; }
+.photos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 8px; padding: 8px 0 14px; }
+.photos figure { margin: 0; text-align: center; font-size: 12.5px; line-height: 1.35; min-width: 0; }
+.photos figure:nth-child(even) .polaroid { transform: rotate(2deg); }
+.photos b { display: block; font-size: 14px; margin-top: 6px; }
+.photos .shut .mini { background: var(--mati); }
+.photos .shut .mini .ico { width: 34px; height: 34px; opacity: .5; }
 .stars i { font-style: normal; color: #b9c9c4; }
 .stars i.on { color: #a85f00; }
 .rating { display: flex; align-items: baseline; gap: 8px; padding-bottom: 10px; }
