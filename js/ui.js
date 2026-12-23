@@ -71,6 +71,7 @@
     bersih: `<rect x="3" y="11" width="15" height="9.5" rx="3" fill="#ff9fc0" ${S}/><path d="M7 15.500h7" ${S}/><circle cx="8" cy="7.5" r="3" fill="#d7f3ff" ${S}/><circle cx="16.5" cy="6" r="4" fill="#d7f3ff" ${S}/>`,
     main: `<circle cx="11" cy="12" r="8.5" fill="#7bc8f6" ${S}/><path d="M4 9.500q8-1 13.5 7.500M6 5.500q9 2 13 9M3.5 14q6 0 9 6" fill="none" ${S}/><path d="M18 17q2 4.5 4.5 2.5" fill="none" ${S}/>`,
     palu: `<path d="M10.5 9.500l3 3L6 21l-3.5-3.500z" fill="#d99a55" ${S}/><path d="M8 7l5-4.5 8.5 7-2.5 3-3-1-2 2z" fill="#b9c8d6" ${S}/>`,
+    benang: `<path ${LINE} d="M19 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM4 9q8 0 13 8M7 5q8 2 12 9M4 14q6 0 9 6m4-3q2 5 5 3"/>`,
     bangun: `<path ${LINE} d="M3 21h18M5 21V9h14v12M9 21v-5h6v5M8 12.500h.01M16 12.500h.01M3 9l3-5h12l3 5z"/>`,
     staf: `<path ${LINE} d="M5 20c0-5 3-7 7-7s7 2 7 7zM7.5 7.500L7 3l3 1.700h4L17 3l-.5 4.500a4.5 4.5 0 0 1-9 0z"/>`,
     album: `<path ${LINE} d="M5 3h13a1 1 0 0 1 1 1v17H6a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1zM4 18.500c0-1 1-1.5 2-1.500h13"/><path d="M11.5 14c-3 0-3-2 0-4.5 3 2.5 3 4.5 0 4.500z" fill="currentColor"/><circle cx="8.3" cy="9" r="1.1" fill="currentColor"/><circle cx="11.5" cy="7" r="1.1" fill="currentColor"/><circle cx="14.7" cy="9" r="1.1" fill="currentColor"/>`,
@@ -413,14 +414,14 @@
     const news = E.tabNews(state);
     patch($('tabs'), TABS.map(([id, label]) => {
       const lock = E.tabLock(state, id);
-      return `<button class="tab${lock ? ' locked' : ''}" data-act="tab" data-id="${id}" aria-expanded="${Boolean(sheet && sheet.kind === id)}"${lock ? ` aria-disabled="true" aria-label="${label}, terkunci. ${lock}"` : ''}>${icon(id)}${label}${news.includes(id) ? `<i class="dot${isSpot('tab') && spot.tab === id ? ' top' : ''}"></i><span class="sr">, ada yang bisa dibeli</span>` : ''}</button>`;
+      return `<button data-key="${id}" class="tab${lock ? ' locked' : ''}" data-act="tab" data-id="${id}" aria-expanded="${Boolean(sheet && sheet.kind === id)}"${lock ? ` aria-disabled="true" aria-label="${label}, terkunci. ${lock}"` : ''}>${icon(id === 'main' ? 'benang' : id)}${label}${news.includes(id) ? `<i class="dot${isSpot('tab') && spot.tab === id ? ' top' : ''}"></i><span class="sr">, ada yang bisa dibeli</span>` : ''}</button>`;
     }).join(''));
   }
 
   function renderCareAll() {
     const c = E.careAllStatus(state);
     const show = c.unlocked && selected === null && (c.wait > 0 || c.count >= E.CARE_ALL_MIN);
-    // Amplop muncul hanya saat ada kartu pos, di atas kolom fasilitas supaya tidak menutupi kamar.
+    // Amplop muncul hanya saat ada kartu pos, di antara menara dan lobi.
     const mail = state.mail && selected === null && !state.guide ? `<button class="mail" data-key="mail" data-act="mail" aria-label="Buka kartu pos dari ${state.mail.name}">${icon('amplop')}<span>Kartu pos</span></button>` : '';
     const news = state.drama && state.drama.ready && !mail && selected === null && !state.guide ? `<button class="mail" data-key="drama" data-act="drama" aria-label="Baca kabar ${state.drama.a.name} dan ${state.drama.b.name}">${icon('gosip')}<span>Kabar baru</span></button>` : '';
     patch($('careall'), mail + news + (show ? `<button class="btn careall${c.ready ? '' : ' off'}" data-act="careAll"${c.ready ? '' : ' aria-disabled="true"'}><span>Rawat semua</span><small>${c.wait > 0 ? `${c.wait} detik` : `${c.count} kucing`}</small></button>` : ''));
@@ -607,40 +608,36 @@
     return `Semua kucing lebih bahagia, tamu bayar ${gain.pay}% lebih banyak`;
   }
 
-  function roomUpgradeRow(room) {
+  function roomUpgradeRow(room, compact = false) {
     const cost = E.roomUpgradeCost(room);
     const now = E.ROOM_LEVELS[room.level];
     const next = E.ROOM_LEVELS[room.level + 1];
+    if (compact) {
+      const action = next ? buyButton('upRoom', room.id, `Naik ke Lv ${room.level + 1}`, cost) : maxed;
+      return `<div class="row suite" data-key="${room.id}">${miniRoom(room.floor, room.level, room.cat?.type, room.broken, room.decor)}<b>${room.id} · Lv ${room.level}</b><small>${next ? `Bayaran +${E.roomGain(room.level)}%` : now.name}</small>${action}</div>`;
+    }
     const text = next ? `Tamu bayar ${E.roomGain(room.level)}% lebih banyak` : 'Kamar terbaik di hotel ini';
     return `<div class="row" data-key="${room.id}"><div class="no">${room.id}<small>Lv ${room.level}</small></div><div class="body"><b>${(next || now).name}</b><span>${text}</span></div>${cost === null ? maxed : buyButton('upRoom', room.id, `Naik ke Lv ${room.level + 1}`, cost)}</div>`;
   }
 
-  function facilityRow(id) {
+  function facilityRow(floor) {
+    const { facility: id, name } = E.FLOORS[floor];
+    if (!id) return `<div class="row">${facilityThumb(floor, 1)}<b>Lantai ${floor} · ${name}</b></div>`;
     const level = state.facilities[id];
     const cost = E.facilityCost(state, id);
-    const floor = E.FLOORS.findIndex((f) => f && f.facility === id);
-    return `<div class="row" data-key="${id}">${facilityThumb(floor, level)}<div class="body"><b>${E.FACILITIES[id].name} Lv ${level}</b><span>${cost === null ? facilityEffect(id, level) : facilityNext(id, level)}</span></div>${cost === null ? maxed : buyButton('upFacility', id, `Naik ke Lv ${level + 1}`, cost)}</div>`;
+    return `<div class="row" data-key="${id}">${facilityThumb(floor, level)}<div class="body"><b>Lantai ${floor} · ${name}</b><span>Lv ${level}</span><span>${cost === null ? facilityEffect(id, level) : facilityNext(id, level)}</span></div>${cost === null ? maxed : buyButton('upFacility', id, `Naik ke Lv ${level + 1}`, cost)}</div>`;
   }
 
   function floorCard() {
     const next = E.floorCost(state);
     if (!next) return '';
     const lock = state.hearts < next.hearts ? `Kurang ${fmt(next.hearts - state.hearts)} dari ${fmt(next.hearts)} hati` : '';
-    return `<div class="next-floor" data-key="floor"><div class="row">${facilityThumb(state.floors + 1)}<div class="body"><b>Lantai ${state.floors + 1}: ${next.name}</b><span>2 kamar baru. ${facilityEffect(next.facility, 1)}</span><span>Syarat ${fmt(next.hearts)} hati dan ${fmt(next.cost)} koin</span></div></div>${buyButton('floor', '', `Bangun lantai ${state.floors + 1}`, next.cost, lock)}</div>`;
+    return `<div class="next-floor" data-key="floor"><div class="row">${facilityThumb(state.floors + 1)}<div class="body"><b>Lantai ${state.floors + 1}: ${next.name}</b><span>2 kamar baru. ${facilityEffect(next.facility, 1)}</span><span>${lock ? `${fmt(state.hearts)} dari ${fmt(next.hearts)} hati, lalu ${fmt(next.cost)} koin` : `Hati cukup. ${fmt(Math.min(state.coins, next.cost))} dari ${fmt(next.cost)} koin`}</span><div class="bar"><i style="width:${percent(Math.min(1, lock ? state.hearts / next.hearts : state.coins / next.cost))}"></i></div></div></div>${buyButton('floor', '', `Bangun lantai ${state.floors + 1}`, next.cost, lock)}</div>`;
   }
 
-  /**
-   * Isi lembar Bangun: yang terjangkau di atas, lalu lantai berikutnya, lalu dari yang termurah.
-   * Urutannya dikunci selama lembar terbuka supaya baris tidak pindah di bawah jari.
-   */
-  function buildOrder() {
-    const next = E.floorCost(state);
-    const items = state.rooms.map((r) => ({ key: r.id, cost: E.roomUpgradeCost(r) }));
-    Object.keys(E.FACILITIES).forEach((id) => { if (state.facilities[id]) items.push({ key: id, cost: E.facilityCost(state, id) }); });
-    if (next) items.push({ key: 'floor', cost: next.cost, lock: state.hearts < next.hearts });
-    const group = (i) => (i.cost === null ? 2 : !i.lock && i.cost <= state.coins ? 0 : 1);
-    const price = (i) => (i.key === 'floor' ? -1 : i.cost);
-    return items.sort((a, b) => group(a) - group(b) || price(a) - price(b)).map((i) => i.key);
+  function buildFloorGroup(floor) {
+    const rooms = state.rooms.filter((r) => r.floor === floor);
+    return `<section class="build-group" data-key="level-${floor}">${facilityRow(floor)}<div class="pair">${rooms.map((r) => roomUpgradeRow(r, true)).join('')}</div></section>`;
   }
 
   function causeHTML(cause, room) {
@@ -662,9 +659,8 @@
 
   const SHEETS = {
     bangun() {
-      if (!sheet.order) sheet.order = buildOrder();
-      const rows = sheet.order.map((key) => (key === 'floor' ? floorCard() : E.FACILITIES[key] ? facilityRow(key) : roomUpgradeRow(E.getRoom(state, key))));
-      return ['Bangun', rows.join('') + (E.floorCost(state) ? '' : '<p>Menara sudah setinggi 5 lantai. Satpol PP mulai melirik.</p>')];
+      const floors = Array.from({ length: state.floors }, (_, i) => buildFloorGroup(i + 1));
+      return ['Bangun', floorCard() + floors.join('') + (E.floorCost(state) ? '' : '<p>Menara sudah setinggi 5 lantai. Satpol PP mulai melirik.</p>')];
     },
 
     staf() {
@@ -697,15 +693,19 @@
 
     main() {
       const left = E.gamesPaid(state);
-      return ['Main', `<p class="note">${left ? `${left} permainan berikutnya hari ini berhadiah koin.` : 'Hadiah hari ini sudah habis. Tetap boleh main untuk mengejar rekor.'} Hotel dijeda selama kamu bermain.</p>`
+      return ['Main', `<p class="daily">${icon('coin')} <b>${left ? `Sisa hari ini · ${left} permainan berhadiah koin` : 'Hadiah hari ini sudah habis. Tetap boleh main untuk mengejar rekor.'}</b></p>`
         + E.GAMES.map((g) => `<div class="row game" data-key="${g.id}"><span class="thumb-game">${art('gamecard', 'gamecard', g.id)}</span><div class="body"><b>${g.name}</b><span>${g.how}</span><span class="record">${state.games.best[g.id] ? `Rekor ${fmt(state.games.best[g.id])} ${g.unit}` : 'Belum pernah dimainkan'}</span></div><button class="btn" data-act="game" data-id="${g.id}" aria-label="Main ${g.name}">Main</button></div>`).join('')];
     },
     misi() {
       const m = E.currentMission(state);
       let html = `<div class="next-floor"><div class="row"><div class="body"><b>${m.text}</b><span>${fmt(m.progress)} dari ${m.goal}. Hadiah ${fmt(m.reward)} koin.</span><div class="bar"><i style="width:${percent(m.progress / m.goal)}"></i></div></div></div>${m.done ? `<button class="btn" data-act="claim"><span>Ambil ${fmt(m.reward)} koin</span></button>` : ''}</div>`;
       const upcoming = [1, 2, 3].map((i) => E.MISSIONS[m.index + i]).filter(Boolean);
-      if (upcoming.length) html += '<h3>Setelah ini</h3><ul class="list">' + upcoming.map((n) => `<li>${n.text} (${fmt(n.reward)} koin)</li>`).join('') + '</ul>';
-      html += `<h3>Catatan hotel</h3><ul class="list"><li>${fmt(state.stats.served)} tamu sudah pulang, ${fmt(state.stats.happy)} dengan mood bahagia</li><li>${fmt(state.stats.cared)} kali merawat</li><li>${fmt(state.stats.earned)} koin didapat sejak buka</li></ul>`;
+      if (upcoming.length) html += '<h3>Setelah ini</h3>' + upcoming.map((n, i) => `<div class="quest" data-key="quest-${m.index + i + 1}">${n.text}<b>${icon('coin')} ${fmt(n.reward)} koin</b></div>`).join('');
+      const stats = [
+        ['served', 'tapak', 'Tamu pulang'], ['happy', 'heart', 'Tamu bahagia'],
+        ['cared', 'makan', 'Kali merawat'], ['earned', 'coin', 'Total koin'],
+      ];
+      html += '<h3>Catatan hotel</h3><div class="pair">' + stats.map(([key, pic, label]) => `<div class="stat" data-key="${key}">${icon(pic)}<strong>${fmt(state.stats[key])}</strong>${label}</div>`).join('') + '</div>';
       return ['Misi', html];
     },
 
@@ -824,8 +824,15 @@
     },
   };
 
-  const albumIndex = () => ['Album', Object.keys(ALBUM).filter((id) => !ALBUM[id].open || ALBUM[id].open())
-    .map((id) => `<button class="chapter" data-key="${id}" data-act="album" data-id="${id}"><span class="art">${ALBUM[id].art()}</span><b>${ALBUM[id].title}<small>${ALBUM[id].count()}</small></b>${icon('kanan')}</button>`).join('')];
+  function albumIndex() {
+    const cards = Object.entries(ALBUM).filter(([, item]) => !item.open || item.open()).map(([id, item]) => {
+      const count = item.count();
+      const ratio = count.match(/^(\d+(?:,\d+)?) dari (\d+)/);
+      const bar = ratio ? `<span class="bar"><i style="width:${percent(Number(ratio[1].replace(',', '.')) / Number(ratio[2]))}"></i></span>` : '';
+      return `<button class="chapter" data-key="${id}" data-act="album" data-id="${id}"><span class="art">${item.art()}</span><b>${item.title}<small>${count}</small></b>${bar}</button>`;
+    });
+    return ['Album', `<div class="pair album-grid">${cards.join('')}</div>`];
+  }
 
   function stampHTML(c) {
     const visits = state.album[c.id];
@@ -860,14 +867,14 @@
     const subject = catSVG(p.type, { mood, pose, still: true });
     return `<span class="polaroid p-${id}"><span class="mini">${roomArt(p.level, p.floor)}${subject}${id === 'kembar' ? subject : ''}${frontArt(p.level, id === 'tersangka')}${art('memory', 'memory', id)}</span></span>`;
   }
-  const photoList = () => `<p class="note">Kamera muncul sebentar saat ada momen lucu. Terlewat? Nanti ada lagi.</p><div class="photos">${E.MOMENTS.map((m) => {
+  const photoList = () => `<p class="note">Kamera muncul sebentar saat ada momen lucu. Terlewat? Nanti ada lagi.</p><div class="photos">${collectedFirst(E.MOMENTS, (id) => state.photos[id]).map((m) => {
     const p = state.photos[m.id];
     if (!p) return `<figure class="shut" data-key="${m.id}"><span class="polaroid"><span class="mini">${icon('kamera')}</span></span><b>???</b><figcaption>${m.how}</figcaption></figure>`;
     return `<figure data-key="${m.id}ok">${photoHTML(m.id)}<b>${m.name}</b><figcaption>${p.name}, hari ${p.day}. ${photoLines[m.id]}</figcaption></figure>`;
   }).join('')}</div>`;
 
   const napHTML = (id, type) => `<span class="napcard">${napArt(id, type, true)}</span>`;
-  const napList = () => `<p class="note">Kadang ada yang ketiduran di ruang sebelah kiri. Tap untuk menyelimutinya.</p><div class="photos">${E.NAPS.map((n) => {
+  const napList = () => `<p class="note">Kadang ada yang ketiduran di ruang sebelah kiri. Tap untuk menyelimutinya.</p><div class="photos">${collectedFirst(E.NAPS, (id) => state.naps[id]).map((n) => {
     const p = state.naps[n.id];
     if (!p) return `<figure class="shut" data-key="${n.id}"><span class="napcard">${icon('mager')}</span><b>???</b><figcaption>${n.floor <= state.floors ? `Di ${E.FLOORS[n.floor].name}` : `Bangun lantai ${n.floor} dulu`}</figcaption></figure>`;
     return `<figure data-key="${n.id}ok">${napHTML(n.id, p.type)}<b>${n.name}</b><figcaption>${napLines[n.id]}</figcaption></figure>`;
@@ -880,11 +887,18 @@
       <h3>Catatan pertemuan</h3><ol class="meets">${neighborLines.map((text, i) => `<li${i < n.met ? '' : ' class="shut"'}>${i < n.met ? text : '???'}</li>`).join('')}</ol>`;
   }
 
+  /** Yang sudah didapat tampil di depan, urutan lainnya tetap. */
+  function collectedFirst(items, found) {
+    const got = [], missing = [];
+    items.forEach((item) => (found(item.id) ? got : missing).push(item));
+    return got.concat(missing);
+  }
+
   /** Cerita yang tamat bisa dibaca utuh; yang sedang berjalan hanya sampai adegan yang sudah dibaca. */
   function dramaList() {
     const now = state.drama;
     const story = (x, d, lines) => `<section class="drama" data-key="${x.id}">${dramaArt(x.id, d.end === undefined ? Math.max(1, lines.length) : 'ab'[d.end], d)}<b>${x.name}</b><small>${d.a.name} dan ${d.b.name}</small>${lines.map((text) => `<p>${dramaText(d, text)}</p>`).join('')}${d.end === undefined ? '<p class="note">Bersambung...</p>' : ''}</section>`;
-    return `<p class="note">Dua langganan yang sudah ${E.BONDS[E.DRAMA.bond - 1].name} kadang punya cerita sendiri.</p>` + E.DRAMAS.map((x) => {
+    return `<p class="note">Dua langganan yang sudah ${E.BONDS[E.DRAMA.bond - 1].name} kadang punya cerita sendiri.</p>` + collectedFirst(E.DRAMAS, (id) => state.dramas[id] || now?.id === id).map((x) => {
       const done = state.dramas[x.id];
       if (now && now.id === x.id) return story(x, now, dramas[x.id].scenes.slice(0, now.step - (now.ready ? 1 : 0)));
       if (done) return story(x, done, dramas[x.id].scenes.concat(dramas[x.id].ends[done.end]));
@@ -894,7 +908,7 @@
 
   const placeOf = (id) => E.POSTCARDS.find((c) => c.id === id).place;
   const postcardHTML = (id, type) => `<span class="mailcard">${art('place-art', 'place', placeOf(id), id.slice(-1))}${catSVG(type, { mood: 'happy', still: true })}</span>`;
-  const postcardList = () => `<p class="note">Langganan yang sudah akrab kadang liburan sendiri. Kartu posnya datang besok paginya.</p><div class="photos">${E.POSTCARDS.map((c) => {
+  const postcardList = () => `<p class="note">Langganan yang sudah akrab kadang liburan sendiri. Kartu posnya datang besok paginya.</p><div class="photos">${collectedFirst(E.POSTCARDS, (id) => state.cards[id]).map((c) => {
     const from = state.cards[c.id];
     if (!from) return `<figure class="shut" data-key="${c.id}"><span class="mailcard">${icon('amplop')}</span><b>???</b><figcaption>Belum datang</figcaption></figure>`;
     return `<figure data-key="${c.id}ok">${postcardHTML(c.id, from.type)}<b>${from.name} di ${E.PLACES[c.place]}</b><figcaption>${postcards[c.id]}</figcaption></figure>`;
@@ -904,7 +918,7 @@
     const n = E.stickerCount(state);
     const next = E.ORNAMENTS.find((o) => o.at > n);
     const row = E.ORNAMENTS.map((o) => `<li class="${n >= o.at ? 'on' : ''}">${n >= o.at ? art('trophy', 'trophy', o.id) : ''}<b>${o.at}</b>${n >= o.at ? o.name : '???'}</li>`).join('');
-    return `<p class="note">${next ? `${next.at - n} stiker lagi untuk hiasan menara berikutnya.` : 'Semua stiker terkumpul. Menaramu paling meriah!'}</p><ol class="ornaments">${row}</ol><div class="stickers">${E.STICKERS.map((x) => {
+    return `<p class="note">${next ? `${next.at - n} stiker lagi untuk hiasan menara berikutnya.` : 'Semua stiker terkumpul. Menaramu paling meriah!'}</p><ol class="ornaments">${row}</ol><div class="stickers">${collectedFirst(E.STICKERS, (id) => state.stickers[id]).map((x) => {
       const got = state.stickers[x.id];
       return `<div class="slot${got ? '' : ' shut'}" data-key="${x.id}${got ? 'ok' : ''}">${stickerArt(got && x)}<b>${got || !x.rare ? x.name : '???'}</b><span>${got || !x.rare ? x.how : 'Rahasia'}</span></div>`;
     }).join('')}</div>`;
@@ -1196,7 +1210,7 @@
 
   function syncInert() {
     const blocked = Boolean(party || reading() || Play.active());
-    ['hud', 'mission', 'stage', 'lobby'].forEach((part) => { $(part).inert = Boolean(sheet || blocked); });
+    ['hud', 'mission', 'stage', 'careall', 'lobby'].forEach((part) => { $(part).inert = Boolean(sheet || blocked); });
     $('tabs').inert = Boolean(blocked || (sheet && !isTabSheet()));
     $('sheet').inert = Boolean(party || Play.active());
     $('sheet').setAttribute('aria-modal', String(!isTabSheet()));
@@ -1421,12 +1435,19 @@
     if (info && !el) { E.guideNext(state); render(); return; }
     $('shield').hidden = !info;
     if (!info) infoKey = '';
-    let toastTop = sheet ? 58 : stageTop + (banner ? banner + 16 : 8);
+    let toastTop = sheet ? $('mission').firstElementChild.getBoundingClientRect().top - app.top : stageTop + (banner ? banner + 16 : 8);
     if (el) {
       const key = target.kind + target.sel;
       if (key !== pointerKey) {
         pointerKey = key;
         if (target.text) $('guide-say').textContent = target.text;
+        if (sheet && target.kind === 'upgrade') {
+          const body = el.closest('.sheet-body');
+          if (body) {
+            const gap = el.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom + 16;
+            if (gap > 0) body.scrollTop += gap;
+          }
+        }
         if (target.roomId && !sheet) showRoom(target.roomId);
         else if (['lot', 'runaway', 'fac'].includes(target.kind)) scrollToEl(el);
       }
