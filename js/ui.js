@@ -694,7 +694,8 @@
 
     menu() {
       return ['Pengaturan', `<div class="row"><div class="body"><b>Buku Panduan</b><span>Semua penjelasan, dari dasar sampai fitur lanjutan</span></div><button class="btn" data-act="book">Buka buku</button></div>
-        <div class="row"><div class="body"><b>Suara</b><span>${state.mute ? 'Sedang mati' : 'Sedang menyala'}</span></div><button class="btn plain" data-act="mute">${state.mute ? 'Nyalakan suara' : 'Matikan suara'}</button></div>
+        <div class="row"><div class="body"><b>Musik</b><span>${state.music ? 'Lagunya ikut pagi, siang, sore, dan malam' : 'Sedang mati'}</span></div><button class="btn plain" data-act="music">${state.music ? 'Matikan musik' : 'Nyalakan musik'}</button></div>
+        <div class="row"><div class="body"><b>Efek suara</b><span>${state.mute ? 'Sedang mati' : 'Sedang menyala'}</span></div><button class="btn plain" data-act="mute">${state.mute ? 'Nyalakan efek' : 'Matikan efek'}</button></div>
         <div class="row"><div class="body"><b>Tips saat main</b><span>${state.tips ? 'Kartu singkat saat ada hal baru' : 'Sedang mati'}</span></div><button class="btn plain" data-act="tips">${state.tips ? 'Matikan tips' : 'Nyalakan tips'}</button></div>
         <div class="row"><div class="body"><b>Panduan awal</b><span>Mulai dari nol, semua tips juga muncul lagi. Hotelmu tetap aman.</span></div><button class="btn plain" data-act="replay">Ulangi panduan</button></div>
         <h3>Simpanan</h3><div class="row"><div class="body"><b>${saveOk ? 'Tersimpan otomatis' : 'Tidak bisa menyimpan'}</b><span>${saveOk ? 'Di browser perangkat ini' : 'Browser memblokir penyimpanan. Salin kodenya sebelum keluar.'}</span></div><button class="btn plain" data-act="sheet" data-id="pindah">Pindahkan</button></div>${offlineRow()}
@@ -1460,6 +1461,7 @@
   }
 
   let audio = null;
+  let band = null; // pemutar musik
   const TUNES = { // [frekuensi, mulai, lama]
     tap: [[520, 0, 0.05]], care: [[660, 0, 0.07], [880, 0.07, 0.09]], coin: [[988, 0, 0.06], [1319, 0.06, 0.14]],
     buy: [[523, 0, 0.08], [659, 0.08, 0.08], [784, 0.16, 0.16]], no: [[196, 0, 0.12]],
@@ -1485,12 +1487,25 @@
     } catch (e) { /* suara hanya pelengkap */ }
   }
   function wakeAudio() {
-    if (state.mute) return;
+    if (state.mute && !state.music) return;
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!audio && Ctx) audio = new Ctx();
-      if (audio && audio.state === 'suspended') audio.resume();
+      // Selain 'suspended', iPhone memakai 'interrupted' setelah ada telepon.
+      if (audio && audio.state !== 'running') audio.resume().catch(() => {});
     } catch (e) { audio = null; }
+  }
+  /** Dipanggil tiap putaran. Musik mengecil saat ada kartu atau lembar yang dibaca. */
+  function playMusic() {
+    if (!audio || audio.state !== 'running') return;
+    try {
+      if (!band) band = Music.player(audio);
+      band.update(state.music ? E.clock(state).phase : null, paused() ? 0.45 : 1);
+    } catch (e) { /* musik hanya pelengkap */ }
+  }
+  /** Tab disembunyikan atau layar mati: semua suara ikut berhenti. */
+  function sleepAudio() {
+    if (audio && audio.state === 'running') audio.suspend().catch(() => {});
   }
 
   const roomEl = (id) => $('room-' + id);
@@ -1759,6 +1774,7 @@
       save();
     },
     close() { closeSheet(); },
+    music() { state.music = !state.music; save(); wakeAudio(); playMusic(); },
     mute() { state.mute = !state.mute; save(); if (!state.mute) { wakeAudio(); play('care'); } },
     copyCode() {
       const box = $('code-out');
@@ -1786,9 +1802,10 @@
       toast('Hotelmu sudah pindah ke sini');
     },
     reset() {
-      const mute = state.mute;
+      const { mute, music } = state;
       const next = freshState();
       next.mute = mute;
+      next.music = music;
       swapState(next);
       toast('Hotel baru, kucing baru');
     },
@@ -1894,6 +1911,7 @@
 
   function loop() {
     if (document.hidden) return;
+    playMusic();
     const now = Date.now();
     const dt = (now - lastFrame) / 1000;
     // Tab yang sempat tidur diperlakukan sebagai offline, bukan dikejar dengan simulasi.
@@ -1940,7 +1958,7 @@
     nextParty();
     $('app').addEventListener('click', onClick);
     document.addEventListener('keydown', onKey);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else comeBack(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sleepAudio(); } else { if (audio) wakeAudio(); comeBack(); } });
     window.addEventListener('pagehide', save);
     window.addEventListener('resize', () => { pointerKey = ''; }); // sasaran yang terdorong keluar layar digulir lagi
     setInterval(loop, 200);

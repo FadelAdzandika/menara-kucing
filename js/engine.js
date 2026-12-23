@@ -410,7 +410,8 @@
       owned: [], // id dekorasi yang sudah dibeli
       album: {},
       stats: {},
-      mute: false,
+      mute: false, // efek suara
+      music: true,
       guide: null,
       careWait: 0,
       tips: true, // saklar "Tips saat main"
@@ -1966,6 +1967,8 @@
     s.nextEvent = num(data.nextEvent, 0, 300, 60);
     s.lastEvent = EVENT_NAMES.includes(data.lastEvent) ? data.lastEvent : null;
     s.mute = data.mute === true;
+    // Simpanan lama belum punya musik; yang memilih bisu tidak dikagetkan lagu.
+    s.music = typeof data.music === 'boolean' ? data.music : !s.mute;
 
     const album = obj(data.album);
     const stats = obj(data.stats);

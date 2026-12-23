@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const VERSION = 'bd542d78d999';
+const VERSION = '7f9540b7870b';
 const PREFIX = 'menara-meong-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
@@ -14,6 +14,7 @@ const FILES = [
   'js/engine.js',
   'js/stories.js',
   'js/art.js',
+  'js/music.js',
   'js/ui.js',
   'js/offline.js',
   'fonts/bungee.woff2',

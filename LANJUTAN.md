@@ -17,10 +17,11 @@ Diperbarui 23 Desember 2026.
    - Tema dan musim dihitung dari hari, jadi tidak disimpan. Hari untuk keduanya berganti jam 7 pagi (`shiftDay`)
    - Album sekarang daftar isi. Bagian baru cukup ditambah di `ALBUM` pada `js/ui.js`
 4. Selesai: kartu pos. Langganan akrab liburan sendiri dan pemain cukup tap amplopnya (`TRIP`, `POSTCARDS`)
-5. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
-5. Nama hotel sendiri (tap papan nama)
-6. Kucingku sendiri: nama, bentuk, dan warna; langsung jadi langganan
-7. Kartu pamer: satu gambar untuk dibagikan
+5. Selesai: musik latar (`js/music.js`), empat lagu orisinal mengikuti waktu hari. Not ditulis sebagai angka di `SONGS`; saklarnya terpisah dari efek suara
+6. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
+7. Nama hotel sendiri (tap papan nama)
+8. Kucingku sendiri: nama, bentuk, dan warna; langsung jadi langganan
+9. Kartu pamer: satu gambar untuk dibagikan
 
 ## Main tanpa internet
 Selesai: `sw.js` menyimpan seluruh game di perangkat setelah dibuka sekali lewat alamat web. Font sudah ada di `fonts/`.
