@@ -77,6 +77,12 @@
   };
   const THEME_IDS = Object.keys(THEMES);
 
+  // Ulasan di buku tamu. Hanya hiburan: bintangnya tidak mengubah bayaran.
+  const REVIEW = { chance: 0.3, keep: 20 }; // peluang tamu menulis, dan jumlah ulasan yang disimpan
+  const REVIEW_TOPICS = ['bahagia', 'lumayan', 'suka', 'kardus', 'mewah', 'tetangga', 'langganan', 'rusak', 'sempit', 'makan', 'bersih', 'main',
+    'hujan', 'pasar', 'purnama', 'malas', 'gajian'];
+  const STARS = { happy: 5, ok: 4, meh: 2, sad: 1 };
+
   const TRAITS = {
     rakus: { name: 'Rakus', desc: 'Cepat lapar, tapi bayar 25% lebih.', pay: 1.25, need: 'makan', speed: 1.7 },
     mager: { name: 'Mager', desc: 'Jarang minta main. Tamu paling santai.', pay: 1, need: 'main', speed: 0.35 },
@@ -127,6 +133,45 @@
     { id: 'payung', name: 'Nyonya Payung', trait: 'sultan', pay: 140, stay: 40, like: 'tanaman', from: 15, to: 18.5, when: 'sore hari' },
     { id: 'hantu', name: 'Hantu Magang', trait: 'penakut', pay: 180, stay: 40, like: 'lukisan', from: 22, to: 2, when: 'sekitar tengah malam' },
   ];
+
+  // Stiker: penghargaan yang ditempel di Album. when hanya membaca state; s.today berisi catatan hari ini.
+  // rare = rahasia, syaratnya baru terlihat setelah didapat.
+  const homes = (s) => s.rooms.filter(isHome).map((r) => r.cat);
+  const STICKERS = [
+    { id: 'pertama', name: 'Tamu Pertama', how: 'Satu tamu pulang', when: (s) => s.stats.served >= 1 },
+    { id: 'rajin', name: 'Tangan Sibuk', how: '50 kali merawat', when: (s) => s.stats.cared >= 50 },
+    { id: 'seratus', name: 'Seratus Bantal', how: '100 tamu pulang', when: (s) => s.stats.served >= 100 },
+    { id: 'begadang', name: 'Begadang', how: '10 tamu pulang dalam satu malam', when: (s) => s.today.night >= 10 },
+    { id: 'raja', name: 'Kamar Raja', how: 'Satu kamar level tertinggi', when: (s) => maxRoomLevel(s) >= MAX_ROOM_LEVEL },
+    { id: 'puncak', name: 'Puncak Menara', how: 'Bangun semua lantai', when: (s) => s.floors >= MAX_FLOORS },
+    { id: 'dekor', name: 'Tukang Dekor', how: 'Punya 5 dekorasi', when: (s) => s.owned.length >= 5 },
+    { id: 'kolektor', name: 'Kolektor Kumis', how: 'Album jenis lengkap', when: (s) => albumCount(s) >= CATS.length },
+    { id: 'geng', name: 'Geng Setia', how: '3 langganan setingkat Sahabat', when: (s) => s.regulars.filter((r) => bondOf(r).level >= 3).length >= 3 },
+    { id: 'jiwa', name: 'Dua Hati', how: 'Satu Belahan Jiwa', when: (s) => topBond(s) >= BONDS.length },
+    { id: 'detektif', name: 'Detektif Kumis', how: 'Buka satu identitas misterius', when: (s) => secretFriends(s).length >= 1 },
+    { id: 'terang', name: 'Tidak Ada Rahasia', how: 'Kenali semua kucing misterius', when: (s) => !nextSecret(s) },
+    { id: 'payung', name: 'Payung Kolektif', how: 'Hari Hujan: 8 tamu pulang, semuanya bahagia', when: (s) => themeId(s) === 'hujan' && s.today.happy >= 8 && s.today.happy === s.today.served },
+    { id: 'pasar', name: 'Pasar Tumpah', how: 'Hari Pasar: 25 tamu pulang', when: (s) => themeId(s) === 'pasar' && s.today.served >= 25 },
+    { id: 'lolong', name: 'Melolong Bersama', how: 'Bulan Purnama: 3 kucing malam menginap bersamaan', when: (s) => themeId(s) === 'purnama' && homes(s).filter((c) => catType(c.type).night).length >= 3 },
+    { id: 'rebahan', name: 'Rebahan Massal', how: 'Hari Malas: 6 kamar terisi bersamaan', when: (s) => themeId(s) === 'malas' && homes(s).length >= 6 },
+    { id: 'sultan', name: 'Arisan Sultan', how: 'Hari Gajian: 3 Sultan menginap bersamaan', when: (s) => themeId(s) === 'gajian' && homes(s).filter((c) => c.trait === 'sultan').length >= 3 },
+    { id: 'kinclong', name: 'Kinclong', how: 'Lulus inspeksi dengan nilai 90%', when: (s) => s.today.inspect >= 90 },
+    { id: 'rusak', rare: true, name: 'Bukan Salah Saya', how: '3 kamar rusak bersamaan', when: (s) => s.rooms.filter((r) => r.broken).length >= 3 },
+    { id: 'comblang', rare: true, name: 'Mak Comblang', how: 'Penakut pulang bahagia di sebelah Barbar', when: (s) => s.today.pair > 0 },
+    { id: 'tolak', rare: true, name: 'Hotel Pilih-Pilih', how: 'Menolak 10 tamu dalam sehari', when: (s) => s.today.rejected >= 10 },
+    { id: 'dompet', rare: true, name: 'Dompet Berdebu', how: 'Sisa paling banyak 10 koin di lantai 3 ke atas', when: (s) => s.floors >= 3 && s.coins <= 10 },
+    { id: 'kembar', rare: true, name: 'Fotokopi', how: '4 kucing sejenis menginap bersamaan', when: (s) => CATS.some((c) => homes(s).filter((x) => x.type === c.id).length >= 4) },
+    { id: 'ngambek', rare: true, name: 'Pintu Dibanting', how: 'Seekor tamu pulang ngambek', when: (s) => s.today.sad > 0 },
+  ];
+  // Hiasan menara yang terbuka dari jumlah stiker.
+  const ORNAMENTS = [
+    { id: 'bendera', name: 'Bendera Warna-warni', at: 6 },
+    { id: 'kincir', name: 'Kincir Ikan', at: 12 },
+    { id: 'balon', name: 'Balon Udara', at: 18 },
+    { id: 'patung', name: 'Patung Kucing Emas', at: 24 },
+  ];
+  const TODAY = ['served', 'happy', 'sad', 'night', 'rejected', 'inspect', 'pair'];
+  const newToday = (day) => ({ day, ...Object.fromEntries(TODAY.map((k) => [k, 0])) });
 
   // Dekorasi: beli sekali, lalu bisa dipasang di semua kamar. Satu barang per slot.
   const DECOR_FLOOR = 3; // "Hias kamar" terbuka setelah staf pertama direkrut, atau paling lambat di lantai ini
@@ -312,6 +357,10 @@
       missionSet: MISSION_SET,
       regulars: [],
       secrets: {}, // kunjungan bahagia tiap kucing misterius
+      stickers: {}, // id stiker yang sudah didapat
+      today: newToday(1),
+      reviews: [], // ulasan terbaru lebih dulu
+      rating: { sum: 0, count: 0 },
       greeted: 0, // hari terakhir kartu paginya dibaca
       secretDay: 0, // hari terakhir kucing misterius datang
       owned: [], // id dekorasi yang sudah dibeli
@@ -634,6 +683,7 @@
     s.queue = s.queue.filter((g) => g.id !== guestId);
     if (s.queue.length === before) return fail('Tamunya sudah pergi');
     s.stats.rejected++;
+    s.today.rejected++;
     return { ok: true };
   }
 
@@ -1087,7 +1137,7 @@
       if (wanted) return { kind: 'guest', guestId: wanted.id, text: go === 'sultan' ? 'Ini tamu Sultan. Tap dia' : 'Jenis ini belum ada di album. Tap dia' };
       if (go === 'album') {
         const missing = CATS.find((c) => !s.album[c.id]);
-        return { kind: 'sheet', sheet: 'album', row: (missing || CATS[0]).id };
+        return { kind: 'sheet', sheet: 'album', id: 'jenis', row: (missing || CATS[0]).id };
       }
       return { kind: 'wait', roomId: null, text: 'Tunggu tamu Sultan datang ke lobi' };
     }
@@ -1473,6 +1523,7 @@
 
   function finishInspection(s) {
     const score = Math.round(averageClean(s));
+    if (score >= INSPECT.pass) s.today.inspect = Math.max(s.today.inspect, score);
     if (score >= INSPECT.pass) {
       const coins = eventUnit(s) * INSPECT.reward;
       addCoins(s, coins);
@@ -1555,11 +1606,43 @@
     if (cat.left <= 0) checkout(s, room, rng, out);
   }
 
+  /** Hal yang mungkin ditulis tamu ini, sesuai yang benar-benar terjadi. Isinya kunci teks di stories.js. */
+  function reviewAbout(s, room, face) {
+    const { cat } = room;
+    const glad = face === 'happy' || face === 'ok';
+    if (glad) {
+      const list = [face === 'happy' ? 'bahagia' : 'lumayan'];
+      if (likedDecor(room, cat.type)) list.push('suka');
+      if (room.level === 1) list.push('kardus');
+      if (room.level >= MAX_ROOM_LEVEL) list.push('mewah');
+      if (barbarNextDoor(s, room)) list.push('tetangga');
+      if (regularOf(s, cat)) list.push('langganan');
+      if (themeId(s)) list.push(themeId(s));
+      return list;
+    }
+    if (room.broken) return ['rusak'];
+    if (cat.trait === 'penakut' && barbarNextDoor(s, room)) return ['tetangga'];
+    if (cat.trait === 'sultan' && room.level < SULTAN_LEVEL) return ['sempit'];
+    return [NEEDS.reduce((a, b) => (cat.needs[b] < cat.needs[a] ? b : a))];
+  }
+
+  function writeReview(s, cat, face, about) {
+    const stars = STARS[face];
+    s.reviews.unshift({ type: cat.type, name: cat.name, stars, about, line: s.rating.count, day: clock(s).day });
+    s.reviews.length = Math.min(s.reviews.length, REVIEW.keep);
+    s.rating.sum += stars;
+    s.rating.count++;
+  }
+  const rating = (s) => (s.rating.count ? s.rating.sum / s.rating.count : 0);
+
   function checkout(s, room, rng, out) {
     const cat = room.cat;
     const coins = payout(s, room);
     const hearts = heartsFor(cat.mood);
     const known = unlockedCats(s).length;
+    const face = moodFace(cat.mood);
+    const words = reviewAbout(s, room, face);
+    const brave = cat.trait === 'penakut' && face === 'happy' && barbarNextDoor(s, room);
     const firstHearts = s.hearts === 0 && hearts > 0;
     const firstVisit = !secretType(cat.type) && !s.album[cat.type];
     room.cat = null;
@@ -1569,8 +1652,14 @@
     s.stats.served++;
     if (s.guide === 'mood' || s.guide === 'pulang') s.guide = 'misi';
     out.push({ type: 'checkout', roomId: room.id, cat, coins, hearts, firstVisit, firstHearts });
-    if (moodFace(cat.mood) === 'happy') {
+    s.today.served++;
+    if (isNight(s)) s.today.night++;
+    if (brave) s.today.pair++;
+    if (face === 'sad') s.today.sad++;
+    if (!s.guide && s.floors >= 2 && rng() < REVIEW.chance) writeReview(s, cat, face, pick(words, rng));
+    if (face === 'happy') {
       s.stats.happy++;
+      s.today.happy++;
       befriend(s, cat, rng, out);
     }
     unlockedCats(s).slice(known).forEach((c) => out.push({ type: 'unlock', cat: c }));
@@ -1611,6 +1700,22 @@
     });
   }
 
+  const stickerCount = (s) => STICKERS.filter((x) => s.stickers[x.id]).length;
+  const ornaments = (s) => ORNAMENTS.filter((o) => stickerCount(s) >= o.at);
+
+  /** Menempel stiker yang syaratnya baru terpenuhi. Yang pertama menunggu sampai tidak ada kabar besar lain. */
+  function tickStickers(s, out) {
+    if (s.guide || s.floors < 2 || (!stickerCount(s) && s.tipAge < TIP_GAP)) return;
+    STICKERS.forEach((x) => {
+      if (s.stickers[x.id] || !x.when(s)) return;
+      s.stickers[x.id] = true;
+      const count = stickerCount(s);
+      const ornament = ORNAMENTS.find((o) => o.at === count) || null;
+      if (count === 1 || ornament) s.tipAge = 0;
+      out.push({ type: 'sticker', id: x.id, count, ornament: ornament && ornament.id });
+    });
+  }
+
   function tick(s, dt, rng) {
     const out = [];
     let left = Math.max(0, Number.isFinite(dt) ? dt : 0);
@@ -1618,6 +1723,7 @@
       const step = Math.min(left, 0.25);
       left -= step;
       s.t += step;
+      if (s.today.day !== shiftDay(s)) s.today = newToday(shiftDay(s));
       s.careWait = Math.max(0, s.careWait - step);
       s.tipAge = s.guide ? 0 : Math.min(MAX_TIP_AGE, s.tipAge + step);
       tickQueue(s, step, rng, out);
@@ -1626,6 +1732,7 @@
       tickEvent(s, step, rng, out);
       syncGuide(s);
     }
+    tickStickers(s, out);
     return out;
   }
 
@@ -1752,6 +1859,18 @@
       s.secrets[c.id] = int(secrets[c.id], 0, 1e6, 0);
       if (!secretKnown(s, c.id)) break;
     }
+    const today = obj(data.today);
+    s.today = newToday(shiftDay(s));
+    if (today.day === s.today.day) TODAY.forEach((k) => { s.today[k] = int(today[k], 0, 1e6, 0); });
+    s.reviews = (Array.isArray(data.reviews) ? data.reviews : []).map((raw2) => {
+      const r = obj(raw2);
+      const g = readGuest({ ...r, trait: 'mager' });
+      if (!g || !REVIEW_TOPICS.includes(r.about)) return null;
+      return { type: g.type, name: g.name, stars: int(r.stars, 1, 5, 5), about: r.about, line: int(r.line, 0, 1e9, 0), day: int(r.day, 1, 1e9, 1) };
+    }).filter(Boolean).slice(0, REVIEW.keep);
+    const rated = obj(data.rating);
+    s.rating.count = int(rated.count, 0, 1e9, 0);
+    s.rating.sum = int(rated.sum, s.rating.count, s.rating.count * 5, s.rating.count * 5);
     s.greeted = Math.min(shiftDay(s), int(data.greeted, 0, 1e12, 0));
     s.secretDay = Math.min(shiftDay(s), int(data.secretDay, 0, 1e12, 0));
     s.owned = DECOR.map((d) => d.id).filter((id) => Array.isArray(data.owned) && data.owned.includes(id));
@@ -1816,6 +1935,10 @@
       names.add(c.name);
     });
 
+    // Hotel lama langsung mendapat stiker yang sudah pantas, tanpa rentetan pengumuman.
+    const got = obj(data.stickers);
+    STICKERS.forEach((x) => { if (data.stickers === undefined ? s.floors >= 2 && x.when(s) : Object.hasOwn(got, x.id) && got[x.id] === true) s.stickers[x.id] = true; });
+
     s.careWait = num(data.careWait, 0, CARE_ALL_WAIT, 0);
     // Simpanan versi lama tidak punya panduan: hanya yang belum pernah menerima tamu yang dipandu.
     if (data.guide === undefined) s.guide = s.mission === 0 && s.stats.accepted === 0 ? GUIDE_STEPS[0] : null;
@@ -1854,7 +1977,7 @@
     FLOORS, FACILITIES, STAFF, STAFF_IDS, STAFF_INTERVAL, MISSIONS, EVENT_NAMES, EVENT_TIME, VIRAL_PAY, CAT_NAMES,
     CARE_ALL_FLOOR, CARE_ALL_MIN, CARE_ALL_WAIT, GUIDE_STEPS, TOUR_STEPS, PLAY_STEPS,
     ROOM_FLOOR_FACTOR, MOODS, EVENT_HEARTS, INSPECT, VIRAL_SPEED, LESSONS, TIP_GAP,
-    MAX_REGULARS, REGULAR, BONDS, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
+    MAX_REGULARS, REGULAR, BONDS, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
     getDecor, regularOf, roomDecor, bondOf, regularChance, releaseRegular, whereIs, guestPay,
     likedDecor, decorMood, decorOpen, decorStatus, placeDecor, removeDecor,
     makeRng, newState, tick, catType, catRank, getRoom, isHome, albumCount, unlockedCats, nextCat, missionAt,

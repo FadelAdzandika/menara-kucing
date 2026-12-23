@@ -7,7 +7,7 @@
   'use strict';
 
   const E = window.Engine;
-  const { tales, clues, reveals } = window.Stories;
+  const { tales, clues, reveals, reviews } = window.Stories;
   const SAVE_KEY = 'menara-meong-v1';
   const INK = '#25263c';
   const $ = (id) => document.getElementById(id);
@@ -438,6 +438,13 @@
       return cardHTML('morning' + theme, catSVG(type, { mood, pose }), E.THEMES[theme].name, `<p>${text()}</p>`,
         '<button class="btn" data-act="closeParty">Buka hotel</button>');
     },
+    sticker({ id, count, ornament }) {
+      const x = E.STICKERS.find((y) => y.id === id);
+      const prize = ornament && E.ORNAMENTS.find((o) => o.id === ornament);
+      return cardHTML('sticker' + id, stickerArt(x), prize ? `${count} stiker!` : 'Stiker pertamamu!',
+        `<p><b>${x.name}.</b> ${x.how}.</p><p class="gain">${prize ? `Hiasan baru di menara: ${prize.name}` : `Stiker lain menunggu di Album. ${E.ORNAMENTS[0].at} stiker membuka hiasan menara.`}</p>`,
+        '<button class="btn" data-act="closeParty">Tempel</button>');
+    },
     lesson: ({ lesson }) => cardHTML('l' + lesson.id, lessonArt(lesson.id), lesson.title, `<p>${lesson.text}</p>`,
       '<button class="btn" data-act="closeParty">Mengerti</button>'),
   };
@@ -602,20 +609,7 @@
       return ['Staf', html];
     },
 
-    album(id) {
-      const tabs = segment('album', [['jenis', `Jenis ${E.albumCount(state)}/${E.CATS.length}`], ['langganan', `Langganan ${state.regulars.length}/${E.MAX_REGULARS}`]]
-        .concat(state.floors >= E.SECRET.floor ? [['misterius', `Misterius ${E.secretFriends(state).length}/${E.SECRETS.length}`]] : []), id || 'jenis');
-      if (id === 'langganan') return ['Album', tabs + friendList()];
-      if (id === 'misterius') return ['Album', tabs + secretList()];
-      const cards = E.CATS.map((c) => {
-        const visits = state.album[c.id];
-        const night = c.night ? '<span class="count">Sering datang malam</span>' : '';
-        const open = state.hearts >= c.hearts;
-        if (!visits) return `<div class="stamp unknown" data-key="${c.id}"><div class="pic">${catSVG(c.id, { still: true })}</div><b>???</b><span class="count">${open ? 'Sudah bisa datang' : `Datang mulai ${fmt(c.hearts)} hati`}</span>${night}</div>`;
-        return `<div class="stamp" data-key="${c.id}ok"><div class="pic">${catSVG(c.id, { mood: 'happy' })}</div><b>${c.name}</b><span class="count">${fmt(visits)} kali menginap</span><span class="likes">${icon('heart')} ${E.getDecor(c.like).name}</span>${night}${c.blurb}</div>`;
-      });
-      return ['Album', `${tabs}<div class="stamps">${cards.join('')}</div>`];
-    },
+    album: (id) => (ALBUM[id] ? [ALBUM[id].title, ALBUM[id].body(), { act: 'album', label: 'Kembali ke isi album' }] : albumIndex()),
 
     friend: (name) => friendSheet(name),
 
@@ -705,6 +699,78 @@
   const segment = (act, items, on) => `<div class="seg">${items.map(([id, label]) => `<button data-act="${act}" data-id="${id}" aria-pressed="${id === on}">${label}</button>`).join('')}</div>`;
 
   const bondNext = (bond) => (bond.next ? `${bond.left} kunjungan bahagia lagi ke ${bond.next}` : 'Sudah tingkat tertinggi');
+
+  /** Bagian Album. open = syarat tampil, count = ringkasan di daftar isi. */
+  const ALBUM = {
+    jenis: {
+      title: 'Jenis kucing', art: () => catSVG('oren', { still: true }), count: () => `${E.albumCount(state)} dari ${E.CATS.length}`,
+      body: () => `<div class="stamps">${E.CATS.map(stampHTML).join('')}</div>`,
+    },
+    langganan: {
+      title: 'Langganan', art: () => icon('tapak'), count: () => `${state.regulars.length} dari ${E.MAX_REGULARS}`, body: () => friendList(),
+    },
+    misterius: {
+      title: 'Kucing misterius', art: () => catSVG((E.nextSecret(state) || E.SECRETS[0]).id, { still: true }), open: () => state.floors >= E.SECRET.floor,
+      count: () => `${E.secretFriends(state).length} dari ${E.SECRETS.length} dikenal`, body: () => secretList(),
+    },
+    stiker: {
+      title: 'Stiker', art: () => stickerArt(E.STICKERS.filter((x) => state.stickers[x.id]).pop()), open: () => state.floors >= 2,
+      count: () => `${E.stickerCount(state)} dari ${E.STICKERS.length}`, body: () => stickerList(),
+    },
+    tamu: {
+      title: 'Buku tamu', art: () => icon('misi'), open: () => state.floors >= 2,
+      count: () => (state.rating.count ? `${starText(E.rating(state))} dari 5 bintang` : 'Belum ada ulasan'), body: () => reviewList(),
+    },
+  };
+
+  const albumIndex = () => ['Album', Object.keys(ALBUM).filter((id) => !ALBUM[id].open || ALBUM[id].open())
+    .map((id) => `<button class="chapter" data-key="${id}" data-act="album" data-id="${id}"><span class="art">${ALBUM[id].art()}</span><b>${ALBUM[id].title}<small>${ALBUM[id].count()}</small></b>${icon('kanan')}</button>`).join('')];
+
+  function stampHTML(c) {
+    const visits = state.album[c.id];
+    const night = c.night ? '<span class="count">Sering datang malam</span>' : '';
+    const open = state.hearts >= c.hearts;
+    if (!visits) return `<div class="stamp unknown" data-key="${c.id}"><div class="pic">${catSVG(c.id, { still: true })}</div><b>???</b><span class="count">${open ? 'Sudah bisa datang' : `Datang mulai ${fmt(c.hearts)} hati`}</span>${night}</div>`;
+    return `<div class="stamp" data-key="${c.id}ok"><div class="pic">${catSVG(c.id, { mood: 'happy' })}</div><b>${c.name}</b><span class="count">${fmt(visits)} kali menginap</span><span class="likes">${icon('heart')} ${E.getDecor(c.like).name}</span>${night}${c.blurb}</div>`;
+  }
+
+  /** Gambar tiap stiker: [jenis, mood, pose]. */
+  const STICKER_CAT = {
+    pertama: ['oren', 'happy'], rajin: ['belang', 'ok'], seratus: ['persia', 'happy', 'sleep'], begadang: ['kecap', 'meh'], raja: ['persia', 'happy'], puncak: ['belang', 'happy'],
+    dekor: ['telon', 'happy'], kolektor: ['siam', 'happy'], geng: ['oren', 'happy', 'play'], jiwa: ['kecap', 'happy'], detektif: ['belang', 'meh'], terang: ['kunang', 'happy'],
+    payung: ['payung', 'happy'], pasar: ['belang', 'happy', 'play'], lolong: ['astro', 'happy'], rebahan: ['oren', 'happy', 'sleep'], sultan: ['siam', 'ok'], kinclong: ['persia', 'ok'],
+    rusak: ['telon', 'sad'], comblang: ['hantu', 'happy'], tolak: ['siam', 'meh'], dompet: ['sphynx', 'sad'], kembar: ['oren', 'ok'], ngambek: ['kecap', 'sad'],
+  };
+  function stickerArt(x) {
+    if (!x) return '<span class="sticker shut">?</span>';
+    let [type, mood, pose = 'sit'] = STICKER_CAT[x.id];
+    if (E.isHidden(state, type)) type = 'telon'; // stiker tidak membocorkan wajah kucing misterius
+    return `<span class="sticker s-${x.id}">${catSVG(type, { mood, pose, still: true })}</span>`;
+  }
+
+  function stickerList() {
+    const n = E.stickerCount(state);
+    const next = E.ORNAMENTS.find((o) => o.at > n);
+    const row = E.ORNAMENTS.map((o) => `<li class="${n >= o.at ? 'on' : ''}"><b>${o.at}</b>${n >= o.at ? o.name : '???'}</li>`).join('');
+    return `<p class="note">${next ? `${next.at - n} stiker lagi untuk hiasan menara berikutnya.` : 'Semua stiker terkumpul. Menaramu paling meriah!'}</p><ol class="ornaments">${row}</ol><div class="stickers">${E.STICKERS.map((x) => {
+      const got = state.stickers[x.id];
+      return `<div class="slot${got ? '' : ' shut'}" data-key="${x.id}${got ? 'ok' : ''}">${stickerArt(got && x)}<b>${got || !x.rare ? x.name : '???'}</b><span>${got || !x.rare ? x.how : 'Rahasia'}</span></div>`;
+    }).join('')}</div>`;
+  }
+
+  const starText = (n) => n.toFixed(1).replace('.', ',');
+  const stars = (n) => `<span class="stars" role="img" aria-label="${n} dari 5 bintang">${[1, 2, 3, 4, 5].map((i) => `<i${i <= n ? ' class="on"' : ''}>★</i>`).join('')}</span>`;
+  const reviewText = (r) => reviews[r.about][r.line % reviews[r.about].length];
+
+  function reviewList() {
+    if (!state.reviews.length) return `<div class="center empty">${catSVG('siam', { still: true })}<p><b>Bukunya masih kosong</b></p><p>Sebagian tamu menulis ulasan saat pulang. Tunggu saja, mereka jujur sekali.</p></div>`;
+    return `<div class="rating"><b>${starText(E.rating(state))}</b>${stars(Math.round(E.rating(state)))}<span>dari ${fmt(state.rating.count)} ulasan</span></div>`
+      + state.reviews.map((r) => {
+        const hidden = E.isHidden(state, r.type);
+        const special = E.SECRETS.find((c) => c.id === r.type);
+        return `<div class="review" data-key="u${r.line}">${catSVG(r.type, { mood: { 5: 'happy', 4: 'ok', 2: 'meh', 1: 'sad' }[r.stars] || 'ok', still: true })}<div><b>${hidden ? 'Tamu misterius' : special ? special.name : r.name}</b>${stars(r.stars)}<p>${reviewText(r)}</p><small>Hari ${r.day}</small></div></div>`;
+      }).join('');
+  }
 
   function friendRow(r, note) {
     const bond = E.bondOf(r);
@@ -922,6 +988,8 @@
       body: () => bookRow(icon('misi'), 'Misi', 'Tujuan kecil di baris atas layar. Tap untuk ditunjukkan tempatnya.')
         + bookRow(icon('coin'), 'Ambil hadiah', 'Kalau barisnya jadi kuning, tap untuk ambil koin.')
         + bookRow(catSVG('siam', { still: true }), `Album: ${E.albumCount(state)} dari ${E.CATS.length}`, 'Tiap jenis masuk album setelah pertama kali pulang.')
+        + bookRow(stickerArt(null), `Stiker: ${E.stickerCount(state)} dari ${E.STICKERS.length}`, `Didapat dari hal hebat dan hal konyol. Tiap ${E.ORNAMENTS[0].at} stiker membuka satu hiasan menara.`)
+        + bookRow(icon('misi'), 'Buku tamu', 'Sebagian tamu menulis ulasan. Bintangnya hanya untuk hiburan, tidak mengubah bayaran.')
         + '<h3>Jenis kucing, hati yang dibutuhkan, dan bayarannya</h3>'
         + `<div class="kinds">${E.CATS.map((c) => `<div>${catSVG(c.id, { still: true })}<b>${c.name}</b><span>${icon('heart')} ${fmt(c.hearts)}</span><span>${price(c.pay)}</span></div>`).join('')}</div>`,
     },
@@ -1380,6 +1448,9 @@
         const bond = E.bondOf(e.regular);
         if (e.top || !e.told) celebrate({ kind: 'bond', regular: e.regular, level: e.level }, BILL_TIME);
         else toast(`${e.regular.name} sekarang ${bond.name}, bayar +${percent(bond.pay)}`, 'kabar');
+      } else if (e.type === 'sticker') {
+        if (e.count === 1 || e.ornament) celebrate({ ...e, kind: 'sticker' }, BILL_TIME);
+        else toast(`Stiker baru di Album: ${E.STICKERS.find((x) => x.id === e.id).name}`, 'kabar');
       } else if (e.type === 'clue' || e.type === 'reveal') celebrate({ ...e, kind: e.type }, BILL_TIME);
       else if (e.type === 'guestLeft') {
         if (E.isHidden(state, e.guest.type)) toast('Tamu misterius keburu pergi. Besok dia datang lagi.', 'kabar');
@@ -1577,7 +1648,7 @@
       play('tap');
     },
     sheet(id, el) { play('tap'); openSheet(id, el.dataset.arg); },
-    album(id) { play('tap'); sheet.id = id; focusSegment(); },
+    album(id) { play('tap'); openSheet('album', id || undefined); },
     slot(id) { play('tap'); sheet.slot = id; focusSegment(); },
     hias(id) { play('tap'); openSheet('hias', id); },
     decor(id, el) {

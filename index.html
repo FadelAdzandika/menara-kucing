@@ -515,6 +515,30 @@ b, strong { font-weight: 800; }
 .clues { padding: 0; grid-column: 1/-1; list-style: none; font-size: 14px; }
 .clues li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px dashed #bf995f; }
 .clues .shut { color: var(--tinta-lembut); }
+.chapter b small { display: block; font-weight: 600; font-size: 13px; color: var(--tinta-lembut); }
+.sticker { display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; background: #ffdc7d; border: 4px solid #fff; box-shadow: 0 1px 4px #0005; overflow: hidden; }
+.sticker .cat { width: 52px; }
+.sticker.shut { background: none; border: 3px dashed #7f9a96; box-shadow: none; font-size: 28px; font-weight: 800; color: var(--tinta-lembut); }
+.chapter .sticker, .row .sticker { width: 46px; height: 46px; border-width: 2px; font-size: 20px; }
+.chapter .sticker .cat, .row .sticker .cat { width: 32px; }
+#party .burst .sticker { width: 124px; height: 124px; }
+#party .burst .sticker .cat { width: 86px; }
+.stickers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 8px; padding: 6px 0 12px; }
+.stickers .slot { text-align: center; font-size: 12px; line-height: 1.3; min-width: 0; }
+.stickers .sticker { margin: 0 auto 5px; }
+.stickers .slot b { display: block; font-size: 13px; }
+.ornaments { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; list-style: none; padding: 0 0 12px; font-size: 11.5px; text-align: center; line-height: 1.25; }
+.ornaments li { padding: 6px 2px; border-radius: 8px; background: var(--mati); }
+.ornaments li.on { background: var(--kunyit); }
+.ornaments b { display: block; font-size: 16px; }
+.stars i { font-style: normal; color: #b9c9c4; }
+.stars i.on { color: #a85f00; }
+.rating { display: flex; align-items: baseline; gap: 8px; padding-bottom: 10px; }
+.rating > b { font-size: 30px; }
+.review { display: flex; gap: 10px; padding: 10px 0; border-top: 2px solid var(--garis); font-size: 14px; }
+.review > .cat { width: 52px; flex: none; }
+.review .stars { margin-left: 6px; }
+.review small { color: var(--tinta-lembut); }
 .stamp.unknown .count { color: var(--tinta-lembut); }
 .cat-head { display: flex; gap: 12px; align-items: center; padding-bottom: 6px; }
 .cat-head .cat { width: 84px; flex: none; }

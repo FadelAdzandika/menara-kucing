@@ -100,5 +100,26 @@
     hantu: 'Hantu baru yang belum bisa menakuti siapa pun. Dia malah minta ditemani.',
   };
 
-  return { tales, clues, reveals };
+  // Isi buku tamu menurut kejadiannya (REVIEW_TOPICS di engine.js). Dipakai bergiliran.
+  const reviews = {
+    bahagia: ['Saya datang untuk satu malam, pulangnya lupa jalan.', 'Pelayanannya cepat. Baru curhat dua kalimat, makanannya sudah datang.', 'Bintang lima. Bintang keenam saya simpan untuk kunjungan berikutnya.', 'Dielus sebelum diminta. Ini hotel atau surga?', 'Saya bilang ke tetangga hotelnya jelek, supaya tetap sepi.'],
+    lumayan: ['Bagus. Bintangnya kurang satu karena saya kucing.', 'Lumayan. Saya cari-cari kesalahannya dan hampir ketemu.', 'Enak, tapi tidak ada yang menyapa ekor saya.', 'Boleh juga. Jangan besar kepala.'],
+    suka: ['Ada barang kesukaan saya di kamar. Siapa yang membocorkan?', 'Dekorasinya saya pandangi tiga jam. Tidak menyesal.', 'Barang di pojok itu boleh dibawa pulang? Sudah telanjur di tas.'],
+    kardus: ['Kamarnya kardus mi. Sempurna, jangan diganti.', 'Kasurnya bertuliskan rasa ayam bawang. Tidurnya jadi lapar.', 'Sederhana, tapi kardusnya asli.'],
+    mewah: ['Kamarnya terlalu mewah. Saya jadi menyisir kumis dulu sebelum tidur.', 'Bantalnya lebih empuk dari saya. Tersinggung sedikit.', 'Saya berpura-pura jadi orang kaya. Tidak ada yang curiga.'],
+    tetangga: ['Kasurnya empuk, tapi tetangga saya makan tembok.', 'Kamar sebelah latihan perang jam dua siang.', 'Temboknya tipis. Saya jadi tahu semua masalah kamar sebelah.'],
+    langganan: ['Datang lagi. Bukan karena rindu, kebetulan lewat. Setiap hari.', 'Mereka hafal nama saya. Saya pura-pura tidak terharu.', 'Sudah seperti rumah, cuma lebih banyak yang mengelus.'],
+    rusak: ['Kamarnya punya ventilasi tambahan berbentuk lubang.', 'Pintunya copot. Katanya konsep terbuka.', 'Ada palu di kamar saya. Apakah saya karyawan?'],
+    sempit: ['Saya Sultan. Mahkota saya tidak muat di kamar ini.', 'Kamarnya kecil sekali, pelayan saya terpaksa tidur di koper.', 'Karpet merahnya mana?'],
+    makan: ['Perut saya berbunyi lebih keras dari bel kamar.', 'Saya memesan makan. Yang datang harapan.', 'Akhirnya saya makan brosur hotelnya.'],
+    bersih: ['Masuk warna putih, keluar warna abu-abu.', 'Sampo hanya terlihat di iklan.', 'Kutu saya ikut memberi bintang satu.'],
+    main: ['Saking bosannya, saya menghitung bulu sendiri. Ada empat ribu.', 'Hiburannya cuma menatap tembok. Temboknya menang.', 'Bola benangnya dipajang, tidak boleh dimainkan?'],
+    hujan: ['Kehujanan di jalan, dihanduki di lobi. Saya hampir menangis, untung sudah basah.', 'Hujan deras, tapi di sini hangat. Payung saya tertinggal dengan sengaja.'],
+    pasar: ['Ramai sekali. Saya sempat antre di barisan yang salah dan membeli terong.', 'Datang untuk belanja, malah menginap. Ikannya saya titip di resepsionis.'],
+    purnama: ['Semalam semua melolong. Saya ikut, padahal saya kucing.', 'Bulannya bagus. Saya lari keliling kamar delapan puluh kali.'],
+    malas: ['Ulasan ini saya tulis sambil tidur. Zzz.', 'Tidak melakukan apa-apa seharian. Capek juga.'],
+    gajian: ['Baru gajian, langsung ke sini. Besok makan angin lagi.', 'Semua tamu pakai perhiasan. Saya pakai tutup botol. Tidak ada bedanya.'],
+  };
+
+  return { tales, clues, reveals, reviews };
 });
