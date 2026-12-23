@@ -546,11 +546,100 @@ test('manfaat upgrade dihitung relatif terhadap sekarang', () => {
   assert.equal(E.facilityGain('dapur', 3), null);
 });
 
-test('penanda naik level: paling banyak dua kamar termurah yang terjangkau', () => {
-  const s = hotel(3);
-  assert.deepEqual(E.suggestedUpgrades(s), ['1A', '1B']);
-  s.coins = 79;
-  assert.deepEqual(E.suggestedUpgrades(s), []);
+test('tanda di tab: hanya kalau ada yang benar-benar bisa dibeli', () => {
+  const s = hotel(1, { coins: 79, hearts: 0 });
+  assert.equal(E.affordableUpgrade(s), null);
+  assert.deepEqual(E.tabNews(s), []);
+  s.coins = 80;
+  assert.equal(E.affordableUpgrade(s).id, '1A');
+  assert.deepEqual(E.tabNews(s), ['bangun'], 'upgrade kamar terjangkau');
+  // Hanya lantai yang tersisa: hati dan koin dua-duanya harus cukup.
+  s.rooms.forEach((r) => { r.level = E.MAX_ROOM_LEVEL; });
+  Object.assign(s, { coins: 1e6 });
+  assert.deepEqual(E.tabNews(s), []);
+  s.hearts = 14;
+  assert.deepEqual(E.tabNews(s), ['bangun']);
+  assert.deepEqual(E.tabNews(hotel(2)), ['bangun', 'staf']);
+  const full = hotel(5);
+  full.rooms.forEach((r) => { r.level = E.MAX_ROOM_LEVEL; });
+  Object.keys(E.FACILITIES).forEach((id) => { full.facilities[id] = E.MAX_FACILITY_LEVEL; });
+  E.STAFF_IDS.forEach((id) => { full.staff[id].level = 1; });
+  assert.deepEqual(E.tabNews(full), []);
+});
+
+test('sorotan: selalu satu, urut panduan, pilih kamar, kejadian, balon, misi, tab', () => {
+  const s = hotel(2, { guide: 'taruh' });
+  s.queue = [guestOf('mager')];
+  s.mission = E.MISSIONS.findIndex((m) => m.go === 'lantai'); // sudah tercapai
+  fillNeeds(checkIn(s, '1A'), 30);
+  fillNeeds(checkIn(s, '1B'), 20);
+  E.startEvent(s, 'viral', calm, []);
+  const ctx = { selected: 999 };
+  assert.deepEqual(E.spotlight(s, ctx), { kind: 'panduan' });
+  s.guide = null;
+  assert.deepEqual(E.spotlight(s, { ...ctx, pointing: true }), { kind: 'panduan' }, 'penunjuk dari misi atau buku');
+  assert.deepEqual(E.spotlight(s, ctx), { kind: 'pilih' });
+  assert.deepEqual(E.spotlight(s, { selected: 12345 }), { kind: 'kejadian' }, 'tamu yang sudah pergi tidak dihitung');
+  s.event = null;
+  assert.deepEqual(E.spotlight(s), { kind: 'balon', roomId: '1B' }, 'yang paling butuh dulu');
+  s.rooms[2].broken = true;
+  assert.equal(E.spotlight(s).roomId, '1B', 'kucing sebelum kamar rusak');
+  s.rooms[0].cat = s.rooms[1].cat = null;
+  assert.equal(E.spotlight(s).roomId, '2A');
+  s.rooms[2].broken = false;
+  assert.deepEqual(E.spotlight(s), { kind: 'misi' });
+  const copy = JSON.stringify(s);
+  E.spotlight(s, ctx);
+  assert.equal(JSON.stringify(s), copy, 'tidak mengubah state');
+  s.mission = E.MISSIONS.length - 1;
+  assert.deepEqual(E.spotlight(s), { kind: 'tab', tab: 'bangun' });
+  s.coins = 0;
+  assert.equal(E.spotlight(s), null);
+});
+
+test('antrean pesan: balasan langsung tampil, kabar menunggu, obrolan dibuang saat ramai', () => {
+  const add = (list, text, rank) => E.queueToast(list, { text, rank });
+  const words = (list) => list.map((x) => x.text).join(' ');
+  let q = add([], 'a', 'obrolan');
+  assert.equal(words(q), 'a');
+  assert.equal(words(add(q, 'b', 'obrolan')), 'a');
+  q = add(add(add(q, 'k1', 'kabar'), 'k2', 'kabar'), 'k3', 'kabar');
+  assert.equal(words(q), 'a k1 k2', 'antrean pendek');
+  assert.equal(words(add(q, 'k1', 'kabar')), 'a k1 k2', 'tidak dobel');
+  assert.equal(words(add(q, 'j', 'jawab')), 'j k1 k2');
+  assert.equal(words(add([{ text: 'j', rank: 'jawab' }], 'j2', 'jawab')), 'j2');
+});
+
+test('hias kamar: terbuka oleh staf pertama, pemain lama tidak kehilangan apa pun', () => {
+  const s = hotel(2);
+  assert.equal(E.decorOpen(s), false);
+  assert.match(E.placeDecor(s, '1A', 'tikar').reason, /staf pertama/);
+  assert.equal(E.bookTarget(s, 'hias'), null);
+  s.tipAge = 99;
+  assert.ok(E.hireStaff(s, 'groomer').ok);
+  assert.deepEqual([E.decorOpen(s), s.tipAge], [true, 0]);
+  s.tipAge = 99;
+  E.hireStaff(s, 'perawat');
+  assert.equal(s.tipAge, 99, 'hanya staf pertama yang membuka fitur');
+  assert.ok(E.placeDecor(s, '1A', 'tikar').ok);
+  const load = (x) => E.restore(E.toSave(x, NOW), NOW);
+  assert.equal(E.decorOpen(load(hotel(2, { owned: ['tikar'] }))), true);
+  assert.equal(E.decorOpen(load(hotel(3))), true);
+  assert.equal(E.decorOpen(load(hotel(2))), false);
+});
+
+test('misi tidak pernah meminta fitur yang belum terbuka', () => {
+  // Hotel yang hanya berisi hasil misi-misi sebelumnya, tidak lebih.
+  const s = hotel(1, { coins: 1e6, hearts: 1000 });
+  E.MISSIONS.forEach((m, i) => {
+    s.mission = i;
+    if (m.go === 'hias') assert.ok(E.decorOpen(s), m.text);
+    if (m.go === 'langganan') assert.ok(s.floors >= E.REGULAR.floor, m.text);
+    if (E.STAFF[m.go]) assert.ok(s.floors >= E.STAFF[m.go].floor, m.text);
+    if (['perawat', 'groomer', 'teknisi', 'hias'].includes(m.go)) assert.notEqual(E.missionTarget(s).sheet, 'bangun', m.text);
+    if (m.go === 'lantai') assert.ok(E.buildFloor(s).ok);
+    if (E.STAFF[m.go]) assert.ok(E.hireStaff(s, m.go).ok);
+  });
 });
 
 test('tab Staf dan Album terkunci sampai berguna', () => {
@@ -784,7 +873,7 @@ const SCENES = {
   rusak: () => { const s = pupil(); s.rooms[0].broken = true; return [s]; },
   sabar: () => { const s = pupil(); s.queue = [{ ...guestOf('mager'), patience: 5 }]; return [s]; },
   offline: () => [pupil(), { offline: true }],
-  istirahat: () => { const s = pupil(2); E.hireStaff(s, 'perawat'); s.staff.perawat.resting = true; return [s]; },
+  istirahat: () => { const s = pupil(2); E.hireStaff(s, 'perawat'); s.staff.perawat.resting = true; s.tipAge = 1000; return [s]; },
   rawatSemua: () => { const s = pupil(4); ['1A', '1B'].forEach((id) => fillNeeds(checkIn(s, id), 10)); return [s]; },
   penuh: () => { const s = pupil(); checkIn(s, '1A'); checkIn(s, '1B'); s.queue = [guestOf('mager')]; return [s]; },
   lantai2: () => [pupil()],
@@ -793,9 +882,9 @@ const SCENES = {
   salon: () => [pupil(3)],
   mainan: () => [pupil(4)],
   klinik: () => [pupil(5)],
-  hias: () => [pupil(2)],
+  hias: () => { const s = pupil(2); E.hireStaff(s, 'perawat'); s.tipAge = 1000; return [s]; },
   langganan: () => { const s = pupil(); s.regulars = [friend('Mochi')]; s.queue = [guestOf('mager')]; return [s]; },
-  suka: () => { const s = pupil(2); E.placeDecor(s, '1A', 'tikar'); checkIn(s, '1A'); return [s]; },
+  suka: () => { const s = pupil(3); E.placeDecor(s, '1A', 'tikar'); checkIn(s, '1A'); return [s]; },
   jenis: () => { const s = pupil(); s.album.oren = 1; s.queue = [guestOf('mager', 'belang')]; return [s]; },
   buku: () => [pupil(1, { seen: {} })],
 };
@@ -1003,11 +1092,19 @@ function botAct(s, rng, { careful = true, buys = true, decor = careful } = {}) {
   return cheap ? cheap[1]() : null;
 }
 
+/** Membaca kartu pelajaran yang muncul, seperti pemain yang menekan Mengerti. */
+function botLearn(s, log) {
+  const lesson = E.nextLesson(s);
+  if (!lesson) return;
+  E.learn(s, lesson.id);
+  log.cards.push([lesson.id, s.t]);
+}
+
 function simulate(seed, minutes, reaction, options) {
   const rng = E.makeRng(seed);
   const s = E.newState(NOW);
   if (!options || options.careful !== false) E.startGuide(s); // yang tidak merawat dianggap melewati panduan
-  const log = { friends: [], visits: 0, served: 0, happy: 0, soulmate: null, floors: {}, firstUpgrade: null, cats: {}, state: s, events: {} };
+  const log = { cards: [], hired: null, friends: [], visits: 0, served: 0, happy: 0, soulmate: null, floors: {}, firstUpgrade: null, cats: {}, state: s, events: {} };
   while (s.t < minutes * 60) {
     E.tick(s, reaction, rng).forEach((e) => {
       if (e.type === 'regular') log.friends.push(s.t / 60);
@@ -1017,7 +1114,9 @@ function simulate(seed, minutes, reaction, options) {
       if (e.type === 'event') log.events[e.kind] = (log.events[e.kind] || 0) + 1;
     });
     const floors = s.floors;
+    botLearn(s, log);
     botAct(s, rng, options);
+    if (!log.hired && E.totalWage(s)) log.hired = s.t;
     assert.ok(s.coins >= 0 && Number.isFinite(s.coins));
     if (s.floors > floors) log.floors[s.floors] = s.t / 60;
     if (!log.firstUpgrade && s.rooms.some((r) => r.level > 1)) log.firstUpgrade = s.t;
@@ -1035,7 +1134,19 @@ for (const [who, options] of [['memakai dekorasi', {}], ['mengabaikan dekorasi',
   t.diagnostic(`langganan pertama (menit): ${Math.min(...first).toFixed(1)} - ${Math.max(...first).toFixed(1)}, median ${median(first).toFixed(1)}; ke-3 ${median(runs.map((r) => r.friends[2])).toFixed(1)}, ke-8 ${median(runs.map((r) => r.friends[7] || 60)).toFixed(1)}`);
   t.diagnostic('kunjungan langganan per menit: ' + (median(runs.map((r) => r.visits)) / 60).toFixed(1) + ', Belahan Jiwa pertama: ' + median(runs.map((r) => r.soulmate || 60)).toFixed(1));
   t.diagnostic('dekorasi dimiliki: ' + median(runs.map((r) => r.state.owned.length)) + ', jenis langganan: ' + runs.map((r) => new Set(r.state.regulars.map((x) => x.type)).size).join(' '));
-  assert.ok(median(first) >= 1.6 && median(first) <= 4, 'langganan pertama menit ' + median(first));
+  assert.ok(median(first) >= 2 && median(first) <= 6, 'langganan pertama menit ' + median(first));
+  const card = (r, id) => (r.cards.find((c) => c[0] === id) || [id, NaN])[1];
+  t.diagnostic('urutan seed 1 (detik): ' + runs[0].cards.slice(0, 14).map(([id, at]) => id + ' ' + Math.round(at)).join(', ') + '; staf ' + Math.round(runs[0].hired) + ', langganan ' + Math.round(runs[0].friends[0] * 60));
+  const deco = runs.map((r) => card(r, 'hias')).filter(Boolean);
+  t.diagnostic('staf pertama (menit): median ' + (median(runs.map((r) => r.hired)) / 60).toFixed(1) + '; kartu Hias kamar: ' + (deco.length ? 'median ' + (median(deco) / 60).toFixed(1) : 'tidak perlu, sudah membeli sendiri'));
+  runs.forEach((r) => {
+    // Langganan pertama tidak menempel di belakang lantai 2, kartu Dapur, kartu Staf, atau staf pertama.
+    [r.floors[2] * 60, card(r, 'dapur'), card(r, 'staf'), r.hired].forEach((at) => {
+      const after = r.friends[0] * 60 - at;
+      assert.ok(!(after >= 0 && after < E.REGULAR.calm - 2), 'jarak ' + after);
+    });
+    assert.ok(r.friends[0] > r.floors[2]);
+  });
   const upgrade = runs.map((r) => r.firstUpgrade);
   t.diagnostic('upgrade pertama (detik): median ' + median(upgrade).toFixed(0) + ', terlama ' + Math.max(...upgrade).toFixed(0));
   for (let f = 2; f <= 5; f++) {
@@ -1109,11 +1220,14 @@ function sendHome(s, mood, rng, name = 'Mochi', type = 'oren') {
 
 test('langganan: hanya tamu yang pulang bahagia, bukan saat panduan atau awal sekali', () => {
   const lucky = () => 0;
-  assert.equal(sendHome(hotel(1, { t: 600 }), 60, lucky).some((e) => e.type === 'regular'), false);
-  assert.equal(sendHome(hotel(1, { t: 5 }), 95, lucky).some((e) => e.type === 'regular'), false);
-  assert.equal(sendHome(hotel(1, { t: 600, guide: 'misi' }), 95, lucky).some((e) => e.type === 'regular'), false);
-  assert.equal(sendHome(hotel(1, { t: 600 }), 95, calm).some((e) => e.type === 'regular'), false, 'tidak selalu');
-  const s = hotel(1, { t: 600 });
+  const quiet = (floors, extra) => hotel(floors, { t: 600, tipAge: 600, ...extra });
+  assert.ok(E.REGULAR.calm > E.TIP_GAP, 'kartu Dapur dan Staf selalu lewat lebih dulu');
+  assert.equal(sendHome(quiet(2), 60, lucky).some((e) => e.type === 'regular'), false);
+  assert.equal(sendHome(quiet(1), 95, lucky).some((e) => e.type === 'regular'), false, 'belum di lantai 1');
+  assert.equal(sendHome(quiet(2, { tipAge: E.REGULAR.calm - 5 }), 95, lucky).some((e) => e.type === 'regular'), false, 'menunggu kabar lain lewat');
+  assert.equal(sendHome(quiet(2, { guide: 'misi' }), 95, lucky).some((e) => e.type === 'regular'), false);
+  assert.equal(sendHome(quiet(2), 95, calm).some((e) => e.type === 'regular'), false, 'tidak selalu');
+  const s = quiet(2);
   const e = sendHome(s, 95, lucky).find((x) => x.type === 'regular');
   assert.deepEqual(e.regular, { name: 'Mochi', type: 'oren', trait: 'mager', visits: 0 });
   assert.deepEqual(s.regulars, [e.regular]);
@@ -1207,7 +1321,8 @@ test('daftar dekorasi: 3 slot berisi 3, kesukaan tiap jenis ada barangnya', () =
 test('dekorasi: beli sekali, pasang di semua kamar, bisa dilepas', () => {
   const s = hotel(2, { coins: 200, hearts: 0 });
   const [a, b] = s.rooms;
-  assert.equal(E.placeDecor(hotel(1), '1A', 'tikar').reason, 'Hias kamar buka di lantai 2');
+  s.staff.perawat.level = 1;
+  assert.equal(E.placeDecor(hotel(1), '1A', 'tikar').reason, 'Hias kamar buka setelah staf pertama direkrut');
   assert.equal(E.decorStatus(s, a, 'tikar'), 'shop');
   assert.deepEqual(E.placeDecor(s, '1A', 'tikar'), { ok: true, bought: true });
   assert.equal(s.coins, 50);
@@ -1230,7 +1345,7 @@ test('dekorasi: beli sekali, pasang di semua kamar, bisa dilepas', () => {
 });
 
 test('dekorasi menaikkan mood, kesukaan naik lebih banyak', () => {
-  const s = hotel(2);
+  const s = hotel(3);
   const room = checkIn(s, '1A');
   fillNeeds(room, 50);
   const base = E.moodTarget(s, room);
@@ -1244,7 +1359,7 @@ test('dekorasi menaikkan mood, kesukaan naik lebih banyak', () => {
 });
 
 test('rekomendasi: kamar berisi kesukaan didahulukan pada level yang sama', () => {
-  const s = hotel(2);
+  const s = hotel(3);
   E.placeDecor(s, '2B', 'tikar');
   let list = E.rankRooms(s, guestOf('mager'));
   assert.deepEqual([list[0].roomId, list[0].best, list[0].liked], ['2B', true, true]);
@@ -1257,8 +1372,8 @@ test('rekomendasi: kamar berisi kesukaan didahulukan pada level yang sama', () =
 // ---------------------------------------------------------------- Simpanan versi baru dan lama
 
 test('simpan lalu muat menjaga langganan dan dekorasi', () => {
-  const s = hotel(2, { regulars: [friend('Mochi', { visits: 5 })], nextGuest: 5, nextEvent: 50 });
-  E.placeDecor(s, '1B', 'lampion');
+  const s = hotel(3, { regulars: [friend('Mochi', { visits: 5 })], nextGuest: 5, nextEvent: 50 });
+  assert.ok(E.placeDecor(s, '1B', 'lampion').ok);
   const raw = JSON.stringify(E.toSave(s, NOW));
   assert.deepEqual(JSON.parse(JSON.stringify(E.restore(raw, NOW))), JSON.parse(raw));
 });
@@ -1311,18 +1426,21 @@ test('kartu Hias kamar tidak menempel pada kartu lantai 2, Dapur, dan Staf', () 
   Object.assign(s, { hearts: 14, coins: 1000, seen: { buku: true, jenis: true, lantai2: true }, nextEvent: 1e9, nextGuest: 1e9, queue: [] });
   assert.ok(E.buildFloor(s).ok);
   const shown = [];
-  for (let t = 1; t <= 120; t++) {
+  for (let t = 1; t <= 200; t++) {
+    if (t === 100) { assert.equal(E.bookTarget(s, 'hias'), null); assert.ok(E.hireStaff(s, 'perawat').ok); }
     E.tick(s, 1, calm);
     const l = E.nextLesson(s);
     if (l) { shown.push([l.id, t]); E.learn(s, l.id); }
   }
   assert.deepEqual(shown.map((x) => x[0]), ['dapur', 'staf', 'hias']);
-  assert.ok(shown[2][1] - shown[1][1] >= 35);
+  assert.ok(shown[0][1] >= E.TIP_GAP && shown[1][1] - shown[0][1] >= E.TIP_GAP);
+  assert.ok(shown[2][1] - 100 >= 35, 'stafnya sempat bekerja dulu');
 });
 
 test('misi baru dan bab buku mengantar ke tempatnya', () => {
   const at = (s, go) => { s.mission = E.MISSIONS.findIndex((m) => m.go === go); return E.missionTarget(s); };
-  const s = hotel(2);
+  assert.deepEqual(at(hotel(2), 'hias'), { kind: 'sheet', sheet: 'staf', row: 'perawat' });
+  const s = hotel(3);
   assert.equal(at(s, 'hias').kind, 'room');
   assert.equal(at(hotel(1), 'hias').row, 'floor');
   assert.equal(E.bookTarget(s, 'langganan'), null);

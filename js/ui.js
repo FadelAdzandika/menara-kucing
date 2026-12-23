@@ -1,5 +1,5 @@
 /*
- * Menara Meong: gambar, render, dan input.
+ * Menara Meong: render dan input. Ilustrasinya ada di art.js.
  * Setiap bagian layar dirender ke string HTML lalu ditambal (patch) ke DOM yang ada,
  * sehingga elemen tidak pernah diganti selama masih sama: tap aman, animasi tidak berkedip.
  */
@@ -8,7 +8,7 @@
 
   const E = window.Engine;
   const SAVE_KEY = 'menara-meong-v1';
-  const INK = '#1d2b44';
+  const INK = '#25263c';
   const $ = (id) => document.getElementById(id);
   const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -18,7 +18,7 @@
   let sheetOpener = null;
   let offlineReport = null;
   let ranks = new Map(); // rekomendasi kamar untuk tamu terpilih, per id kamar
-  let upgrades = []; // kamar yang diberi penanda naik level
+  let spot = null; // satu-satunya hal yang tampil mencolok, dari E.spotlight
   let party = null; // perayaan yang sedang tampil
   let parties = []; // perayaan yang menunggu giliran
   let tip = null; // petunjuk sekali pakai dari baris misi: { target, until }
@@ -59,7 +59,7 @@
   const LINE = 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
   const ICONS = {
     orang: `<path d="M4 21c0-6 3-8 8-8s8 2 8 8zM6.500 9L6 2.500l4 2.500h4l4-2.500L17.500 9a5.500 5.500 0 0 1-11 0z" fill="#ff9f43" ${S}/>`,
-    coin: `<circle cx="12" cy="12" r="9.5" fill="#ffc93c" ${S}/><path d="M8 14.5c0 3 8 3 8 0M8.3 10.5L9 7l2.2 1.8h1.6L15 7l.7 3.5" fill="none" ${S}/>`,
+    coin: `<circle cx="12" cy="12" r="9.5" fill="#ffca47" ${S}/><path d="M5.400 14a7 7 0 0 1 9.600-8.300" fill="none" stroke="#fff1b0" stroke-width="1.800" stroke-linecap="round"/><path d="M7.500 16.500V8l3 2.400h3l3-2.400v8.500q-4.500 2.800-9 0z" fill="#c9862a"/>`,
     heart: `<path d="M12 20.5C-1.5 11 5 2.5 12 8c7-5.5 13.5 3 0 12.500z" fill="#ff5b7f" ${S}/>`,
     makan: `<path d="M3 12c4-7 11-7 14-1l5-4v10l-5-4c-3 6-10 6-14-1z" fill="#ff9a4d" ${S}/><circle cx="7.5" cy="11" r="1.3" fill="${INK}"/><path d="M11.5 8.500q2 3.5 0 7" fill="none" ${S}/>`,
     bersih: `<rect x="3" y="11" width="15" height="9.5" rx="3" fill="#ff9fc0" ${S}/><path d="M7 15.500h7" ${S}/><circle cx="8" cy="7.5" r="3" fill="#d7f3ff" ${S}/><circle cx="16.5" cy="6" r="4" fill="#d7f3ff" ${S}/>`,
@@ -73,7 +73,6 @@
     buku: `<path fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" d="M7.500 8.500a4.500 4.500 0 1 1 6.600 4c-1.500.8-2.100 1.500-2.100 3"/><circle cx="12" cy="20" r="2.100" fill="currentColor"/>`,
     kiri: `<path ${LINE} d="M15 5.500L8.500 12l6.500 6.500"/>`,
     tutup: `<path ${LINE} d="M6 6l12 12M18 6L6 18"/>`,
-    naik: `<path d="M12 21V6M5.500 11.500L12 5l6.500 6.500" fill="none" stroke="currentColor" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/>`,
     kanan: `<path ${LINE} d="M9 5.500l6.500 6.500L9 18.500"/>`,
     tapak: `<path d="M12 11c-3 0-6.500 3.500-6.500 6.500 0 2 1.300 3 3 3 1.300 0 2.200-.6 3.500-.6s2.200.6 3.500.6c1.700 0 3-1 3-3 0-3-3.500-6.500-6.500-6.500z" fill="currentColor"/><g fill="currentColor"><ellipse cx="4.200" cy="10.500" rx="2.200" ry="2.900"/><ellipse cx="9" cy="5.700" rx="2.300" ry="3.100"/><ellipse cx="15" cy="5.700" rx="2.300" ry="3.100"/><ellipse cx="19.800" cy="10.500" rx="2.200" ry="2.900"/></g>`,
     centang: `<path d="M5 12.500l4.500 4.500L19 7.500" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,
@@ -93,292 +92,50 @@
   };
   const icon = (name) => `<svg class="ico${name === 'tapak' ? ' tapak' : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
-  // ================================================================ Kucing
+  // ================================================================ Ilustrasi
 
-  /** Semua yang membedakan satu jenis dari jenis lain ada di tabel ini. */
-  const LOOKS = {
-    oren: { fur: '#ff9f43', belly: '#ffe3bd', mark: '#d96a12', pattern: 'tabby', wear: 'lonceng' },
-    belang: { fur: '#a9b6c4', belly: '#f4f7fa', mark: '#56667a', pattern: 'tabby', wear: 'bandana' },
-    kecap: { fur: '#40405a', belly: '#565677', mark: '#40405a', pattern: 'polos', iris: '#ffdf3d', wear: 'dasi', socks: '#ffffff', line: '#171a2b' },
-    telon: { fur: '#fffaf2', belly: '#ffffff', mark: '#f08a35', mark2: '#3d3a48', pattern: 'telon', wear: 'kamboja' },
-    siam: { fur: '#f7e6cd', belly: '#fff6e8', mark: '#5e4138', pattern: 'topeng', iris: '#4db4ff', wear: 'kalung', socks: '#5e4138' },
-    persia: { fur: '#e9e3fb', belly: '#ffffff', mark: '#c4b8ea', pattern: 'lebat', iris: '#f0a52e', wear: 'pita' },
-    sphynx: { fur: '#f7bfb4', belly: '#fbd6cd', mark: '#d08d83', pattern: 'keriput', iris: '#7ed491', wear: 'sweter' },
-    astro: { fur: '#9fe0c4', belly: '#dcf7ea', mark: '#4fae8a', pattern: 'tabby', wear: 'astronot' },
+  /**
+   * Di dalam string HTML, ilustrasi hanya berupa penanda `data-art`. Isinya dipasang satu kali
+   * saat elemennya masuk ke DOM (lihat dress), jadi kamar yang tidak berubah tidak digambar ulang.
+   */
+  const art = (cls, kind, ...args) => `<span class="${cls}" data-art="${[kind, ...args].map((x) => x || '').join('/')}"></span>`;
+
+  const PAINTERS = {
+    cat: (type, mood, pose, hat, still) => Art.cat(type, { mood, pose, hat, still: Boolean(still) }),
+    room: (level, floor, lantai, dinding, pojok) => Art.room(level, floor, { lantai, dinding, pojok }),
+    front: (level, broken, liked) => Art.front(level, Boolean(broken), liked),
+    facility: (floor, level) => Art.facility(floor, level),
+    decor: (id) => Art.decor(id),
+    roof: () => Art.roof(),
+    lot: () => Art.lot(),
+    sky: () => Art.sky() + Art.clouds(),
+    street: () => Art.street(),
   };
+  const prints = new Map(); // hasil urai per penanda, tinggal disalin
 
-  /** Kontur bergelombang untuk bulu lebat. */
-  function fluff(cx, cy, rx, ry, bumps) {
-    let d = '';
-    for (let i = 0; i <= bumps; i++) {
-      const a = (i / bumps) * Math.PI * 2 - Math.PI / 2;
-      const x = (cx + Math.cos(a) * rx).toFixed(1);
-      const y = (cy + Math.sin(a) * ry).toFixed(1);
-      d += i ? `A7 7 0 0 1 ${x} ${y}` : `M${x} ${y}`;
-    }
-    return d + 'z';
-  }
-
-  const BODY = 'M42 62C29 80 26 102 31 114Q33 119 42 119H78Q87 119 89 114C94 102 91 80 78 62z';
-  const HEAD = 'M60 21C40 21 25 32 25 50C25 67 41 76 60 76C79 76 95 67 95 50C95 32 80 21 60 21z';
-
-  const catCache = {};
-  function catBody(type, hat) {
-    const key = type + '|' + (hat || '');
-    if (catCache[key]) return catCache[key];
-    const k = LOOKS[type];
-    const line = k.line || INK;
-    const o = `stroke="${line}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
-    const mark = `fill="none" stroke="${k.mark}" stroke-width="4" stroke-linecap="round"`;
-    const thin = `fill="none" stroke="${line}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"`;
-    const suit = k.wear === 'astronot';
-    const big = k.pattern === 'keriput';
-    const furry = k.pattern === 'lebat';
-    const masked = k.pattern === 'topeng';
-
-    // Ekor
-    const tailPath = big ? 'M84 111Q108 112 104 88Q101 76 108 70' : 'M82 110Q110 112 104 86Q100 72 109 64';
-    const tailWidth = furry ? 22 : big ? 8 : 12;
-    const tailColor = suit ? '#f4f7fb' : masked ? k.mark : k.fur;
-    let tail = `<path d="${tailPath}" fill="none" stroke="${line}" stroke-width="${tailWidth + 6}" stroke-linecap="round"/>`
-      + `<path d="${tailPath}" fill="none" stroke="${tailColor}" stroke-width="${tailWidth}" stroke-linecap="round"/>`;
-    if (k.pattern === 'tabby' && !suit) tail += `<path d="M98 102l8 5M99 87l10-2M101 74l9 3" ${mark}/>`;
-    if (k.pattern === 'telon') tail += `<path d="M104 86Q100 72 109 64" fill="none" stroke="${k.mark2}" stroke-width="12" stroke-linecap="round"/>`;
-
-    // Badan
-    const bodyPath = furry ? fluff(60, 92, 33, 27, 16) : BODY;
-    let torso = `<path d="${bodyPath}" fill="${suit ? '#f4f7fb' : k.fur}" ${o}/>`;
-    if (!suit) torso += `<ellipse cx="60" cy="98" rx="${furry ? 17 : 15}" ry="17" fill="${k.belly}"/>`;
-    if (k.pattern === 'tabby' && !suit) torso += `<path d="M34 88l8 2M32 100l8 1M86 88l-8 2M88 100l-8 1" ${mark}/>`;
-    if (k.pattern === 'telon') torso += `<path d="M77 64C88 78 91 90 90 101Q76 100 73 86Q72 74 77 64z" fill="${k.mark}"/><path d="M31 96Q42 97 41 108Q40 117 34 117Q29 110 31 96z" fill="${k.mark2}"/>`;
-    if (big) torso += `<path d="M42 62C29 80 26 100 30 109H90C94 100 91 80 78 62z" fill="#3f8fd2" ${o}/><path d="M33 84h54M31 97h58" stroke="#fff" stroke-width="5"/><path d="M36 90l5 4 5-4 5 4 5-4 5 4 5-4 5 4 5-4 5 4 4-4" fill="none" stroke="#ffc93c" stroke-width="2.5"/>`;
-    if (suit) torso += `<rect x="46" y="86" width="28" height="19" rx="3" fill="#c5d3e4" ${o}/><circle cx="53" cy="93" r="3" fill="#d62f55"/><circle cx="61" cy="93" r="3" fill="#ffc93c"/><path d="M51 100h18" ${thin}/><path d="M31 101h9M80 101h9" stroke="#ff7a3d" stroke-width="5"/>`;
-    const paw = k.socks || (suit ? '#c5d3e4' : k.belly);
-    torso += `<ellipse cx="48" cy="115" rx="10" ry="6.5" fill="${paw}" ${o}/><ellipse cx="72" cy="115" rx="10" ry="6.5" fill="${paw}" ${o}/>`;
-
-    // Telinga
-    const earL = big ? 'M29 45Q8 24 11 6Q32 7 50 27z' : furry ? 'M31 36Q26 20 30 13Q40 14 49 24z' : 'M29 41Q23 20 27 7Q42 11 52 24z';
-    const inL = big ? 'M27 36Q16 22 17 12Q30 15 40 27z' : furry ? 'M34 30Q31 22 33 18Q39 19 43 24z' : 'M32 32Q29 20 31 14Q39 17 44 24z';
-    const flip = 'transform="translate(120 0) scale(-1 1)"';
-    const earColor = [masked ? k.mark : k.fur, masked ? k.mark : k.pattern === 'telon' ? k.mark2 : k.fur];
-    const inner = masked ? '#8d6457' : '#ffb3ae';
-    let head = `<path d="${earL}" fill="${earColor[0]}" ${o}/><path d="${inL}" fill="${inner}"/>`
-      + `<g ${flip}><path d="${earL}" fill="${earColor[1]}" ${o}/><path d="${inL}" fill="${inner}"/></g>`;
-
-    // Kepala dan corak
-    const headPath = furry ? fluff(60, 50, 38, 28, 19) : HEAD;
-    head += `<path d="${headPath}" fill="${k.fur}"/>`;
-    if (k.pattern === 'tabby') head += `<path d="M60 25v10M50 26l2 8M70 26l-2 8M29 50h8M30 59l8-2M91 50h-8M90 59l-8-2" ${mark}/>`;
-    if (k.pattern === 'telon') head += `<path d="M27 43Q32 24 52 22Q59 36 50 47Q38 56 26 53z" fill="${k.mark}"/><path d="M70 22Q88 26 93 43Q84 46 74 38Q69 31 70 22z" fill="${k.mark2}"/>`;
-    if (masked) head += `<path d="M60 32C44 32 38 46 42 58C46 71 53 74 60 74S74 71 78 58C82 46 76 32 60 32z" fill="${k.mark}"/>`;
-    if (big) head += `<path d="M47 29q13-5 26 0M50 35q10-4 20 0M31 62q5 4 9 4M89 62q-5 4-9 4" fill="none" stroke="${k.mark}" stroke-width="2.5" stroke-linecap="round"/>`;
-    head += `<path d="${headPath}" fill="none" ${o}/>`;
-    if (!suit && !big) head += `<path d="M22 56l-10-2M23 62l-10 2M98 56l10-2M97 62l10 2" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`;
-
-    // Wajah: satu grup per suasana, ditampilkan lewat CSS dari data-mood dan data-pose
-    const faceInk = masked ? '#1a0f0c' : type === 'kecap' ? '#fff' : INK;
-    const fl = `fill="none" stroke="${faceInk}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"`;
-    const eyeInk = masked ? '#fff' : faceInk;
-    const el = `fill="none" stroke="${eyeInk}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"`;
-    const eye = (x) => (k.iris
-      ? `<ellipse cx="${x}" cy="49" rx="8" ry="8.5" fill="${k.iris}" stroke="${line}" stroke-width="2"/><ellipse cx="${x}" cy="49" rx="3.5" ry="6.5" fill="${INK}"/>`
-      : `<ellipse cx="${x}" cy="49" rx="6" ry="7.5" fill="${INK}"/>`) + `<circle cx="${x + 2}" cy="45.5" r="2.3" fill="#fff"/>`;
-    const eyes = `<g class="eyes">${eye(44)}${eye(76)}</g>`;
-    const lid = (x) => `<path d="M${x - 10} 38h20v10h-20z" fill="${masked ? k.mark : k.fur}"/><path d="M${x - 9} 48.500h18" ${el}/>`;
-    const noseY = furry ? 54 : 57;
-    const nose = `<path d="M56 ${noseY}h8l-4 4.500z" fill="${masked ? '#e79c93' : '#e8677c'}" stroke="${faceInk}" stroke-width="1.5" stroke-linejoin="round"/>`;
-    const blush = masked || type === 'kecap' ? '' : '<ellipse cx="34" cy="60" rx="5" ry="3" fill="#ff7d8f" opacity=".5"/><ellipse cx="86" cy="60" rx="5" ry="3" fill="#ff7d8f" opacity=".5"/>';
-    const m = noseY + 5;
-    const mouthStroke = masked ? `fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"` : fl;
-    head += `<g class="face f-happy">${blush}<path d="M36 51q8-10 16 0M68 51q8-10 16 0" ${el}/><path d="M52 ${m}q8 3 16 0-1 10-8 10t-8-10z" fill="#8f1d3b" stroke="${faceInk}" stroke-width="2.5" stroke-linejoin="round"/><path d="M56 ${m + 7}q4-3 8 0-4 4-8 0z" fill="#ff8fa3"/>${nose}</g>`
-      + `<g class="face f-ok">${eyes}<path d="M50 ${m + 1}q5 5 10 0 5 5 10 0" ${mouthStroke}/>${nose}</g>`
-      + `<g class="face f-meh">${eye(44)}${eye(76)}${lid(44)}${lid(76)}<path d="M52 ${m + 4}h15" ${mouthStroke}/>${nose}</g>`
-      + `<g class="face f-sad"><g class="eyes">${eye(44)}${eye(76)}</g><path d="M34 37l17 6M86 37l-17 6" ${el}/><path d="M51 ${m + 7}q9-8 18 0" ${mouthStroke}/>${nose}<path d="M87 26l5 4M94 21l-1 7M89 33l8-2" stroke="#d62f55" stroke-width="3" stroke-linecap="round"/></g>`
-      + `<g class="face f-sleep">${blush}<path d="M36 49q8 7 16 0M68 49q8 7 16 0" ${el}/><path d="M55 ${m + 2}q5 4 10 0" ${mouthStroke}/>${nose}</g>`;
-
-    // Aksesori
-    const bow = (x, y, c) => `<path d="M${x} ${y}l-13-7v14zM${x} ${y}l13-7v14z" fill="${c}" ${o}/><circle cx="${x}" cy="${y}" r="3.5" fill="${c}" ${o}/>`;
-    let neck = '';
-    if (k.wear === 'lonceng') neck = `<path d="M40 74q20 11 40 0" fill="none" stroke="#17767a" stroke-width="6" stroke-linecap="round"/><circle cx="60" cy="82" r="6" fill="#ffc93c" ${o}/><path d="M60 83v3" ${thin}/>`;
-    if (k.wear === 'bandana') neck = `<path d="M38 72q22 11 44 0l-22 25z" fill="#d62f55" ${o}/><path d="M50 80l5 5M60 80l5 6M70 79l-10 12M60 80l-6 8" stroke="#fff" stroke-width="2.5"/>`;
-    if (k.wear === 'dasi') neck = bow(60, 80, '#d62f55');
-    if (k.wear === 'kalung') neck = '<path d="M41 74q19 13 38 0" fill="none" stroke="#1d2b44" stroke-width="7" stroke-linecap="round"/><path d="M41 74q19 13 38 0" fill="none" stroke="#ffc93c" stroke-width="4" stroke-linecap="round" stroke-dasharray="4 5"/><path d="M60 80l6 6-6 8-6-8z" fill="#5fd3e8" stroke="#1d2b44" stroke-width="2.5" stroke-linejoin="round"/>';
-    if (k.wear === 'sweter') neck = `<path d="M40 72q20 11 40 0v7q-20 10-40 0z" fill="#ffc93c" ${o}/>`;
-    if (k.wear === 'pita') head += bow(84, 24, '#ff6f91');
-    if (k.wear === 'kamboja') {
-      let petals = '';
-      for (let i = 0; i < 5; i++) petals += `<ellipse cx="32" cy="17" rx="5" ry="8" fill="#fff" ${o} stroke-width="2" transform="rotate(${i * 72} 32 25)"/>`;
-      head += petals + '<circle cx="32" cy="25" r="4.5" fill="#ffc93c"/>';
-    }
-    if (suit) {
-      head = `<g transform="translate(9 8) scale(.85)">${head}</g><circle cx="60" cy="47" r="42" fill="#bfeaff" fill-opacity=".28" ${o}/><path d="M28 36q6-17 22-22" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M92 20l10-12" ${thin}/><circle cx="103" cy="7" r="5" fill="#d62f55" ${o}/>`;
-      neck = `<path d="M34 82q26 12 52 0" fill="none" stroke="${line}" stroke-width="11" stroke-linecap="round"/><path d="M34 82q26 12 52 0" fill="none" stroke="#ff7a3d" stroke-width="6" stroke-linecap="round"/>`;
-    }
-    if (hat === 'perawat') head += `<path d="M42 24q-2-16 4-17h28q6 1 4 17-18-6-36 0z" fill="#fff" ${o}/><path d="M60 9v10M55 14h10" stroke="#d62f55" stroke-width="4"/>`;
-    if (hat === 'groomer') head += `<path d="M34 27q-6-22 26-23 32 1 26 23-26-10-52 0z" fill="#8bd6ff" ${o}/><path d="M34 27q26-10 52 0" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="3 5"/>`;
-    if (hat === 'teknisi') head += `<path d="M36 25q0-22 24-22t24 22z" fill="#ffc93c" ${o}/><path d="M28 27q32-10 64 0" fill="none" stroke="${line}" stroke-width="7" stroke-linecap="round"/><path d="M55 5h10v13H55z" fill="#fff" ${o}/>`;
-    if (hat === 'rusuh') head += `<path d="M27 38q33-13 66 0v-8q-33-14-66 0z" fill="#d62f55" ${o}/><path d="M94 33l12-5-3 9 7 6-15-1z" fill="#d62f55" ${o}/>`;
-
-    const zzz = '<g class="zzz" fill="none" stroke="#1d2b44" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M98 24h9l-9 11h9M110 6h7l-7 9h7"/></g>';
-    const toy = `<g class="toy"><circle cx="16" cy="109" r="10" fill="#ff6f91" ${o}/><path d="M8 105q9 0 15 9M12 101q8 4 12 9" ${thin}/></g>`;
-    catCache[key] = `<g class="whole"><g class="tail">${tail}</g><g class="torso">${torso}</g>${neck}<g class="head">${head}</g></g>${toy}${zzz}`;
-    return catCache[key];
+  /** Mengisi semua penanda ilustrasi di sebuah elemen, termasuk dirinya sendiri. */
+  function dress(root) {
+    if (root.nodeType !== Node.ELEMENT_NODE) return;
+    const list = root.dataset.art ? [root] : root.querySelectorAll('[data-art]');
+    list.forEach((el) => {
+      const key = el.dataset.art;
+      if (!prints.has(key)) {
+        const [kind, ...args] = key.split('/');
+        const box = document.createElement('template');
+        box.innerHTML = PAINTERS[kind](...args);
+        prints.set(key, box.content);
+      }
+      el.replaceChildren(document.importNode(prints.get(key), true));
+    });
   }
 
   /** mood: happy | ok | meh | sad, pose: sit | sleep | play */
-  function catSVG(type, { mood = 'ok', pose = 'sit', hat = '', still = false } = {}) {
-    return `<svg class="cat${still ? ' still' : ''}" viewBox="0 0 120 124" data-key="${type}${hat}" data-mood="${mood}" data-pose="${pose}" aria-hidden="true">${catBody(type, hat)}</svg>`;
-  }
-
-  // ================================================================ Ruangan
-
-  // wall = dinding, dado = bagian bawah dinding, tile/motif = tegel kunci
-  const PAINT = [
-    null,
-    { wall: '#c4ead0', dado: '#8fcfae', tile: '#f7f3e4', motif: '#1f7a6d', dot: '#d62f55', trim: '#2f9c7d' },
-    { wall: '#ffd0d6', dado: '#f7a3b2', tile: '#fff', motif: '#c4365c', dot: '#ffc93c', trim: '#e8607e' },
-    { wall: '#c7e3fb', dado: '#8fc3ef', tile: '#f3f8ff', motif: '#2d62a8', dot: '#ffb52e', trim: '#4a90d6' },
-    { wall: '#ffeaa0', dado: '#f7cb58', tile: '#fffdf2', motif: '#1a7f86', dot: '#e8607e', trim: '#f0a52e' },
-    { wall: '#dccdf7', dado: '#b69fe6', tile: '#fdfaff', motif: '#5d3f9e', dot: '#ffc93c', trim: '#8a68cf' },
-  ];
-
-  function tiles(p, width, from = 0) {
-    let out = `<rect x="${from}" y="98" width="${width - from}" height="22" fill="${p.tile}"/>`;
-    for (let x = from; x < width; x += 25) {
-      out += `<g transform="translate(${x} 98)"><path d="M0 0h8Q8 7 0 8zM25 0h-8q0 7 8 8zM0 22h8q0-7-8-8zM25 22h-8q0-7 8-8z" fill="${p.motif}"/><path d="M12.5 4l6 7-6 7-6-7z" fill="none" stroke="${p.motif}" stroke-width="2"/><circle cx="12.5" cy="11" r="2" fill="${p.dot}"/><path d="M0 0v22" stroke="${p.motif}" stroke-width=".7" opacity=".5"/></g>`;
-    }
-    return out + `<path d="M${from} 98H${width}" stroke="${INK}" stroke-width="2.5"/>`;
-  }
-
-  // ---------------------------------------------------------------- Dekorasi
-
-  const OL = `stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"`;
-  const fishAt = (x, y, k, fill) => `<path transform="translate(${x} ${y}) scale(${k})" d="M-7 0q6-7 12 0l5-4v8l-5-4q-6 7-12 0z" fill="${fill}"/>`;
-  const starAt = (x, y, k) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0-5l1.500 3.500L5 0 1.500 1.500 0 5l-1.500-3.500L-5 0l3.500-1.500z" fill="#ffc93c"/>`;
-  const RAINBOW = ['#ff5b7f', '#ff9f43', '#ffc93c', '#4fbf7f', '#4a90d6'];
-
-  /** Alas lantai digambar dua kali: di dalam kamar (x 0-150) dan dari atas untuk kartu (kotak 48). */
-  const MATS = {
-    tikar: {
-      room: `<path d="M9 101h132l9 19H0z" fill="#e9c67c"/><path d="M6 107h138M3 113h144" stroke="#b9802f" stroke-width="2" stroke-dasharray="7 5"/><path d="M8 103.500h134M1 118h148" stroke="#2f9c7d" stroke-width="3"/><path d="M9 101h132l9 19H0z" fill="none" ${OL}/>`,
-      top: `<path d="M5 9h38v30H5z" fill="#e9c67c"/><path d="M8 17h32M8 24h32M8 31h32" stroke="#b9802f" stroke-width="2.500" stroke-dasharray="6 4"/><path d="M9 9v30M39 9v30" stroke="#2f9c7d" stroke-width="4"/><path d="M5 9h38v30H5z" fill="none" ${OL}/>`,
-    },
-    ikan: {
-      room: `<path d="M9 101h132l9 19H0z" fill="#ff7a4d"/><path d="M8 103.500h134M1 118h148" stroke="#ffe3bd" stroke-width="2.500"/>${[18, 41, 64, 87, 110, 133].map((x) => fishAt(x, 110.5, 1, '#fff')).join('')}<path d="M9 101h132l9 19H0z" fill="none" ${OL}/>`,
-      top: `<rect x="5" y="9" width="38" height="30" rx="4" fill="#ff7a4d" ${OL}/>${[[15, 18], [33, 18], [24, 25], [15, 32], [33, 32]].map(([x, y]) => fishAt(x, y, 0.75, '#fff')).join('')}`,
-    },
-    pelangi: {
-      room: RAINBOW.map((c, i) => `<path d="M${9 - i * 1.8} ${101 + i * 3.8}H${141 + i * 1.8}l1.800 3.800H${7.2 - i * 1.8}z" fill="${c}"/>`).join('') + `<path d="M9 101h132l9 19H0z" fill="none" ${OL}/>`,
-      top: `${RAINBOW.map((c, i) => `<path d="M5 ${9 + i * 6}h38v6.200H5z" fill="${c}"/>`).join('')}<path d="M5 9h38v30H5z" fill="none" ${OL}/>`,
-    },
-  };
-
-  /** Barang dinding (x 14-52, y 26-68) dan pojok (x 104-140, y 54-113). */
-  const THINGS = {
-    lampion: `<path d="M33 0v28" ${OL}/><circle cx="33" cy="45" r="21" fill="#fff6b8" opacity=".55"/><path d="M33 59v9" stroke="#ffc93c" stroke-width="4" stroke-linecap="round"/><ellipse cx="33" cy="45" rx="16" ry="13" fill="#f2435f" ${OL}/><path d="M33 32v26M25 33.500q-6 11.500 0 23M41 33.500q6 11.500 0 23" fill="none" stroke="#97173a" stroke-width="1.800"/><path d="M26 29h14v5H26zM26 56h14v5H26z" fill="#ffc93c" ${OL}/>`,
-    lukisan: `<rect x="14" y="29" width="38" height="34" fill="#ffc93c" ${OL}/><rect x="19" y="34" width="28" height="24" fill="#d7f3ff" stroke="${INK}" stroke-width="1.500"/><path d="M20 52q6.500-4 13 0t13 0v5H20z" fill="#4a90d6"/>${fishAt(32, 44, 1.2, '#ff7a3d')}<circle cx="28" cy="43.500" r="1.200" fill="${INK}"/>`,
-    bintang: `<circle cx="33" cy="46" r="19" fill="#fff" ${OL}/><circle cx="33" cy="46" r="14.500" fill="#2c2f73" stroke="${INK}" stroke-width="1.500"/><path d="M37 36.500a8.500 8.500 0 1 0 6 12.500 7 7 0 0 1-6-12.500z" fill="#fff1b8"/>${starAt(25, 41, 0.7)}${starAt(41, 41, 0.6)}`,
-    tanaman: `<g fill="#3fae6c" ${OL}><path d="M122 98Q104 90 105 70q15 3 17 28z"/><path d="M122 98q18-8 17-28-15 3-17 28z"/><path d="M122 98q-11-20 0-42 11 22 0 42z" fill="#58c986"/></g><path d="M110 94h24l-3.500 19h-17z" fill="#ff8a5c" ${OL}/><path d="M108 91h28v6h-28z" fill="#ff8a5c" ${OL}/>`,
-    garuk: `<path d="M116 62h11v46h-11z" fill="#ecca93" ${OL}/><path d="M116 70l11 4M116 78l11 4M116 86l11 4M116 94l11 4" stroke="${INK}" stroke-width="2"/><rect x="105" y="105" width="34" height="8" rx="2" fill="#17767a" ${OL}/><rect x="106" y="55" width="32" height="9" rx="4" fill="#17767a" ${OL}/><path d="M134 64v11" ${OL}/><circle cx="134" cy="79" r="5" fill="#ffc93c" ${OL}/>`,
-    akuarium: `<path d="M107 93h30v20h-30z" fill="#b87a42" ${OL}/><path d="M122 93v20" stroke="${INK}" stroke-width="2"/><rect x="104" y="60" width="36" height="33" rx="3" fill="#e9fbff" ${OL}/><path d="M105.500 67q8.500-4 16.500 0t16.500 0v24.500h-33z" fill="#5fc3ef"/><path d="M110 91q-4-7 0-12t0-9" fill="none" stroke="#1f7a4d" stroke-width="3" stroke-linecap="round"/>${fishAt(125, 75, 0.85, '#ff7a3d')}${fishAt(121, 85, 0.65, '#ffc93c')}<rect x="104" y="60" width="36" height="33" rx="3" fill="none" ${OL}/>`,
-  };
-
-  const MAT_LIFT = 9; // perabot digeser ke belakang supaya alas lantainya kelihatan
-  const LIKE_AT = { lantai: [79, 109], dinding: [21, 63], pojok: [131, 58] };
-  const VIEW_OF = { dinding: '6 19 54 54', pojok: '92 54 60 60' };
-
-  function decorThumb(id) {
-    const { slot } = E.getDecor(id);
-    return slot === 'lantai'
-      ? `<svg viewBox="0 0 48 48" aria-hidden="true">${MATS[id].top}</svg>`
-      : `<svg viewBox="${VIEW_OF[slot]}" aria-hidden="true">${THINGS[id]}</svg>`;
-  }
-
-  const heartMark = ([x, y]) => `<g class="like"><circle cx="${x}" cy="${y}" r="8" fill="#fff" stroke="${INK}" stroke-width="2"/><path transform="translate(${x - 6} ${y - 6}) scale(.5)" d="M12 20.500C-1.500 11 5 2.500 12 8c7-5.500 13.500 3 0 12.500z" fill="#ff3d68"/></g>`;
-
-  const roomCache = {};
-  /** decor = { lantai, dinding, pojok }. Barang bawaan level minggir kalau tempatnya dipakai dekorasi. */
-  function roomBack(floor, level, decor = {}) {
-    const key = [floor, level, decor.lantai, decor.dinding, decor.pojok].join('-');
-    if (roomCache[key]) return roomCache[key];
-    const p = PAINT[floor];
-    const o = `stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"`;
-    let a = `<rect x="-75" width="300" height="120" fill="${p.wall}"/><rect x="-75" y="66" width="300" height="32" fill="${p.dado}"/><path d="M-75 66h300" stroke="#fff" stroke-width="4"/>`;
-    // Jendela krepyak
-    if (!decor.dinding) a += `<rect x="20" y="24" width="26" height="34" fill="#e9fbff" ${o}/><path d="M33 24v34M20 41h26" ${o}/><g fill="${p.trim}" ${o}><rect x="9" y="22" width="11" height="38"/><rect x="46" y="22" width="11" height="38"/></g><path d="M11 29h7M11 35h7M11 41h7M11 47h7M11 53h7M48 29h7M48 35h7M48 41h7M48 47h7M48 53h7" stroke="${INK}" stroke-width="1.5"/>`;
-    if (level >= 2 && !decor.pojok) a += `<rect x="112" y="60" width="26" height="21" fill="#fff" ${o}/><path d="M116 72q6-7 12-1l5-3v7l-5-3q-6 6-12 0z" fill="${p.dot}"/>`;
-    if (level >= 3) a += `<path d="M75 0v11" ${o}/><path d="M63 21q0-10 12-10t12 10z" fill="#ffc93c" ${o}/><path d="M66 23h18l12 26H54z" fill="#fff6b8" opacity=".5"/>`;
-    if (level >= 4 && !decor.pojok) a += `<path d="M134 78q-10-6-7-16 9 3 8 14 1-13 11-14 1 11-10 17" fill="#3fae6c" ${o}/><path d="M127 80h16l-3 18h-10z" fill="#fff" ${o}/><path d="M129 88h12" stroke="${p.trim}" stroke-width="3"/>`;
-    if (level >= 5 && !decor.dinding) a += `<path d="M0 3q19 15 38 0 18 15 37 0 19 15 38 0 18 15 37 0" fill="none" ${o}/><g ${o} stroke-width="1.5"><path d="M12 9l7 2-4 8z" fill="#d62f55"/><path d="M49 9l7 2-4 8z" fill="#ffc93c"/><path d="M96 9l7 1-5 8z" fill="#4db4ff"/><path d="M130 9l7 1-5 8z" fill="#d62f55"/></g>`;
-    a += tiles(p, 225, -75);
-    if (decor.lantai) a += MATS[decor.lantai].room;
-    if (decor.dinding && level < 5) a += THINGS[decor.dinding];
-    // Alas tidur per level
-    a += decor.lantai ? `<g transform="translate(0 ${-MAT_LIFT})">` : '<g>';
-    if (level === 1) a += `<path d="M36 90l8-8h62l8 8z" fill="#a8733f" ${o}/>`;
-    if (level === 2) a += `<path d="M30 113q-6-15 12-15h66q18 0 12 15-45 6-90 0z" fill="#7bc8f6" ${o}/><path d="M42 104q33-4 66 0" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 6"/>`;
-    if (level === 3) a += `<path d="M30 74q45-14 90 0v28H30z" fill="#b87a42" ${o}/><rect x="24" y="98" width="102" height="17" rx="5" fill="#fff" ${o}/><path d="M36 99v15M50 99v15M64 99v15M78 99v15M92 99v15M106 99v15" stroke="#ff8fa3" stroke-width="4"/>`;
-    if (level === 4) a += `<path d="M28 78q0-16 18-16h58q18 0 18 16v28H28z" fill="#d62f55" ${o}/><path d="M75 64v36M50 80h.1M100 80h.1" stroke="#97173a" stroke-width="4" stroke-linecap="round"/><path d="M17 87q0-8 9-8t9 8v28H17zM115 87q0-8 9-8t9 8v28h-18z" fill="#ef5478" ${o}/><rect x="33" y="100" width="84" height="14" rx="4" fill="#ef5478" ${o}/>`;
-    // Kelambu dinaikkan supaya dekorasi dinding muat di bawahnya.
-    const top = (decor.dinding ? -13 : 0) + (decor.lantai ? MAT_LIFT : 0);
-    if (level === 5) a += `<path d="M22 ${32 + top}V116M128 ${32 + top}V116" stroke="${INK}" stroke-width="8"/><path d="M22 ${32 + top}V116M128 ${32 + top}V116" stroke="#ffc93c" stroke-width="4"/><g transform="translate(0 ${top})"><path d="M16 34q59-26 118 0v11q-10 8-20 0-10 8-20 0-9 8-19 0-10 8-20 0-9 8-19 0-10 8-20 0z" fill="#7a4fc9" ${o}/><path d="M66 20l3-11 6 6 6-6 3 11z" fill="#ffc93c" ${o}/></g><path d="M30 78q45-22 90 0v24H30z" fill="#ffc93c" ${o}/><rect x="25" y="98" width="100" height="17" rx="4" fill="#fff" ${o}/><path d="M26 107h98" stroke="#7a4fc9" stroke-width="5"/>`;
-    a += '</g>';
-    if (decor.dinding && level === 5) a += THINGS[decor.dinding];
-    if (decor.pojok) a += THINGS[decor.pojok];
-    roomCache[key] = a;
-    return a;
-  }
-
-  /** Lapisan di depan kucing: dus, kerusakan, dan tanda suka di dekorasi kesukaan. */
-  function roomFront(level, broken, decor = {}, liked = null) {
-    let a = decor.lantai ? `<g transform="translate(0 ${-MAT_LIFT})">` : '<g>';
-    if (level === 1) a += `<path d="M34 95h82l-4 23H38z" fill="#d9a066" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M34 95l-10 7 13 4M116 95l10 7-13 4" fill="#c48a50" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M62 107q6-6 12-1l5-3v8l-5-3q-6 5-12-1z" fill="${INK}"/>`;
-    a += '</g>';
-    if (broken) a += `<path d="M92 0l-8 16 11 9-9 14 10 11M95 25l13 6M86 39l-12 5" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M4 104l22-13 5 7-22 13zM10 92l18 17-5 5L5 97z" fill="#b87a42" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M128 116l6-12 8 4 5 9z" fill="#fff" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`;
-    if (liked) a += heartMark(LIKE_AT[E.getDecor(liked).slot]);
-    return a;
-  }
-
-  const svgScene = (cls, w, inside) => `<svg class="${cls}" viewBox="0 0 ${w} 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${inside}</svg>`;
-
-  const facilityCache = {};
-  function facilityArt(floor) {
-    if (facilityCache[floor]) return facilityCache[floor];
-    const p = PAINT[floor];
-    const o = `stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"`;
-    let a = `<rect width="86" height="120" fill="${p.wall}"/><rect y="66" width="86" height="32" fill="${p.dado}"/><path d="M0 66h86" stroke="#fff" stroke-width="4"/>${tiles(p, 86)}`;
-    if (floor === 1) { // meja resepsionis, rak kunci, bel
-      a += `<rect x="20" y="37" width="46" height="24" fill="#b87a42" ${o}/><g ${o} fill="#ffc93c"><circle cx="30" cy="45" r="3"/><circle cx="43" cy="45" r="3"/><circle cx="56" cy="45" r="3"/></g><path d="M30 48v7M43 48v7M56 48v7" ${o}/>`
-        + `<rect x="8" y="76" width="70" height="38" fill="#e8607e" ${o}/><rect x="4" y="70" width="78" height="9" fill="#fff" ${o}/><path d="M22 86v22M36 86v22M50 86v22M64 86v22" stroke="#97173a" stroke-width="3"/><path d="M50 70q0-10 9-10t9 10z" fill="#ffc93c" ${o}/><path d="M59 60v-3" ${o}/><rect x="13" y="62" width="22" height="8" fill="#7bc8f6" ${o}/>`;
-    }
-    if (floor === 2) { // kompor, panci mengepul, rak
-      a += `<path d="M10 48h66" ${o}/><path d="M16 48v-9h12v9zM34 48v-12h9v12zM50 48q-2-9 7-9t7 9z" fill="#ffc93c" ${o}/><rect x="10" y="78" width="66" height="36" fill="#fff" ${o}/><rect x="17" y="88" width="26" height="20" fill="#40405a" ${o}/><circle cx="54" cy="86" r="2.5" fill="#d62f55"/><circle cx="64" cy="86" r="2.5" fill="#d62f55"/><path d="M50 98h20" ${o}/><path d="M20 62h34v16H20z" fill="#7bc8f6" ${o}/><path d="M16 62h42M34 57h6" ${o}/><path d="M66 78q-3-10 5-14 6 7 1 14z" fill="#ff7a3d" ${o}/>`;
-    }
-    if (floor === 3) { // bak mandi, pancuran, gelembung
-      a += `<path d="M16 88V44q0-7 8-7h10v6" fill="none" ${o} stroke-width="4"/><path d="M26 43h16l3 8H23z" fill="#b9c8d6" ${o}/><path d="M28 56v5M34 56v8M40 56v5" stroke="#2d8fe0" stroke-width="3" stroke-linecap="round"/><g fill="#fff" ${o}><circle cx="24" cy="80" r="8"/><circle cx="38" cy="76" r="9"/><circle cx="54" cy="79" r="8"/><circle cx="66" cy="82" r="6"/></g><path d="M8 84h70q0 28-15 28H23Q8 112 8 84z" fill="#ff9fc0" ${o}/><path d="M23 112l-3 5M63 112l3 5" ${o}/><circle cx="62" cy="54" r="5" fill="#fff" ${o}/><circle cx="71" cy="44" r="3.5" fill="#fff" ${o}/>`;
-    }
-    if (floor === 4) { // pohon kucing dan bola
-      a += `<path d="M38 56h10v58H38z" fill="#e8c58f" ${o}/><path d="M38 64l10 4M38 73l10 4M38 82l10 4M38 91l10 4" ${o}/><rect x="16" y="50" width="42" height="9" fill="#e8607e" ${o}/><rect x="36" y="76" width="40" height="8" fill="#17767a" ${o}/><path d="M66 84v12" ${o}/><circle cx="66" cy="100" r="5" fill="#ffc93c" ${o}/><rect x="16" y="108" width="54" height="8" fill="#e8607e" ${o}/><circle cx="18" cy="98" r="9" fill="#7bc8f6" ${o}/><path d="M11 95q8 0 13 8" fill="none" ${o}/><path d="M24 50V38h24v12" fill="#fff" ${o}/><path d="M31 50q0-8 5-8t5 8z" fill="${INK}"/>`;
-    }
-    if (floor === 5) { // lemari obat, ranjang periksa, tirai
-      a += `<rect x="22" y="37" width="42" height="26" fill="#fff" ${o}/><path d="M43 42v16M35 50h16" stroke="#d62f55" stroke-width="6"/><path d="M10 90h66v10H10z" fill="#ffc93c" ${o}/><path d="M16 100v15M70 100v15" ${o} stroke-width="4"/><path d="M12 90q0-9 9-9h10v9z" fill="#fff" ${o}/><path d="M56 90V74q0-5 6-5t6 5v16" fill="#8fe0c0" ${o}/><path d="M58 80h8" ${o}/>`;
-    }
-    facilityCache[floor] = a;
-    return a;
-  }
-
-  const ROOF = (() => {
-    const o = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
-    return `<div class="roof"><svg viewBox="0 0 370 112" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
-      <path d="M26 58V26M16 30h20M19 37h14" fill="none" ${o}/>
-      <path d="M10 60h32v38H10z" fill="#ff8a3d" ${o}/><path d="M14 60q0-9 12-9t12 9zM10 72h32M10 84h32" fill="#ff8a3d" ${o}/>
-      <path d="M284 98V34M362 98V34" ${o} stroke-width="4"/><path d="M284 38q39 9 78 0" fill="none" ${o} stroke-width="2"/>
-      <g><path class="cloth" d="M292 40l18 2-1 26-17-2z" fill="#fff" ${o}/><path class="cloth" d="M316 42l20 0 4 9-6 2v18h-16V53l-6-2z" fill="#7bc8f6" ${o}/><path class="cloth" d="M343 42l13-2 1 24-6-1v-11l-3 1v11l-6 1z" fill="#ffc93c" ${o}/></g>
-      <path d="M4 112V96h66V80h34V62q81-34 162 0v18h34v16h66v16z" fill="#fff" ${o}/><path d="M4 112v-7h362v7z" fill="#e8607e" ${o}/>
-    </svg><div class="sign">MENARA MEONG</div></div>`;
-  })();
-
-  const SCAFFOLD = `<svg viewBox="0 0 360 94" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h360v94H0z" fill="#fff" opacity=".5"/><path d="M8 0v94M96 0v94M184 0v94M264 0v94M352 0v94M0 10h360M0 84h360M8 84L96 10M264 10l88 74" fill="none" stroke="#8a6a1c" stroke-width="7"/><path d="M8 0v94M96 0v94M184 0v94M264 0v94M352 0v94M0 10h360M0 84h360M8 84L96 10M264 10l88 74" fill="none" stroke="#e5bd4f" stroke-width="4"/></svg>`;
+  const catSVG = (type, { mood = 'ok', pose = 'sit', hat = '', still = false } = {}) => art('cat ' + pose, 'cat', type, mood, pose, hat, still ? 1 : '');
+  const roomArt = (level, floor, decor = {}) => art('bg', 'room', level, floor, decor.lantai, decor.dinding, decor.pojok);
+  /** Lapisan di depan kucing: kardus, kerusakan, dan tanda suka di dekorasi kesukaan. */
+  const frontArt = (level, broken, liked) => art('front', 'front', level, broken ? 1 : '', liked && E.getDecor(liked).slot);
+  const facilityArt = (floor, level = 1) => art('bg', 'facility', floor, level);
+  const decorThumb = (id) => art('pict', 'decor', id);
 
   const BUBBLE = `<svg class="shape" viewBox="0 0 50 54" aria-hidden="true"><path d="M25 2a22 22 0 1 1-9 42l-9 8 2-13A22 22 0 0 1 25 2z" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></svg>`;
 
@@ -393,7 +150,7 @@
     return true;
   }
 
-  const keyOf = (node) => (node.getAttribute ? node.getAttribute('data-key') : null);
+  const keyOf = (node) => (node.getAttribute ? node.getAttribute('data-key') + '|' + node.getAttribute('data-art') : null);
 
   function patchChildren(from, to) {
     const old = Array.from(from.childNodes);
@@ -402,8 +159,7 @@
       const a = old[i];
       const b = fresh[i];
       if (!b) a.remove();
-      else if (!a) from.appendChild(b);
-      else if (a.nodeName !== b.nodeName || keyOf(a) !== keyOf(b)) a.replaceWith(b);
+      else if (!a) { dress(b); from.appendChild(b); } else if (a.nodeName !== b.nodeName || keyOf(a) !== keyOf(b)) { dress(b); a.replaceWith(b); }
       else if (a.nodeType === Node.TEXT_NODE) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; } else patchElement(a, b);
     }
   }
@@ -412,7 +168,7 @@
     if (a.isEqualNode(b)) return;
     Array.from(a.attributes).forEach((at) => { if (!b.hasAttribute(at.name)) a.removeAttribute(at.name); });
     Array.from(b.attributes).forEach((at) => { if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value); });
-    patchChildren(a, b);
+    if (!a.hasAttribute('data-art')) patchChildren(a, b); // isi ilustrasi milik dress
   }
 
   // ================================================================ Render: layar utama
@@ -440,12 +196,14 @@
     patch($('hearts'), `${icon('heart')}<div><span class="sr">Hati</span><span class="num">${count}</span><small>${hint}</small></div>`);
   }
 
+  const isSpot = (kind) => Boolean(spot && spot.kind === kind);
+
   function renderMission() {
     const m = E.currentMission(state);
     const side = m.done
       ? `<span class="side take">Ambil ${icon('coin')} <span class="num">${fmt(m.reward)}</span></span>`
       : `<span class="side"><span class="num">${fmt(m.progress)}/${m.goal}</span><br>hadiah ${fmt(m.reward)}</span><span class="go">${icon('kanan')}<span class="sr">Tunjukkan tempatnya</span></span>`;
-    patch($('mission'), `<button class="mission${m.done ? ' done' : ''}" data-act="${m.done ? 'claim' : 'goMission'}">
+    patch($('mission'), `<button class="mission${m.done ? ' done' : ''}${isSpot('misi') ? ' top' : ''}" data-act="${m.done ? 'claim' : 'goMission'}">
       <span class="txt"><span class="sr">Misi: </span>${m.done ? '<b>Misi beres!</b><br>' : ''}${m.text}</span>${side}<i class="fill" style="width:${percent(m.progress / m.goal)}"></i></button>`);
   }
 
@@ -457,6 +215,15 @@
     return ['sit', 'play', 'sit', 'sleep'][beat];
   }
 
+  const LIKE_TIME = 5; // detik; tanda suka hanya menyambut tamu yang baru masuk
+
+  /** Dekorasi kesukaan yang tandanya tampil sekarang: saat tamu baru masuk, atau saat sedang ditunjuk pelajaran. */
+  function shownLike(room) {
+    if (!E.isHome(room)) return null;
+    const pointed = tip && tip.target.look === 'like' && tip.target.roomId === room.id;
+    return pointed || room.cat.stay - room.cat.left < LIKE_TIME ? E.likedDecor(room, room.cat.type) : null;
+  }
+
   /** Alasan singkat sebuah kamar cocok atau tidak untuk tamu terpilih. */
   const rankNote = (rank) => (rank.issue ? rank.issue.text : rank.liked ? 'Kamar favorit' : rank.best ? 'Paling cocok' : '');
 
@@ -464,8 +231,9 @@
     const cat = room.cat;
     const placing = selected !== null;
     const rank = placing ? ranks.get(room.id) : null;
-    const plate = `<span class="plate-no">${room.id} Lv ${room.level}</span>`;
-    let label = `Kamar ${room.id}, ${E.ROOM_LEVELS[room.level].name}`;
+    // Level hanya ditulis saat memilih kamar; selebihnya ada di lembar kamar dan di label pembaca layar.
+    const plate = placing ? `<span class="plate-no">${room.id} Lv ${room.level}</span>` : '';
+    let label = `Kamar ${room.id}, ${E.ROOM_LEVELS[room.level].name}, level ${room.level}`;
     let inside = '';
     let over = '';
     if (cat && cat.away) {
@@ -484,24 +252,19 @@
     }
     const need = E.urgentNeed(cat);
     let bubble = '';
-    if (room.broken) bubble = `<button class="bubble" data-key="palu" data-act="repair" data-id="${room.id}" aria-label="Perbaiki kamar ${room.id}">${BUBBLE}${icon('palu')}</button>`;
-    else if (need) bubble = `<button class="bubble" data-key="${need}" data-act="care" data-id="${room.id}" data-need="${need}" aria-label="${NEED_TEXT[need].act} ${cat.name}">${BUBBLE}${icon(need)}</button>`;
-    let up = '';
-    const cost = E.roomUpgradeCost(room);
-    if (upgrades.includes(room.id)) {
-      up = `<button class="up" data-act="upRoom" data-id="${room.id}" aria-label="Naikkan kamar ${room.id} ke level ${room.level + 1}, ${fmt(cost)} koin"><span>${icon('naik')}${fmt(cost)}</span></button>`;
-    }
+    const loud = isSpot('balon') && spot.roomId === room.id ? ' top' : '';
+    if (room.broken) bubble = `<button class="bubble${loud}" data-key="palu" data-act="repair" data-id="${room.id}" aria-label="Perbaiki kamar ${room.id}">${BUBBLE}${icon('palu')}</button>`;
+    else if (need) bubble = `<button class="bubble${loud}" data-key="${need}" data-act="care" data-id="${room.id}" data-need="${need}" aria-label="${NEED_TEXT[need].act} ${cat.name}">${BUBBLE}${icon(need)}</button>`;
     const mark = !placing ? '' : !rank ? ' dim' : rank.best ? ' target best' : rank.issue ? ' target warn' : ' target';
-    return `<div class="room${mark}${room.decor.lantai ? ' mat' : ''}" id="room-${room.id}" data-key="${room.id}">
-      <svg class="bg" data-key="bg${room.level}${E.roomDecor(room).join('')}" viewBox="0 0 150 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${roomBack(room.floor, room.level, room.decor)}</svg>
-      <div>${inside}</div>${svgScene('front', 150, roomFront(room.level, room.broken, room.decor, E.isHome(room) ? E.likedDecor(room, cat.type) : null))}
+    return `<div class="room lv${room.level}${mark}${bubble ? ' art-busy' : ''}" id="room-${room.id}" data-key="${room.id}">
+      ${roomArt(room.level, room.floor, room.decor)}<div>${inside}</div>${frontArt(room.level, room.broken, shownLike(room))}
       <button class="room-tap" data-act="room" data-id="${room.id}" aria-label="${label}"></button>
-      <div>${over}${plate}</div><div>${bubble}</div><div>${up}</div></div>`;
+      <div>${over}${plate}</div><div>${bubble}</div></div>`;
   }
 
   function floorHTML(floor) {
     const info = E.FLOORS[floor];
-    const level = info.facility ? ` Lv ${state.facilities[info.facility]}` : '';
+    const level = info.facility ? state.facilities[info.facility] : 0;
     const rooms = state.rooms.filter((r) => r.floor === floor).map(roomHTML).join('');
     let runaway = '';
     const e = state.event;
@@ -509,20 +272,18 @@
       const cat = E.getRoom(state, e.room).cat;
       runaway = `<button class="runaway" style="left:${[2, 30, 72][e.spot]}%" data-act="found" aria-label="Tangkap ${cat.name}">${catSVG(cat.type, { mood: 'happy' })}</button>`;
     }
-    return `<div class="floor" style="--lis:${PAINT[floor].trim}" data-key="f${floor}">
-      <button class="fac" data-act="sheet" data-id="bangun" aria-label="Lantai ${floor}, ${info.name}${level}">${svgScene('', 86, facilityArt(floor))}<span class="plate"><b>${floor}</b>${info.name} <span>${level}</span></span></button>
+    return `<div class="floor" data-key="f${floor}">
+      <button class="fac" data-act="sheet" data-id="bangun" aria-label="Lantai ${floor}, ${info.name}${level ? ` Lv ${level}` : ''}">${facilityArt(floor, level || 1)}<span class="plate"><b>${floor}</b> ${info.name}</span></button>
       ${rooms}<div class="hideout">${runaway}</div></div>`;
   }
 
   /** Setiap lantai punya wadah sendiri supaya penambalan murah dan urutannya stabil. */
   function renderTower() {
-    // Penanda naik level disembunyikan saat memilih kamar dan selama panduan supaya layar tetap tenang.
-    const calmNow = selected !== null || state.guide;
-    upgrades = calmNow ? [] : E.suggestedUpgrades(state);
-    patch($('roof'), ROOF);
+    patch($('roof'), art('roof', 'roof'));
     const next = E.floorCost(state);
     const lock = next && state.hearts < next.hearts ? `Kurang ${fmt(next.hearts - state.hearts)} dari ${fmt(next.hearts)} hati` : '';
-    patch($('lot'), next ? `<div class="lot">${SCAFFOLD}${buyButton('floor', '', `Bangun lantai ${state.floors + 1}: ${next.name}`, next.cost, lock)}</div>` : '');
+    const loud = isSpot('panduan') || (isSpot('tab') && spot.tab === 'bangun');
+    patch($('lot'), next ? `<div class="lot${loud ? ' top' : ''}">${art('bg', 'lot')}${buyButton('floor', '', `Bangun lantai ${state.floors + 1}: ${next.name}`, next.cost, lock)}</div>` : '');
     const box = $('floors');
     while (box.children.length > state.floors) box.firstChild.remove();
     while (box.children.length < state.floors) box.prepend(document.createElement('div'));
@@ -591,23 +352,16 @@
       inside = `${catSVG(cat.type, { mood: 'happy' })}<p><b>${cat.name} kabur!</b>Dia mengintip di lantai lain. Geser menara, lalu tap.</p>`;
     }
     if (e.kind === 'rusuh') inside = `${catSVG('oren', { mood: 'sad', hat: 'rusuh' })}<p><b>Kerusuhan!</b>Oren protes soal porsi. Kamar ${e.rooms.join(', ')} berantakan.</p><button class="btn red" data-act="calm">Tenangkan<small>${e.taps}/${E.RIOT_TAPS} tap</small></button>`;
-    return patch($('banner'), `<div class="event ${e.kind}" data-key="${e.kind}">${inside}${time}</div>`);
+    return patch($('banner'), `<div class="event ${e.kind}${isSpot('kejadian') ? ' top' : ''}" data-key="${e.kind}">${inside}${time}</div>`);
   }
 
   const TABS = [['bangun', 'Bangun'], ['staf', 'Staf'], ['album', 'Album'], ['misi', 'Misi']];
 
-  function tabDot(id) {
-    if (id === 'bangun') { const f = E.floorCost(state); return f && state.coins >= f.cost && state.hearts >= f.hearts; }
-    if (E.tabLock(state, id)) return false;
-    if (id === 'staf') return E.STAFF_IDS.some((s) => !state.staff[s].level && state.floors >= E.STAFF[s].floor && state.coins >= E.staffCost(state, s));
-    if (id === 'misi') return E.currentMission(state).done;
-    return false;
-  }
-
   function renderTabs() {
+    const news = E.tabNews(state);
     patch($('tabs'), TABS.map(([id, label]) => {
       const lock = E.tabLock(state, id);
-      return `<button class="tab${lock ? ' locked' : ''}" data-act="tab" data-id="${id}" aria-expanded="${Boolean(sheet && sheet.kind === id)}"${lock ? ` aria-disabled="true" aria-label="${label}, terkunci. ${lock}"` : ''}>${icon(id)}${label}${tabDot(id) ? '<i class="dot"></i><span class="sr">, ada yang baru</span>' : ''}</button>`;
+      return `<button class="tab${lock ? ' locked' : ''}" data-act="tab" data-id="${id}" aria-expanded="${Boolean(sheet && sheet.kind === id)}"${lock ? ` aria-disabled="true" aria-label="${label}, terkunci. ${lock}"` : ''}>${icon(id)}${label}${news.includes(id) ? `<i class="dot${isSpot('tab') && spot.tab === id ? ' top' : ''}"></i><span class="sr">, ada yang bisa dibeli</span>` : ''}</button>`;
     }).join(''));
   }
 
@@ -618,11 +372,11 @@
   }
 
   /** Potongan kamar kecil untuk ilustrasi. */
-  const miniRoom = (floor, level, cat, broken, decor) => `<div class="mini${decor ? ' mat' : ''}">${svgScene('', 150, roomBack(floor, level, decor))}${cat ? catSVG(cat, { mood: 'happy', still: true }) : ''}${svgScene('', 150, roomFront(level, broken, decor))}</div>`;
+  const miniRoom = (floor, level, cat, broken, decor) => `<div class="mini">${roomArt(level, floor, decor)}${cat ? catSVG(cat, { mood: 'happy', still: true }) : ''}${frontArt(level, broken)}</div>`;
   const SAMPLE = { lantai: 'tikar', dinding: 'lampion', pojok: 'tanaman' }; // contoh untuk ilustrasi
-  const facilityThumb = (floor) => `<div class="thumb">${svgScene('', 86, facilityArt(floor))}</div>`;
+  const facilityThumb = (floor, level) => `<div class="thumb">${facilityArt(floor, level)}</div>`;
 
-  const cardHTML = (key, art, title, body, buttons) => `<div class="card" data-key="${key}"><div class="awning"></div><div class="burst">${art}</div><h2 id="party-title">${title}</h2>${body}<div class="choices">${buttons}</div></div>`;
+  const cardHTML = (key, pic, title, body, buttons) => `<div class="card" data-key="${key}"><div class="awning"></div><div class="burst">${pic}</div><h2 id="party-title">${title}</h2>${body}<div class="choices">${buttons}</div></div>`;
 
   // Putaran main, dipakai di kartu penutup panduan
   const LOOP = [['orang', 'Taruh', 'Tamu ke kamar kosong'], ['makan', 'Rawat', 'Tap balonnya'], ['coin', 'Pulang', 'Dapat koin dan hati'], ['palu', 'Bangun', 'Kamar dan lantai baru']];
@@ -696,22 +450,22 @@
     if (!party) return;
     const { kind, id } = party;
     if (CARDS[kind]) { patch($('party'), CARDS[kind](party)); return; }
-    let art = '';
+    let pic = '';
     let title = '';
     let text = '';
     if (kind === 'cat') {
       const cat = E.catType(id);
-      art = catSVG(id, { mood: 'happy' });
+      pic = catSVG(id, { mood: 'happy' });
       title = `Tamu baru: ${cat.name}`;
       text = `${cat.blurb} Bayar sekitar ${fmt(cat.pay)} koin.`;
     } else {
       const floor = E.FLOORS[id];
       const unlock = id === E.STAFF.perawat.floor ? ' Tab Staf juga terbuka.' : id === E.CARE_ALL_FLOOR ? ' Tombol Rawat semua juga terbuka.' : '';
-      art = `<div class="thumb">${svgScene('', 86, facilityArt(id))}</div>`;
+      pic = facilityThumb(id);
       title = `Lantai ${id} dibuka!`;
       text = `${floor.name} dan 2 kamar baru. ${facilityEffect(floor.facility, 1)}${unlock}`;
     }
-    patch($('party'), `<div class="card" data-key="${kind}${id}"><div class="awning"></div><div class="burst">${art}</div><h2 id="party-title">${title}</h2><p>${text}</p><button class="btn" data-act="closeParty">Lanjut</button></div>`);
+    patch($('party'), `<div class="card" data-key="${kind}${id}"><div class="awning"></div><div class="burst">${pic}</div><h2 id="party-title">${title}</h2><p>${text}</p><button class="btn" data-act="closeParty">Lanjut</button></div>`);
   }
 
   // ================================================================ Render: lembar bawah
@@ -744,14 +498,14 @@
     const level = state.facilities[id];
     const cost = E.facilityCost(state, id);
     const floor = E.FLOORS.findIndex((f) => f && f.facility === id);
-    return `<div class="row" data-key="${id}"><div class="thumb">${svgScene('', 86, facilityArt(floor))}</div><div class="body"><b>${E.FACILITIES[id].name} Lv ${level}</b><span>${cost === null ? facilityEffect(id, level) : facilityNext(id, level)}</span></div>${cost === null ? maxed : buyButton('upFacility', id, `Naik ke Lv ${level + 1}`, cost)}</div>`;
+    return `<div class="row" data-key="${id}">${facilityThumb(floor, level)}<div class="body"><b>${E.FACILITIES[id].name} Lv ${level}</b><span>${cost === null ? facilityEffect(id, level) : facilityNext(id, level)}</span></div>${cost === null ? maxed : buyButton('upFacility', id, `Naik ke Lv ${level + 1}`, cost)}</div>`;
   }
 
   function floorCard() {
     const next = E.floorCost(state);
     if (!next) return '';
     const lock = state.hearts < next.hearts ? `Kurang ${fmt(next.hearts - state.hearts)} dari ${fmt(next.hearts)} hati` : '';
-    return `<div class="next-floor" data-key="floor"><div class="row"><div class="thumb">${svgScene('', 86, facilityArt(state.floors + 1))}</div><div class="body"><b>Lantai ${state.floors + 1}: ${next.name}</b><span>2 kamar baru. ${facilityEffect(next.facility, 1)}</span><span>Syarat ${fmt(next.hearts)} hati dan ${fmt(next.cost)} koin</span></div></div>${buyButton('floor', '', `Bangun lantai ${state.floors + 1}`, next.cost, lock)}</div>`;
+    return `<div class="next-floor" data-key="floor"><div class="row">${facilityThumb(state.floors + 1)}<div class="body"><b>Lantai ${state.floors + 1}: ${next.name}</b><span>2 kamar baru. ${facilityEffect(next.facility, 1)}</span><span>Syarat ${fmt(next.hearts)} hati dan ${fmt(next.cost)} koin</span></div></div>${buyButton('floor', '', `Bangun lantai ${state.floors + 1}`, next.cost, lock)}</div>`;
   }
 
   /**
@@ -809,7 +563,7 @@
       const cards = E.CATS.map((c) => {
         const visits = state.album[c.id];
         const open = state.hearts >= c.hearts;
-        if (!visits) return `<div class="stamp unknown" data-key="${c.id}"><div class="pic still">${catSVG(c.id, { still: true })}</div><b>???</b><span class="count">${open ? 'Sudah bisa datang' : `Datang mulai ${fmt(c.hearts)} hati`}</span></div>`;
+        if (!visits) return `<div class="stamp unknown" data-key="${c.id}"><div class="pic">${catSVG(c.id, { still: true })}</div><b>???</b><span class="count">${open ? 'Sudah bisa datang' : `Datang mulai ${fmt(c.hearts)} hati`}</span></div>`;
         return `<div class="stamp" data-key="${c.id}ok"><div class="pic">${catSVG(c.id, { mood: 'happy' })}</div><b>${c.name}</b><span class="count">${fmt(visits)} kali menginap</span><span class="likes">${icon('heart')} ${E.getDecor(c.like).name}</span>${c.blurb}</div>`;
       });
       return ['Album', `${tabs}<div class="stamps">${cards.join('')}</div>`];
@@ -906,7 +660,7 @@
 
   function friendList() {
     if (!state.regulars.length) {
-      return `<div class="center empty">${catSVG('oren', { still: true })}<p><b>Belum ada langganan</b></p><p>Pulangkan tamu dengan mood bahagia. Kadang dia jadi langganan, lalu datang lagi dan bayar lebih banyak.</p></div>`;
+      return `<div class="center empty">${catSVG('oren', { still: true })}<p><b>Belum ada langganan</b></p><p>Pulangkan tamu dengan mood bahagia. Mulai lantai ${E.REGULAR.floor}, kadang dia jadi langganan, lalu datang lagi dan bayar lebih banyak.</p></div>`;
     }
     const full = state.regulars.length >= E.MAX_REGULARS;
     return `<p class="note">${full ? 'Sudah penuh. Lepas satu supaya ada tempat untuk langganan baru.' : 'Tamu yang pulang bahagia kadang jadi langganan baru.'}</p>`
@@ -960,12 +714,11 @@
     const room = E.getRoom(state, id);
     const cat = room.cat;
     if (!sheet.slot) sheet.slot = firstSlot(room);
-    const wide = (inside) => `<svg viewBox="-48 0 246 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${inside}</svg>`;
     const liked = cat && !cat.away ? E.likedDecor(room, cat.type) : null;
     const mood = cat ? E.decorMood(room, cat.type) : E.roomDecor(room).length * E.DECOR_MOOD;
     const say = cat ? `${cat.name} suka <b>${E.getDecor(E.catType(cat.type).like).name}</b>` : 'Kamar sedang kosong';
     const tabs = E.SLOT_IDS.map((slot) => [slot, E.SLOTS[slot] + (room.decor[slot] ? icon('centang') + '<span class="sr">, terisi</span>' : '')]);
-    return [`Hias kamar ${id}`, `<div class="preview${room.decor.lantai ? ' mat' : ''}">${wide(roomBack(room.floor, room.level, room.decor))}${cat && !cat.away ? catSVG(cat.type, { mood: liked ? 'happy' : E.moodFace(cat.mood) }) : '<i></i>'}${wide(roomFront(room.level, room.broken, room.decor, liked))}</div>
+    return [`Hias kamar ${id}`, `<div class="preview"><div class="side">${facilityArt(room.floor, state.facilities[E.FLOORS[room.floor].facility])}</div><div class="mini lv${room.level}">${roomArt(room.level, room.floor, room.decor)}${cat && !cat.away ? catSVG(cat.type, { mood: liked ? 'happy' : E.moodFace(cat.mood) }) : '<i></i>'}${frontArt(room.level, room.broken, liked)}</div></div>
       <p class="sum"><span>${say}</span><b${mood ? '' : ' class="none"'}>Mood +${mood}</b></p>${segment('slot', tabs, sheet.slot)}
       <div class="picks">${E.DECOR.filter((d) => d.slot === sheet.slot).map((d) => decorCard(room, d)).join('')}</div>`, { act: 'sheet', id: 'room', arg: id, label: `Kembali ke kamar ${id}` }];
   }
@@ -976,8 +729,8 @@
   const STAFF_CAT = { perawat: 'persia', groomer: 'belang', teknisi: 'oren' };
   const times = (n) => decimal.format(n) + ' kali';
   const price = (n) => `${icon('coin')} ${fmt(n)}`;
-  const bookRow = (art, title, text, side = '') => `<div class="row"><div class="art">${art}</div><div class="body"><b>${title}</b><span>${text}</span></div>${side ? `<div class="side">${side}</div>` : ''}</div>`;
-  const bookStep = (n, art, title, text) => `<div class="row step"><i class="nth">${n}</i><div class="art">${art}</div><div class="body"><b>${title}</b><span>${text}</span></div></div>`;
+  const bookRow = (pic, title, text, side = '') => `<div class="row"><div class="art">${pic}</div><div class="body"><b>${title}</b><span>${text}</span></div>${side ? `<div class="side">${side}</div>` : ''}</div>`;
+  const bookStep = (n, pic, title, text) => `<div class="row step"><i class="nth">${n}</i><div class="art">${pic}</div><div class="body"><b>${title}</b><span>${text}</span></div></div>`;
   const points = (...list) => `<ul class="list">${list.map((x) => `<li>${x}</li>`).join('')}</ul>`;
 
   /** Isi buku. Semua angka dibaca dari engine supaya tidak pernah berbeda dengan permainannya. */
@@ -1030,7 +783,7 @@
       art: () => miniRoom(1, 3),
       body: () => '<p>Makin tinggi level kamar, makin mahal bayaran tamu di sana.</p>'
         + E.ROOM_LEVELS.slice(1).map((l, i) => bookRow(miniRoom(1, i + 1), `Lv ${i + 1}: ${l.name}`, l.pay > 1 ? `Bayaran +${percent(l.pay - 1)} dari Lv 1` : 'Kamar awal', l.cost ? price(l.cost) : '')).join('')
-        + points('Naikkan lewat tab <b>Bangun</b>, atau tap tanda harga di kamar.', `Harga di atas untuk lantai 1. Di lantai ${E.MAX_FLOORS} harganya ${times(E.ROOM_FLOOR_FACTOR[E.MAX_FLOORS])} lipat.`, 'Di kamar level tinggi, kucing lebih lambat lapar, kusam, dan bosan.'),
+        + points('Naikkan lewat tab <b>Bangun</b>, atau tap kamarnya. Titik di tab Bangun berarti koinmu cukup.', `Harga di atas untuk lantai 1. Di lantai ${E.MAX_FLOORS} harganya ${times(E.ROOM_FLOOR_FACTOR[E.MAX_FLOORS])} lipat.`, 'Di kamar level tinggi, kucing lebih lambat lapar, kusam, dan bosan.'),
     },
     lantai: {
       title: 'Lantai dan fasilitas',
@@ -1054,14 +807,14 @@
       art: () => icon('tapak'),
       body: () => '<p>Tamu yang pulang bahagia kadang jadi langganan. Dia datang lagi dengan nama dan sifat yang sama.</p>'
         + E.BONDS.map((b, i) => `<div class="row"><div class="body"><b>${b.name}</b>${paws(i + 1)}<span>${i ? `Setelah ${b.visits} kunjungan bahagia` : 'Baru jadi langganan'}</span></div><div class="side">bayar +${percent(b.pay)}</div></div>`).join('')
-        + points('Di lobi, langganan ditandai tapak dan namanya.', 'Keakraban tidak pernah turun.', `Paling banyak ${E.MAX_REGULARS} langganan. Kalau penuh, lepas satu lewat tab <b>Album</b>, bagian Langganan.`),
+        + points(`Mulai muncul setelah lantai ${E.REGULAR.floor} dibangun.`, 'Di lobi, langganan ditandai tapak dan namanya.', 'Keakraban tidak pernah turun.', `Paling banyak ${E.MAX_REGULARS} langganan. Kalau penuh, lepas satu lewat tab <b>Album</b>, bagian Langganan.`),
     },
     hias: {
       title: 'Hias kamar',
       art: () => icon('hias'),
-      body: () => `<p>Tap kamar, lalu <b>Hias kamar</b>. Terbuka mulai lantai ${E.DECOR_FLOOR}.</p>`
+      body: () => `<p>Tap kamar, lalu <b>Hias kamar</b>. Terbuka setelah staf pertama direkrut, atau mulai lantai ${E.DECOR_FLOOR}.</p>`
         + bookRow(icon('happy'), `Dekorasi biasa: mood +${E.DECOR_MOOD}`, 'Untuk tamu mana pun di kamar itu.')
-        + bookRow(icon('heart'), `Kesukaan tamu: mood +${E.LIKE_MOOD}`, 'Tiap jenis kucing punya satu. Tandanya hati di kamar.')
+        + bookRow(icon('heart'), `Kesukaan tamu: mood +${E.LIKE_MOOD}`, 'Tiap jenis kucing punya satu. Tanda hati muncul sebentar saat dia masuk.')
         + points('Beli sekali, lalu pasang di semua kamar.', 'Tiap kamar muat 3: lantai, dinding, dan pojok.')
         + '<h3>Dekorasi dan yang menyukainya</h3>'
         + E.DECOR.map((d) => {
@@ -1205,7 +958,7 @@
     if (!wasOpen) sheetOpener = document.activeElement;
     sheet = { kind, id };
     if (kind === 'pindah') moveCode = E.toCode(state, Date.now());
-    if (kind === 'book') $('toasts').textContent = ''; // pesan lama tidak menutupi judul bab
+    if (kind === 'book') { toasts = []; showToast(); } // pesan lama tidak menutupi judul bab
     $('fx').textContent = ''; // angka melayang dari menara tidak ikut menutupi lembar
     $('sheet').hidden = false;
     $('scrim').hidden = false;
@@ -1230,6 +983,7 @@
   }
 
   function render() {
+    spot = E.spotlight(state, { selected, pointing: Boolean(tip) });
     renderHud();
     renderMission();
     renderLobby();
@@ -1262,7 +1016,6 @@
       care: `${room} .bubble`,
       repair: `${room} .bubble`,
       upgrade: '#tabs [data-id="bangun"]',
-      up: `${room} .up`,
       lot: '#lot .btn',
       fac: `.floor[data-key="f${t.floor}"] .fac`,
       tab: `#tabs [data-id="${t.tab}"]`,
@@ -1334,11 +1087,13 @@
   function trackPointer() {
     requestAnimationFrame(trackPointer);
     if (document.hidden) return;
+    const target = pointerTarget();
+    // Tidak ada yang ditunjuk dan tidak ada pesan: jangan mengukur layar tiap frame.
+    if (!target && $('guide').hidden && !$('toasts').firstChild) return;
     const app = $('app').getBoundingClientRect();
     const stage = $('stage').getBoundingClientRect();
     const stageTop = stage.top - app.top;
     const stageBottom = stage.bottom - app.top;
-    const target = pointerTarget();
     const el = target && document.querySelector(target.sel);
     const banner = $('banner').offsetHeight;
     const info = Boolean(target && target.info);
@@ -1434,16 +1189,27 @@
   const pop = (el) => animate(el, [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], 220);
   const shake = (el) => animate(el, [0, -5, 5, -3, 0].map((x) => ({ transform: `translateX(${x}px)` })), 240);
 
-  function toast(text) {
+  let toasts = []; // [0] sedang tampil, sisanya menunggu; aturannya di E.queueToast
+  let toastTimer = 0;
+
+  function toast(text, rank = 'jawab') {
+    const shown = toasts[0];
+    toasts = E.queueToast(toasts, { text, rank });
+    if (toasts[0] !== shown) showToast();
+  }
+
+  /** Selalu hanya satu pesan di layar. */
+  function showToast() {
+    clearTimeout(toastTimer);
     const box = $('toasts');
+    box.textContent = '';
+    if (!toasts.length) return;
     const el = document.createElement('div');
     el.className = 'toast';
-    el.textContent = text;
-    Array.from(box.children).forEach((old) => { if (old.textContent === text) old.remove(); });
-    while (box.children.length >= 2) box.firstChild.remove();
+    el.textContent = toasts[0].text;
     box.appendChild(el);
     animate(el, [{ transform: 'translateY(-12px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 160);
-    setTimeout(() => el.remove(), 2600 + text.length * 55);
+    toastTimer = setTimeout(() => { toasts = toasts.slice(1); showToast(); }, 2200 + el.textContent.length * 45);
   }
 
   /** Angka atau ikon melayang dari sebuah elemen. */
@@ -1518,22 +1284,22 @@
         pop($('coins'));
         play('coin');
         if (e.firstHearts) {
-          toast('Hati membuka lantai dan kucing baru');
+          toast('Hati membuka lantai dan kucing baru', 'kabar');
           pop($('hearts'));
-        } else if (e.firstVisit) toast(`${E.catType(e.cat.type).name} masuk album!`);
+        } else if (e.firstVisit) toast(`${E.catType(e.cat.type).name} masuk album!`, 'obrolan');
       } else if (e.type === 'regular') celebrate({ kind: 'regular', regular: e.regular }, BILL_TIME);
       else if (e.type === 'bond') {
         const bond = E.bondOf(e.regular);
         if (e.top) celebrate({ kind: 'bond', regular: e.regular }, BILL_TIME);
-        else toast(`${e.regular.name} sekarang ${bond.name}, bayar +${percent(bond.pay)}`);
-      } else if (e.type === 'broken') toast(`${e.name} merusak kamar ${e.roomId}. Tap palu 3 kali.`);
+        else toast(`${e.regular.name} sekarang ${bond.name}, bayar +${percent(bond.pay)}`, 'kabar');
+      } else if (e.type === 'broken') toast(`${e.name} merusak kamar ${e.roomId}. Tap palu 3 kali.`, 'kabar');
       else if (e.type === 'staffWork') floatFrom(roomEl(e.roomId), icon(e.id === 'teknisi' ? 'palu' : E.STAFF[e.id].need));
-      else if (e.type === 'staffRest') toast(`Kas kurang untuk gaji. ${E.STAFF[e.id].name} istirahat dulu.`);
-      else if (e.type === 'staffBack') toast(`${E.STAFF[e.id].name} kembali bekerja`);
+      else if (e.type === 'staffRest') toast(`Kas kurang untuk gaji. ${E.STAFF[e.id].name} istirahat dulu.`, 'kabar');
+      else if (e.type === 'staffBack') toast(`${E.STAFF[e.id].name} kembali bekerja`, 'obrolan');
       else if (e.type === 'event') { play('alert'); $('live').textContent = $('banner').textContent; }
-      else if (e.type === 'eventEnd') toast({ kabur: 'Kucingnya pulang sendiri, agak kesal', viral: 'Sudah tidak viral. Tenang lagi.', rusuh: 'Massa bubar sendiri' }[e.kind]);
+      else if (e.type === 'eventEnd') toast({ kabur: 'Kucingnya pulang sendiri, agak kesal', viral: 'Sudah tidak viral. Tenang lagi.', rusuh: 'Massa bubar sendiri' }[e.kind], 'obrolan');
       else if (e.type === 'inspection') {
-        toast(e.passed ? `Lulus inspeksi ${e.score}%: +${fmt(e.coins)} koin, +${e.hearts} hati` : `Kebersihan ${e.score}%, denda ${fmt(e.coins)} koin`);
+        toast(e.passed ? `Lulus inspeksi ${e.score}%: +${fmt(e.coins)} koin, +${e.hearts} hati` : `Kebersihan ${e.score}%, denda ${fmt(e.coins)} koin`, 'kabar');
         play(e.passed ? 'buy' : 'no');
       }
     });
@@ -1782,6 +1548,7 @@
   function swapState(next) {
     state = next;
     parties = [];
+    toasts = [];
     tip = null;
     selected = null;
     knownKinds = 0;
@@ -1845,7 +1612,7 @@
   /** Hati bisa datang dari tamu, kejadian, atau inspektur; semuanya bisa membuka jenis baru. */
   function announceKinds() {
     const kinds = E.unlockedCats(state);
-    if (knownKinds) kinds.slice(knownKinds).forEach((c) => { toast(`Kabar hotel menyebar: ${c.name} mulai datang`); play('build'); });
+    if (knownKinds) kinds.slice(knownKinds).forEach((c) => { toast(`Kabar hotel menyebar: ${c.name} mulai datang`, 'kabar'); play('build'); });
     knownKinds = kinds.length;
   }
 
@@ -1895,7 +1662,7 @@
     render();
     const lost = events.find((e) => e.type === 'guestLeft' && e.guest.id === chosen);
     settleGuide();
-    if (lost) toast(`${lost.guest.name} keburu pergi. Pilih tamu lain.`);
+    if (lost) toast(`${lost.guest.name} keburu pergi. Pilih tamu lain.`, 'kabar');
     if (inLobby && document.activeElement === document.body) focusOn('#lobby .guest');
     showEvents(events);
     announceKinds();
@@ -1915,6 +1682,7 @@
     state = hot || E.restore(readSave(), Date.now()) || freshState();
     patch($('menu'), icon('menu'));
     patch($('help'), icon('buku'));
+    dress($('stage'));
     $('hand').innerHTML = HAND;
     render();
     $('scroll').scrollTop = $('scroll').scrollHeight;

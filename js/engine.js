@@ -71,7 +71,8 @@
   // Langganan: tamu yang identitasnya tetap dan datang lagi. visits = jumlah pulang bahagia sejak kenal.
   const MAX_REGULARS = 8;
   const REGULAR = {
-    from: 100, // detik bermain sebelum langganan pertama mungkin muncul, supaya awal game tenang
+    floor: 2, // langganan pertama baru mungkin muncul mulai lantai ini
+    calm: 30, // dan setelah sekian detik tanpa kabar besar (lantai, staf, kartu pelajaran). Harus di atas TIP_GAP.
     first: 0.5, // peluang tiap tamu bahagia menjadi langganan pertama
     chance: 0.12, // peluang untuk langganan berikutnya
     sameKind: 0.25, // pengali peluang kalau sudah punya langganan sejenis, supaya koleksinya beragam
@@ -87,7 +88,7 @@
   ];
 
   // Dekorasi: beli sekali, lalu bisa dipasang di semua kamar. Satu barang per slot.
-  const DECOR_FLOOR = 2; // "Hias kamar" terbuka mulai lantai ini
+  const DECOR_FLOOR = 3; // "Hias kamar" terbuka setelah staf pertama direkrut, atau paling lambat di lantai ini
   const DECOR_MOOD = 2; // tambahan mood tiap dekorasi yang terpasang
   const LIKE_MOOD = 8; // tambahan mood kalau dekorasinya kesukaan tamu di kamar itu
   const SLOTS = { lantai: 'Lantai', dinding: 'Dinding', pojok: 'Pojok' };
@@ -605,10 +606,10 @@
       .sort((a, b) => roomUpgradeCost(a) - roomUpgradeCost(b))[0] || null;
   }
 
-  /** Kamar yang diberi penanda naik level di menara: paling banyak dua, yang termurah dan terjangkau. */
-  function suggestedUpgrades(s) {
-    return s.rooms.filter((r) => !r.broken && roomUpgradeCost(r) !== null && roomUpgradeCost(r) <= s.coins)
-      .sort((a, b) => roomUpgradeCost(a) - roomUpgradeCost(b)).slice(0, 2).map((r) => r.id);
+  /** Kamar termurah yang bisa dinaikkan dengan koin sekarang, atau null. */
+  function affordableUpgrade(s) {
+    const room = cheapestUpgrade(s);
+    return room && roomUpgradeCost(room) <= s.coins ? room : null;
   }
 
   function facilityCost(s, id) {
@@ -674,6 +675,7 @@
     const paid = spend(s, cost);
     if (!paid.ok) return paid;
     const member = s.staff[id];
+    if (!anyStaff(s)) s.tipAge = 0; // membuka "Hias kamar"; kartu berikutnya menunggu
     member.level++;
     if (member.level === 1) { member.wageIn = WAGE_PERIOD; member.resting = false; member.workIn = 2; }
     return paid;
@@ -681,7 +683,10 @@
 
   // ---------------------------------------------------------------- Dekorasi kamar
 
-  const decorOpen = (s) => s.floors >= DECOR_FLOOR;
+  const anyStaff = (s) => STAFF_IDS.some((id) => s.staff[id].level > 0);
+
+  /** Yang sudah punya dekorasi tidak pernah terkunci lagi. */
+  const decorOpen = (s) => anyStaff(s) || s.owned.length > 0 || s.floors >= DECOR_FLOOR;
 
   /** Keadaan satu dekorasi untuk satu kamar: 'on' terpasang, 'owned' dimiliki, 'locked' kurang hati, 'shop' dijual. */
   function decorStatus(s, room, id) {
@@ -697,7 +702,7 @@
     const d = getDecor(id);
     if (!room) return fail('Kamar tidak ada');
     if (!d) return fail('Dekorasi tidak dikenal');
-    if (!decorOpen(s)) return fail('Hias kamar buka di lantai ' + DECOR_FLOOR);
+    if (!decorOpen(s)) return fail('Hias kamar buka setelah staf pertama direkrut');
     const status = decorStatus(s, room, id);
     if (status === 'on') return fail('Sudah terpasang');
     if (status === 'locked') return fail('Kurang ' + (d.hearts - s.hearts) + ' hati');
@@ -734,8 +739,8 @@
   }
 
   function regularChance(s, cat) {
-    if (s.guide || s.t < REGULAR.from || s.regulars.length >= MAX_REGULARS) return 0;
-    if (!s.regulars.length) return REGULAR.first;
+    if (s.guide || s.regulars.length >= MAX_REGULARS) return 0;
+    if (!s.regulars.length) return s.floors >= REGULAR.floor && s.tipAge >= REGULAR.calm ? REGULAR.first : 0;
     return REGULAR.chance * (s.regulars.some((r) => r.type === cat.type) ? REGULAR.sameKind : 1);
   }
 
@@ -960,7 +965,7 @@
       return { kind: 'wait', roomId: null, text: 'Tunggu tamu Sultan datang ke lobi' };
     }
     if (go === 'hias') {
-      if (!decorOpen(s)) return { kind: 'sheet', sheet: 'bangun', row: 'floor' };
+      if (!decorOpen(s)) return s.floors >= STAFF.perawat.floor ? { kind: 'sheet', sheet: 'staf', row: 'perawat' } : { kind: 'sheet', sheet: 'bangun', row: 'floor' };
       return { kind: 'room', roomId: roomToDecorate(s).id, text: 'Tap kamar ini, lalu Hias kamar' };
     }
     if (go === 'akrab' && s.regulars.length) {
@@ -1022,7 +1027,7 @@
     };
   }
 
-  const TIP_GAP = 12; // detik bermain di antara dua kartu biasa
+  const TIP_GAP = 20; // detik bermain di antara dua kartu biasa
   const MAX_TIP_AGE = 3600;
   const LOW_PATIENCE = 0.4;
 
@@ -1091,20 +1096,20 @@
       target: () => ({ kind: 'tab', tab: 'staf', text: 'Rekrut staf di sini' }),
     },
     {
-      // Jedanya panjang supaya tidak menempel pada kartu Dapur dan Staf setelah lantai 2 dibangun.
-      id: 'hias', gap: 35, title: 'Kamar bisa dihias',
+      // Terbuka oleh staf pertama; jedanya panjang supaya stafnya sempat terlihat bekerja dulu.
+      id: 'hias', gap: 40, title: 'Kamar bisa dihias',
       text: 'Tiap dekorasi menaikkan mood tamu di kamar itu. Beli sekali, lalu pasang di semua kamar.',
       when: (s) => decorOpen(s) && !s.owned.length && DECOR.some((d) => d.cost <= s.coins && d.hearts <= s.hearts),
       target: (s) => ({ kind: 'room', roomId: roomToDecorate(s).id, text: 'Tap kamar ini, lalu Hias kamar' }),
     },
     {
-      id: 'langganan', gap: 3, title: 'Langganan datang!',
+      id: 'langganan', gap: 12, title: 'Langganan datang!',
       text: 'Tanda tapak berarti dia langganan. Buat dia pulang bahagia supaya makin akrab dan bayar lebih banyak.',
       when: (s) => Boolean(freeRoom(s)) && s.queue.some((g) => regularOf(s, g)),
       target: (s) => { const g = s.queue.find((x) => regularOf(s, x)); return { kind: 'guest', guestId: g.id, text: 'Ini ' + g.name + '. Tap dia' }; },
     },
     {
-      id: 'suka', gap: 6, title: 'Dia suka ini!',
+      id: 'suka', gap: 12, title: 'Dia suka ini!',
       text: 'Tanda hati berarti dekorasi itu kesukaannya. Moodnya naik lebih banyak dari dekorasi biasa.',
       when: (s) => s.rooms.some(likesHere),
       target: (s) => ({ kind: 'look', look: 'like', roomId: s.rooms.find(likesHere).id, text: 'Ini tanda sukanya' }),
@@ -1175,8 +1180,8 @@
     const floor = floorCost(s);
     if (floor && s.hearts >= floor.hearts && s.coins >= floor.cost) return { kind: 'lot', text: 'Bangun lantai ' + (s.floors + 1) + ', kamu sudah mampu' };
     if (chore.kind === 'guest') return { ...chore, text: 'Masukkan tamu ke kamar kosong' };
-    const room = suggestedUpgrades(s)[0];
-    if (room) return { kind: 'up', roomId: room, text: 'Naikkan kamar ' + room };
+    const room = affordableUpgrade(s);
+    if (room) return { kind: 'sheet', sheet: 'bangun', row: room.id, text: 'Naikkan kamar ' + room.id };
     return chore;
   }
 
@@ -1210,6 +1215,51 @@
     if (id === 'staf' && s.floors < STAFF.perawat.floor) return 'Staf buka setelah lantai ' + STAFF.perawat.floor + ' dibangun';
     if (id === 'album' && !albumCount(s)) return 'Album buka setelah tamu pertama pulang';
     return null;
+  }
+
+  // ---------------------------------------------------------------- Satu sorotan dalam satu waktu
+
+  /** Tab yang isinya bisa dibeli sekarang, yang paling penting dulu. */
+  function tabNews(s) {
+    const floor = floorCost(s);
+    const build = (floor && s.hearts >= floor.hearts && s.coins >= floor.cost) || affordableUpgrade(s)
+      || Object.keys(FACILITIES).some((id) => facilityCost(s, id) !== null && facilityCost(s, id) <= s.coins);
+    const hire = STAFF_IDS.some((id) => !s.staff[id].level && s.floors >= STAFF[id].floor && s.coins >= staffCost(s, id));
+    return [build && 'bangun', hire && 'staf'].filter(Boolean);
+  }
+
+  /**
+   * Satu-satunya hal yang boleh tampil mencolok sekarang, atau null. Sisanya tetap bisa di-tap, tapi tenang.
+   * Urutan: panduan, tamu yang sedang dipilihkan kamar, kejadian, balon, misi selesai, tab.
+   * ctx: { selected: id tamu terpilih, pointing: ada penunjuk yang sedang tampil }
+   */
+  function spotlight(s, ctx = {}) {
+    if (s.guide || ctx.pointing) return { kind: 'panduan' };
+    if (chosenGuest(s, ctx)) return { kind: 'pilih' };
+    if (s.event) return { kind: 'kejadian' };
+    const lowest = (r) => Math.min(...NEEDS.map((n) => r.cat.needs[n]));
+    const room = s.rooms.filter((r) => !r.broken && urgentNeed(r.cat)).sort((a, b) => lowest(a) - lowest(b))[0] || s.rooms.find((r) => r.broken);
+    if (room) return { kind: 'balon', roomId: room.id };
+    if (currentMission(s).done) return { kind: 'misi' };
+    const tab = tabNews(s)[0];
+    return tab ? { kind: 'tab', tab } : null;
+  }
+
+  const MAX_WAITING = 2; // pesan yang boleh menunggu di belakang pesan yang tampil
+
+  /**
+   * Antrean pesan singkat. list[0] sedang tampil, sisanya menunggu; hasilnya antrean baru.
+   * rank: 'jawab' = balasan atas tap, langsung tampil; 'kabar' = penting, boleh menunggu; 'obrolan' = dibuang kalau ramai.
+   */
+  function queueToast(list, item) {
+    if (item.rank === 'jawab') {
+      const waiting = list.filter((x) => x.rank === 'kabar' && x.text !== item.text);
+      return [item].concat(waiting.slice(0, MAX_WAITING));
+    }
+    if (list.some((x) => x.text === item.text)) return list;
+    if (!list.length) return [item];
+    if (item.rank !== 'kabar' || list.length > MAX_WAITING) return list;
+    return list.concat(item);
   }
 
   // ---------------------------------------------------------------- Kejadian acak
@@ -1652,9 +1702,10 @@
     makeRng, newState, tick, catType, catRank, getRoom, isHome, albumCount, unlockedCats, nextCat, missionAt,
     basePay, moodMultiplier, payout, heartsFor, moodFace, isViral, barbarNextDoor, decayRate, moodIssues, moodTarget,
     urgentNeed, averageClean, eventUnit, moodCause, nextGoal, roomIssue, rankRooms, nextVacancy,
-    roomGain, facilityGain, cheapestUpgrade, suggestedUpgrades, careAllStatus, careAll,
+    roomGain, facilityGain, cheapestUpgrade, affordableUpgrade, careAllStatus, careAll,
     nextChore, guideTarget, startGuide, skipGuide, replayGuide, guideInfo, guideCard, guideNext, guidePick, guideProgress,
     nextLesson, learn, eventTarget, advice, bookTarget, missionTarget, tabLock,
+    tabNews, spotlight, queueToast,
     accept, reject, care, repair, upgradeRoom, buildFloor, upgradeFacility, hireStaff,
     roomUpgradeCost, floorCost, facilityCost, staffCost, staffWage, totalWage,
     currentMission, claimMission, eventAllowed, startEvent, findRunaway, calmRiot,
