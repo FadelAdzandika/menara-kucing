@@ -196,8 +196,10 @@
     const { day, hour, minute, phase } = E.clock(state);
     const app = $('app');
     if (app.dataset.waktu !== phase) app.dataset.waktu = phase;
+    const theme = E.themeId(state);
+    if ((app.dataset.tema || '') !== (theme || '')) app.dataset.tema = theme || '';
     const clock = $('clock-text');
-    const time = `Hari ${day} · ${String(hour).padStart(2, '0')}.${String(minute).padStart(2, '0')}`;
+    const time = `${theme ? E.THEMES[theme].short : `Hari ${day}`} · ${String(hour).padStart(2, '0')}.${String(minute).padStart(2, '0')}`;
     if (clock.textContent !== time) clock.textContent = time;
     patch($('coins'), `${icon('coin')}<div><span class="sr">Koin</span><span class="num">${fmtShort(state.coins)}</span></div>`);
     const goal = E.nextGoal(state);
@@ -388,6 +390,15 @@
 
   const cardHTML = (key, pic, title, body, buttons) => `<div class="card" data-key="${key}"><div class="awning"></div><div class="burst">${pic}</div><h2 id="party-title">${title}</h2>${body}<div class="choices">${buttons}</div></div>`;
 
+  /** Kartu pagi tiap tema: jenis kucing, mood, pose, dan kalimatnya. */
+  const THEME_TEXT = {
+    hujan: ['kecap', 'meh', 'sit', () => `Tamu datang basah kuyup dan cepat kotor. Mereka bayar ${percent(E.THEMES.hujan.pay - 1)} lebih.`],
+    pasar: ['belang', 'happy', 'sit', () => 'Jalanan ramai! Tamu datang lebih cepat, siapkan kamar kosong.'],
+    purnama: ['astro', 'happy', 'play', () => `Semua minta diajak main. Kucing malam bayar ${percent(E.THEMES.purnama.nightPay - 1)} lebih.`],
+    malas: ['persia', 'happy', 'sleep', () => 'Semua mengantuk dan jarang minta apa-apa. Hari ini boleh santai.'],
+    gajian: ['siam', 'happy', 'sit', () => `Tamu Sultan lebih sering datang. Siapkan kamar Lv ${E.SULTAN_LEVEL} ke atas.`],
+  };
+
   // Putaran main, dipakai di kartu penutup panduan
   const LOOP = [['orang', 'Taruh', 'Tamu ke kamar kosong'], ['makan', 'Rawat', 'Tap balonnya'], ['coin', 'Pulang', 'Dapat koin dan hati'], ['palu', 'Bangun', 'Kamar dan lantai baru']];
 
@@ -422,6 +433,11 @@
     reveal: ({ id, regular }) => cardHTML('reveal' + id, catSVG(id, { mood: 'happy' }), `Ternyata ${regular.name}!`,
       `<p>${reveals[id]}</p><p class="gain">Sekarang dia langganan istimewa: bayar +${percent(E.BONDS[0].pay)}</p>`,
       '<button class="btn" data-act="closeParty">Lanjut</button>'),
+    morning({ theme }) {
+      const [type, mood, pose, text] = THEME_TEXT[theme];
+      return cardHTML('morning' + theme, catSVG(type, { mood, pose }), E.THEMES[theme].name, `<p>${text()}</p>`,
+        '<button class="btn" data-act="closeParty">Buka hotel</button>');
+    },
     lesson: ({ lesson }) => cardHTML('l' + lesson.id, lessonArt(lesson.id), lesson.title, `<p>${lesson.text}</p>`,
       '<button class="btn" data-act="closeParty">Mengerti</button>'),
   };
@@ -855,6 +871,13 @@
         }).join('')
         + points('Koin kurang untuk gaji? Staf istirahat, lalu kerja lagi sendiri.', `Latih sampai Lv ${E.MAX_STAFF_LEVEL} supaya kerjanya lebih cepat. Gajinya ikut naik.`, 'Mengajak main tetap tugasmu.'),
     },
+    hari: {
+      title: 'Tema hari',
+      art: () => catSVG('kecap', { mood: 'meh', still: true }),
+      body: () => `<p>Mulai lantai ${E.THEME_FLOOR}, hampir tiap hari punya suasana sendiri. Satu hari sekitar ${E.DAY_LENGTH / 60} menit main, dan berganti saat hotel buka jam 7 pagi.</p>`
+        + Object.keys(E.THEMES).map((id) => { const [type, mood, pose, text] = THEME_TEXT[id]; return bookRow(catSVG(type, { mood, pose, still: true }), E.THEMES[id].name, text()); }).join('')
+        + points('Nama temanya tampil di sebelah jam.'),
+    },
     langganan: {
       title: 'Kucing langganan',
       art: () => icon('tapak'),
@@ -961,7 +984,7 @@
     if (party || sheet) return;
     const card = E.guideCard(state);
     // Perayaan tidak memotong pemain yang sedang memilih kamar.
-    const next = card ? { kind: card } : (selected === null && parties.length && parties[0].at <= Date.now() && parties.shift()) || nextLesson();
+    const next = card ? { kind: card } : (selected === null && parties.length && parties[0].at <= Date.now() && parties.shift()) || nextMorning() || nextLesson();
     if (!next) return;
     party = Object.assign(next, { shownAt: Date.now() });
     $('party').hidden = false;
@@ -971,6 +994,15 @@
     play(party.kind === 'lesson' ? 'care' : 'build');
     animate($('party').querySelector('.card'), [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'scale(1.04)', opacity: 1, offset: 0.7 }, { transform: 'none' }], 260);
     $('party').querySelector('.btn').focus({ preventScroll: true });
+  }
+
+  /** Kartu tema hari ini, sekali tiap pagi. */
+  function nextMorning() {
+    const card = !tip && selected === null && !state.event && E.morning(state);
+    if (!card) return null;
+    E.greet(state);
+    save();
+    return { kind: 'morning', ...card };
   }
 
   /** Pelajaran berikutnya. Menunggu penunjuk yang sedang tampil, supaya tidak saling menimpa. */

@@ -1095,6 +1095,7 @@ function botAct(s, rng, { careful = true, buys = true, decor = careful } = {}) {
 
 /** Membaca kartu pelajaran yang muncul, seperti pemain yang menekan Mengerti. */
 function botLearn(s, log) {
+  if (E.morning(s)) { E.greet(s); return; }
   const lesson = E.nextLesson(s);
   if (!lesson) return;
   E.learn(s, lesson.id);
@@ -1603,9 +1604,10 @@ test('misterius: setelah dikenal jadi langganan istimewa yang datang pada jamnya
   const noon = met(12);
   assert.ok(noon.has('Kapten Kardus') && !noon.has('Kunang'));
   // Keakrabannya naik lewat jalur yang sama, dan bayarannya ikut naik.
+  const plain = Array.from({ length: 30 }, (_, i) => i + 5).find((d) => !E.themeOn(d + 1));
   const levels = [];
   for (let i = 0; i < 12; i++) {
-    s.t = at(4, 20);
+    s.t = at(plain, 20);
     s.queue = [{ id: s.nextId++, type: 'kunang', trait: 'mager', name: 'Kunang', patience: 50, maxPatience: 50 }];
     if (i === 0) assert.equal(E.guestPay(s, s.queue[0]), Math.round(E.basePay(s.queue[0]) * 1.05));
     stayOver(s, s.queue[0], 95).forEach((e) => { if (e.type === 'bond') levels.push([i + 1, e.level, e.told]); });
@@ -1670,4 +1672,45 @@ test('cerita: lengkap untuk semua kucing, pendek, dan judulnya tidak kembar', ()
     assert.ok(Stories.reveals[c.id] && E.getDecor(c.like) && E.TRAITS[c.trait], c.id);
     Stories.clues[c.id].forEach((text) => assert.ok(!text.toLowerCase().includes(c.name.toLowerCase()), 'petunjuk tidak menyebut nama'));
   });
+});
+
+// ---------------------------------------------------------------- Tema hari
+
+/** Awal hari yang bertema id, untuk hotel lantai 2 ke atas. */
+const dayOf = (id) => Array.from({ length: 12 }, (_, i) => i + 2).find((d) => E.themeOn(d) === id);
+const themed = (id, floors = 3) => hotel(floors, { t: (dayOf(id) - 1) * E.DAY_LENGTH + 1, greeted: 1e9, secretDay: 1e9 });
+
+test('tema hari: semua muncul tiap 6 hari, tidak pernah berulang berurutan', () => {
+  const days = Array.from({ length: 2000 }, (_, i) => E.themeOn(i + 1));
+  assert.equal(days[0], null);
+  assert.ok(days[1], 'hari kedua langsung bertema');
+  days.forEach((id, i) => assert.ok(!id || id !== days[i + 1], 'hari ' + (i + 1)));
+  for (let d = 1; d + 6 <= 2000; d += 6) assert.equal(new Set(days.slice(d, d + 6)).size, 6);
+});
+
+test('tema hari: kartu pagi sekali sehari, tidak saat panduan atau di lantai 1', () => {
+  const s = themed('hujan');
+  s.greeted = 0;
+  assert.deepEqual(E.morning(s), { theme: 'hujan' });
+  E.greet(s);
+  assert.equal(E.morning(s), null);
+  const back = E.restore(JSON.stringify(E.toSave(s, NOW)), NOW);
+  assert.equal(E.morning(back), null, 'diingat setelah dimuat');
+  assert.ok(E.morning(E.restore({ ...E.toSave(s, NOW), greeted: 1e300 }, NOW)) === null);
+  assert.equal(E.themeId({ ...s, guide: 'misi' }), null);
+  assert.equal(E.themeId({ ...s, floors: 1 }), null);
+});
+
+test('tema hari: tiap tema punya efek nyata', () => {
+  const plain = hotel(3);
+  const rate = (s, need) => { const room = checkIn(s, '1A'); const r = E.decayRate(s, room, need); room.cat = null; return r; };
+  const pay = (s, type) => E.guestPay(s, { type, trait: 'mager', name: 'Mochi' });
+  assert.ok(rate(themed('hujan'), 'bersih') > rate(plain, 'bersih') && pay(themed('hujan'), 'oren') > pay(plain, 'oren'));
+  assert.ok(rate(themed('purnama'), 'main') > rate(plain, 'main') && pay(themed('purnama'), 'kecap') > pay(plain, 'kecap'));
+  assert.equal(pay(themed('purnama'), 'oren'), pay(plain, 'oren'));
+  E.NEEDS.forEach((n) => assert.ok(rate(themed('malas'), n) < rate(plain, n)));
+  const arrivals = (s) => { s.nextGuest = 5; E.tick(s, 1, calm); return 5 - s.nextGuest; };
+  assert.ok(arrivals(themed('pasar')) > arrivals(plain) * 1.4);
+  const sultans = (s) => { const rng = E.makeRng(2); const t0 = s.t; let n = 0; for (let i = 0; i < 1000; i++) { s.t = t0; s.queue = []; s.nextGuest = 0; E.tick(s, 0.25, rng); n += s.queue[0].trait === 'sultan'; } return n; };
+  assert.ok(sultans(themed('gajian')) > sultans(hotel(3, { t: 100 })) * 1.8);
 });

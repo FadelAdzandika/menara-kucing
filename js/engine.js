@@ -64,6 +64,19 @@
   ];
   const NIGHT_PULL = 2.5; // pengali peluang jenis kucing malam pada malam hari
 
+  // Tema hari: berganti saat hotel buka. Urutannya tetap untuk semua pemain, jadi tidak perlu disimpan.
+  // speed = pengali cepatnya kebutuhan turun, pay = pengali bayaran, guests = pengali cepatnya tamu datang.
+  const THEME_FLOOR = 2; // tema mulai berlaku di lantai ini, dan mulai hari kedua
+  const SULTAN_PULL = 4; // pengali peluang sifat Sultan di Hari Gajian
+  const THEMES = {
+    hujan: { name: 'Hari Hujan', short: 'Hujan', speed: { bersih: 1.4 }, pay: 1.15 },
+    pasar: { name: 'Hari Pasar', short: 'Pasar', speed: {}, pay: 1, guests: 1.5 },
+    purnama: { name: 'Bulan Purnama', short: 'Purnama', speed: { main: 1.4 }, pay: 1, nightPay: 1.3 },
+    malas: { name: 'Hari Malas', short: 'Malas', speed: { makan: 0.65, bersih: 0.65, main: 0.65 }, pay: 1 },
+    gajian: { name: 'Hari Gajian', short: 'Gajian', speed: {}, pay: 1 },
+  };
+  const THEME_IDS = Object.keys(THEMES);
+
   const TRAITS = {
     rakus: { name: 'Rakus', desc: 'Cepat lapar, tapi bayar 25% lebih.', pay: 1.25, need: 'makan', speed: 1.7 },
     mager: { name: 'Mager', desc: 'Jarang minta main. Tamu paling santai.', pay: 1, need: 'main', speed: 0.35 },
@@ -299,6 +312,7 @@
       missionSet: MISSION_SET,
       regulars: [],
       secrets: {}, // kunjungan bahagia tiap kucing misterius
+      greeted: 0, // hari terakhir kartu paginya dibaca
       secretDay: 0, // hari terakhir kucing misterius datang
       owned: [], // id dekorasi yang sudah dibeli
       album: {},
@@ -335,6 +349,36 @@
 
   /** Hari untuk jadwal kucing misterius: berganti saat hotel buka, supaya satu malam tidak terhitung dua hari. */
   const shiftDay = (s) => Math.floor(s.t / DAY_LENGTH) + 1;
+
+  /** Tema untuk hari ke-n, atau null untuk hari biasa. Tiap 6 hari semua tema dan satu hari biasa muncul sekali. */
+  const themeWeeks = [];
+  function themeOn(day) {
+    if (day < 2) return null;
+    const week = Math.floor((day - 2) / 6);
+    if (!themeWeeks[week % 100]) {
+      const rng = makeRng(week % 100 + 11);
+      const order = [null, ...THEME_IDS];
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      themeWeeks[week % 100] = order;
+    }
+    const order = themeWeeks[week % 100].slice();
+    // Hari pertama pekan ini tidak sama dengan hari terakhir pekan lalu, dan tema pertama langsung terasa.
+    if (week ? order[0] === themeOn(day - (day - 2) % 6 - 1) : !order[0]) [order[0], order[1]] = [order[1], order[0]];
+    return order[(day - 2) % 6];
+  }
+  const themeId = (s) => (s.guide || s.floors < THEME_FLOOR ? null : themeOn(shiftDay(s)));
+  const theme = (s) => THEMES[themeId(s)] || null;
+
+  /** Kartu pagi yang belum dibaca: { theme } atau null. */
+  const morning = (s) => (themeId(s) && s.greeted < shiftDay(s) ? { theme: themeId(s) } : null);
+  function greet(s) {
+    s.greeted = shiftDay(s);
+    s.tipAge = 0; // kartu lain tidak langsung menyusul
+  }
+
   function inHours(s, c) {
     const hour = (OPENING_HOUR + s.t / DAY_LENGTH * 24) % 24;
     return c.from < c.to ? hour >= c.from && hour < c.to : hour >= c.from || hour < c.to;
@@ -390,7 +434,8 @@
       roll -= weights[i];
       if (roll < 0) { type = types[i]; break; }
     }
-    const pool = s.t < 60 ? ['mager', 'rakus', 'penakut'] : TRAIT_IDS;
+    const pool = s.t < 60 ? ['mager', 'rakus', 'penakut'] : TRAIT_IDS.slice();
+    if (themeId(s) === 'gajian') for (let i = 1; i < SULTAN_PULL; i++) pool.push('sultan');
     return makeGuest(s, type.id, pick(pool, rng), pick(freeNames(s), rng), patience());
   }
 
@@ -399,10 +444,12 @@
   /** Perkiraan bayaran dasar tamu sebelum bonus kamar dan mood. */
   const basePay = (guest) => Math.round(catType(guest.type).pay * TRAITS[guest.trait].pay);
 
-  /** Bayaran dasar ditambah bonus keakraban kalau dia langganan. */
+  /** Bayaran dasar ditambah bonus keakraban kalau dia langganan, dan bonus tema hari ini. */
   function guestPay(s, guest) {
     const regular = regularOf(s, guest);
-    return Math.round(basePay(guest) * (1 + (regular ? bondOf(regular).pay : 0)));
+    const today = theme(s);
+    const bonus = today ? today.pay * (today.nightPay && catType(guest.type).night ? today.nightPay : 1) : 1;
+    return Math.round(basePay(guest) * (1 + (regular ? bondOf(regular).pay : 0)) * bonus);
   }
 
   const moodMultiplier = (mood) => 0.6 + 0.6 * clamp(mood, 0, 100) / 100;
@@ -429,6 +476,8 @@
     let rate = NEED_DECAY[need] * (1 - 0.06 * (room.level - 1));
     const trait = TRAITS[cat.trait];
     if (trait.need === need) rate *= trait.speed;
+    const today = theme(s);
+    if (today) rate *= today.speed[need] || 1;
     for (const id of Object.keys(FACILITIES)) {
       const f = FACILITIES[id];
       if (f.need === need) rate *= 1 - f.slow[s.facilities[id]];
@@ -1476,7 +1525,8 @@
       gone.forEach((g) => out.push({ type: 'guestLeft', guest: g }));
     }
     if (s.queue.length >= MAX_QUEUE) return;
-    s.nextGuest -= dt * (isViral(s) ? VIRAL_SPEED : 1);
+    const today = theme(s);
+    s.nextGuest -= dt * (isViral(s) ? VIRAL_SPEED : 1) * ((today && today.guests) || 1);
     if (s.nextGuest > 0) return;
     const secret = secretDue(s);
     if (secret) s.secretDay = shiftDay(s);
@@ -1702,6 +1752,7 @@
       s.secrets[c.id] = int(secrets[c.id], 0, 1e6, 0);
       if (!secretKnown(s, c.id)) break;
     }
+    s.greeted = Math.min(shiftDay(s), int(data.greeted, 0, 1e12, 0));
     s.secretDay = Math.min(shiftDay(s), int(data.secretDay, 0, 1e12, 0));
     s.owned = DECOR.map((d) => d.id).filter((id) => Array.isArray(data.owned) && data.owned.includes(id));
 
@@ -1803,7 +1854,7 @@
     FLOORS, FACILITIES, STAFF, STAFF_IDS, STAFF_INTERVAL, MISSIONS, EVENT_NAMES, EVENT_TIME, VIRAL_PAY, CAT_NAMES,
     CARE_ALL_FLOOR, CARE_ALL_MIN, CARE_ALL_WAIT, GUIDE_STEPS, TOUR_STEPS, PLAY_STEPS,
     ROOM_FLOOR_FACTOR, MOODS, EVENT_HEARTS, INSPECT, VIRAL_SPEED, LESSONS, TIP_GAP,
-    MAX_REGULARS, REGULAR, BONDS, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
+    MAX_REGULARS, REGULAR, BONDS, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
     getDecor, regularOf, roomDecor, bondOf, regularChance, releaseRegular, whereIs, guestPay,
     likedDecor, decorMood, decorOpen, decorStatus, placeDecor, removeDecor,
     makeRng, newState, tick, catType, catRank, getRoom, isHome, albumCount, unlockedCats, nextCat, missionAt,
