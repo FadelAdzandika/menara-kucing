@@ -2,11 +2,10 @@
 
 Diperbarui 23 Desember 2026.
 
-## Sedang dikerjakan (tahap 1)
-Kode di branch ini sudah bisa dimainkan dan unit test lulus, tetapi tahap 1 belum selesai diuji di browser.
-- Pemasangan gambar baru kucing dan hotel (`js/art.js`)
-- UI lebih tenang: kamar hanya menampilkan nama, mood, dan balon; satu sorotan utama dalam satu waktu; "Hias kamar" terbuka setelah staf pertama
-- Setelah lolos uji: unggah ke Vercel
+## Tahap 1: lolos uji otomatis, belum diunggah
+- Gambar baru kucing dan hotel (`js/art.js`) serta UI yang lebih tenang sudah diuji di Edge pada 390x844 dan 360x640: semua lembar, semua kejadian, tap acak, dan simpanan rusak
+- Diperbaiki saat uji: papan "Bangun lantai" dan titik tab Bangun tidak lagi menyala bersamaan; teks di lembar Staf dan Bangun tidak lagi terjepit tombol harga
+- Belum: coba di HP sungguhan, lalu unggah ke Vercel
 
 ## Berikutnya (tahap 2)
 1. Waktu: tanggal dan jam di atas menara, 1 hari sekitar 6 menit main, pagi/siang/sore/malam, lampu menyala, tamu malam berbeda

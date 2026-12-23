@@ -184,7 +184,7 @@
   function buyButton(act, id, label, cost, lock) {
     const short = cost - state.coins;
     const off = lock || short > 0;
-    const detail = lock || (short > 0 ? `Kurang ${fmt(short)} dari ${fmt(cost)} koin` : `${icon('coin')} ${fmt(cost)} koin`);
+    const detail = lock || (short > 0 ? `${fmt(cost)} koin <span class="shortfall">Kurang ${fmt(short)}</span>` : `${icon('coin')} ${fmt(cost)} koin`);
     return `<button class="btn${off ? ' off' : ''}" data-act="${act}" data-id="${id}"${off ? ' aria-disabled="true"' : ''}><span>${label}</span><small>${detail}</small></button>`;
   }
 
@@ -282,7 +282,7 @@
     patch($('roof'), art('roof', 'roof'));
     const next = E.floorCost(state);
     const lock = next && state.hearts < next.hearts ? `Kurang ${fmt(next.hearts - state.hearts)} dari ${fmt(next.hearts)} hati` : '';
-    const loud = isSpot('panduan') || (isSpot('tab') && spot.tab === 'bangun');
+    const loud = isSpot('panduan'); // saat mampu membangun, yang menyala hanya titik di tab: papan ini bisa tergulir keluar layar
     patch($('lot'), next ? `<div class="lot${loud ? ' top' : ''}">${art('bg', 'lot')}${buyButton('floor', '', `Bangun lantai ${state.floors + 1}: ${next.name}`, next.cost, lock)}</div>` : '');
     const box = $('floors');
     while (box.children.length > state.floors) box.firstChild.remove();
@@ -547,11 +547,11 @@
         const m = state.staff[id];
         const cost = E.staffCost(state, id);
         const lock = state.floors < info.floor ? `Butuh lantai ${info.floor}` : '';
-        const speed = (level) => `1 kamar tiap ${decimal.format(E.STAFF_INTERVAL[level])} detik, gaji ${fmt(E.staffWage(id, level))}/menit`;
+        const speed = (level) => `${decimal.format(E.STAFF_INTERVAL[level])} detik/kamar<br>Gaji ${fmt(E.staffWage(id, level))}/menit`;
         const status = m.level
           ? `<span>${speed(m.level)}</span>${m.level < E.MAX_STAFF_LEVEL ? `<span>Lv ${m.level + 1}: ${speed(m.level + 1)}</span>` : ''}${m.resting ? '<span><b>Istirahat, gaji belum terbayar</b></span>' : ''}`
           : `<span>${speed(1)}</span>`;
-        html += `<div class="row" data-key="${id}"><div style="width:62px;flex:none">${catSVG(STAFF_CAT[id], { mood: m.resting ? 'meh' : 'ok', pose: m.resting ? 'sleep' : 'sit', hat: id })}</div><div class="body"><b>${info.name}</b>${pips(m.level, E.MAX_STAFF_LEVEL)}<span>${info.job}</span>${status}</div>${cost === null ? maxed : buyButton('hire', id, m.level ? `Latih ke Lv ${m.level + 1}` : `Rekrut ${info.name}`, cost, lock)}</div>`;
+        html += `<div class="row staff-row" data-key="${id}"><div class="portrait">${catSVG(STAFF_CAT[id], { mood: m.resting ? 'meh' : 'ok', pose: m.resting ? 'sleep' : 'sit', hat: id })}</div><div class="body"><b>${info.name}</b>${pips(m.level, E.MAX_STAFF_LEVEL)}<span>${info.job}</span>${status}</div>${cost === null ? maxed : buyButton('hire', id, m.level ? `Latih ke Lv ${m.level + 1}` : `Rekrut<span class="sr"> ${info.name}</span>`, cost, lock)}</div>`;
       });
       return ['Staf', html];
     },
@@ -779,7 +779,7 @@
       },
     },
     kamar: {
-      title: 'Kamar dan upgrade',
+      title: 'Naikkan level kamar',
       art: () => miniRoom(1, 3),
       body: () => '<p>Makin tinggi level kamar, makin mahal bayaran tamu di sana.</p>'
         + E.ROOM_LEVELS.slice(1).map((l, i) => bookRow(miniRoom(1, i + 1), `Lv ${i + 1}: ${l.name}`, l.pay > 1 ? `Bayaran +${percent(l.pay - 1)} dari Lv 1` : 'Kamar awal', l.cost ? price(l.cost) : '')).join('')

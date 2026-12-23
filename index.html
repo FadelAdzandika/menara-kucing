@@ -117,7 +117,7 @@ b, strong { font-weight: 800; }
 .lot:not(.top) .btn:not(.off) small { color: #17693f; }
 
 .floor {
-  position: relative; display: grid; grid-template: 100% / 23% 1fr 1fr; height: calc(var(--lantai) + 9px);
+  position: relative; display: grid; grid-template: 100% / max(84px, 23%) 1fr 1fr; height: calc(var(--lantai) + 9px);
   background: var(--kayu); border: solid var(--kayu); border-width: 0 4px; gap: 0 3px; padding-top: 9px;
 }
 .floor::before { /* lisplang kayu tiap lantai */
@@ -234,6 +234,7 @@ b, strong { font-weight: 800; }
 .btn.off { background: var(--mati); color: #3f4d62; box-shadow: inset 0 -5px 0 #b4c3c7; }
 .btn.red { background: var(--sirup); color: #fff; box-shadow: inset 0 -5px 0 var(--sirup-tua); }
 .btn.plain { background: var(--tosca-pucat); box-shadow: inset 0 -5px 0 #8fc4c0; }
+.btn.plain[data-id="reset"] { color: #972e32; }
 .btn small { font-size: 12px; font-weight: 700; }
 #tabs { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--tosca); padding-bottom: env(safe-area-inset-bottom); z-index: 21; position: relative; }
 .tab { position: relative; height: 58px; color: #d8f3f0; font-weight: 700; font-size: 12px; display: grid; justify-items: center; align-content: center; gap: 2px; }
@@ -324,7 +325,7 @@ b, strong { font-weight: 800; }
 .chapter.first > .ico { color: var(--tinta); }
 .chapter.first + .chapter { border-top: 0; }
 .chapter:focus-visible { outline-offset: -4px; }
-.sheet-head.has-back { padding-left: 6px; }
+.sheet-head.has-back { padding-left: 6px; column-gap: 4px; }
 .sheet-head.has-back h2 { font-size: 18px; }
 .now { background: var(--kunyit); border: 3px solid var(--tinta); border-radius: 10px; padding: 10px 12px; }
 .now p { font-size: 16px; font-weight: 700; }
@@ -373,7 +374,7 @@ b, strong { font-weight: 800; }
 .choice .body .loves { color: var(--sirup-tua); font-weight: 700; }
 .choice .body .set { color: var(--daun); font-weight: 700; }
 .choice .body .ico { width: 14px; height: 14px; vertical-align: -2px; }
-.choice .btn { flex: none; width: 124px; padding-left: 6px; padding-right: 6px; }
+.choice .btn { flex: none; width: 124px; padding-inline: 8px; font-size: 13px; }
 @media (max-height: 720px) { /* ketiga pilihan muat tanpa digulir */
   .preview { width: 80%; }
   .picks { gap: 6px; }
@@ -381,8 +382,7 @@ b, strong { font-weight: 800; }
   .choice .photo { width: 50px; height: 50px; }
 }
 @media (max-width: 380px) {
-  .choice .btn { width: 116px; padding-left: 2px; padding-right: 2px; }
-  .choice { gap: 8px; }
+  .choice { gap: 6px; padding-inline: 6px; }
   .sheet-head.has-back h2 { font-size: 16px; }
   .tag { max-width: calc(100% - 50px); gap: 2px; font-size: 11px; padding: 3px 5px 3px 3px; }
   .tag .ico { width: 13px; height: 13px; }
@@ -412,6 +412,15 @@ b, strong { font-weight: 800; }
 .row .body b { display: block; font-size: 15px; }
 .row .body span { display: block; font-size: 13px; color: var(--tinta-lembut); }
 .row .btn { flex: none; min-width: 112px; }
+.row .btn[data-act="hire"], .row .btn[data-act="upRoom"], .row .btn[data-act="upFacility"] { width: 120px; padding-inline: 8px; }
+.shortfall::before { content: "· "; }
+.row .shortfall { display: block; }
+.row .shortfall::before { content: none; }
+.staff-row .portrait { flex: none; width: 62px; }
+@media (max-width: 380px) {
+  .staff-row { gap: 8px; }
+  .staff-row .portrait { width: 54px; }
+}
 .thumb { position: relative; width: 54px; height: 70px; flex: none; overflow: hidden; border: 3px solid var(--kayu); border-radius: 8px; }
 .no { width: 46px; flex: none; text-align: center; font: 400 20px/1 var(--display); }
 .no small { display: block; font: 700 12px/1.3 var(--isi); color: var(--tinta-lembut); }
