@@ -562,7 +562,7 @@
         const lock = state.floors < info.floor ? `Butuh lantai ${info.floor}` : '';
         const speed = (level) => `${decimal.format(E.STAFF_INTERVAL[level])} detik/kamar<br>Gaji ${fmt(E.staffWage(id, level))}/menit`;
         const status = m.level
-          ? `<span>${speed(m.level)}</span>${m.level < E.MAX_STAFF_LEVEL ? `<span>Lv ${m.level + 1}: ${speed(m.level + 1)}</span>` : ''}${m.resting ? '<span><b>Istirahat, gaji belum terbayar</b></span>' : ''}`
+          ? `<span>${speed(m.level)}</span>${m.level < E.MAX_STAFF_LEVEL ? `<span class="upnext">Lv ${m.level + 1}: ${speed(m.level + 1)}</span>` : ''}${m.resting ? '<span><b>Istirahat, gaji belum terbayar</b></span>' : ''}`
           : `<span>${speed(1)}</span>`;
         html += `<div class="row staff-row" data-key="${id}"><div class="portrait">${catSVG(STAFF_CAT[id], { mood: m.resting ? 'meh' : 'ok', pose: m.resting ? 'sleep' : 'sit', hat: id })}</div><div class="body"><b>${info.name}</b>${pips(m.level, E.MAX_STAFF_LEVEL)}<span>${info.job}</span>${status}</div>${cost === null ? maxed : buyButton('hire', id, m.level ? `Latih ke Lv ${m.level + 1}` : `Rekrut<span class="sr"> ${info.name}</span>`, cost, lock)}</div>`;
       });
@@ -1020,7 +1020,7 @@
     const room = `#room-${t.roomId}`;
     if (t.kind === 'look') {
       return {
-        coins: '#coins', hearts: '#hearts', mission: '#mission .mission', lobby: '#lobby', room, bubble: `${room} .bubble`,
+        coins: '.balance', hearts: '#hearts', mission: '#mission .mission', lobby: '#lobby', room, bubble: `${room} .bubble`,
         mood: `${room} .tag`, like: `${room} .like`, book: '#help', guest: '#lobby .pick .info', trait: `#lobby [data-id="${t.guestId}"] .trait`,
       }[t.look];
     }
