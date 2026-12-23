@@ -40,17 +40,29 @@
   // Langkah yang hanya dibaca: maju dengan guideNext(), bukan dengan aksi permainan.
   const READ_STEPS = ['sambut', ...TOUR_STEPS, 'sifat', 'balon', 'mood', 'buku', 'tutup'];
 
+  // night = lebih sering datang malam hari
   // hearts = total hati agar jenis ini mulai datang; stay = lama menginap (detik); like = dekorasi kesukaan
   const CATS = [
     { id: 'oren', name: 'Oren', hearts: 0, pay: 20, stay: 24, weight: 10, like: 'tikar', blurb: 'Raja gang. Merasa hotel ini miliknya.' },
     { id: 'belang', name: 'Abu Belang', hearts: 8, pay: 30, stay: 30, weight: 9, like: 'garuk', blurb: 'Satpam pasar yang sedang ambil cuti.' },
-    { id: 'kecap', name: 'Hitam Kecap', hearts: 32, pay: 46, stay: 36, weight: 8, like: 'ikan', blurb: 'Manis, pekat, hilang kalau lampu mati.' },
+    { id: 'kecap', name: 'Hitam Kecap', hearts: 32, pay: 46, stay: 36, weight: 8, like: 'ikan', night: true, blurb: 'Manis, pekat, hilang kalau lampu mati.' },
     { id: 'telon', name: 'Telon', hearts: 80, pay: 70, stay: 44, weight: 7, like: 'akuarium', blurb: 'Tiga warna, tiga pendapat, semua benar.' },
     { id: 'siam', name: 'Siam', hearts: 155, pay: 105, stay: 52, weight: 6, like: 'lukisan', blurb: 'Curhat dari check-in sampai check-out.' },
     { id: 'persia', name: 'Persia Pesek', hearts: 270, pay: 160, stay: 60, weight: 5, like: 'pelangi', blurb: 'Bulunya punya jadwal sendiri.' },
     { id: 'sphynx', name: 'Sphynx Kerupuk', hearts: 420, pay: 240, stay: 70, weight: 4, like: 'lampion', blurb: 'Tidak berbulu, jadi selalu bawa sweter.' },
-    { id: 'astro', name: 'Astronot', hearts: 620, pay: 400, stay: 80, weight: 3, like: 'bintang', blurb: 'Pulang dari bulan, oleh-olehnya batu.' },
+    { id: 'astro', name: 'Astronot', hearts: 620, pay: 400, stay: 80, weight: 3, like: 'bintang', night: true, blurb: 'Pulang dari bulan, oleh-olehnya batu.' },
   ];
+
+  // Waktu hotel dihitung dari s.t, jadi ikut berhenti saat dijeda dan tidak menambah isi simpanan.
+  const DAY_LENGTH = 360; // detik bermain untuk satu hari
+  const OPENING_HOUR = 7; // jam saat hotel pertama kali buka
+  const PHASES = [ // from = jam mulai; sebelum yang pertama masih malam
+    { id: 'pagi', name: 'Pagi', from: 5 },
+    { id: 'siang', name: 'Siang', from: 11 },
+    { id: 'sore', name: 'Sore', from: 15 },
+    { id: 'malam', name: 'Malam', from: 18.5 },
+  ];
+  const NIGHT_PULL = 2.5; // pengali peluang jenis kucing malam pada malam hari
 
   const TRAITS = {
     rakus: { name: 'Rakus', desc: 'Cepat lapar, tapi bayar 25% lebih.', pay: 1.25, need: 'makan', speed: 1.7 },
@@ -168,7 +180,7 @@
     { text: 'Pilih tamu di lobi, lalu taruh di kamar kosong', stat: 'accepted', goal: 1, reward: 20, go: 'terima' },
     { text: 'Rawat kucing 3 kali lewat balon di kamar', stat: 'cared', goal: 3, reward: 20, go: 'rawat' },
     { text: 'Antar 2 tamu sampai pulang', stat: 'served', goal: 2, reward: 25, go: 'layani' },
-    { text: 'Upgrade satu kamar ke Lv 2', value: (s) => maxRoomLevel(s), goal: 2, reward: 40, go: 'kamar' },
+    { text: 'Naikkan satu kamar ke Lv 2', value: (s) => maxRoomLevel(s), goal: 2, reward: 40, go: 'kamar' },
     { text: 'Kumpulkan 14 hati', value: (s) => s.hearts, goal: 14, reward: 60, go: 'layani' },
     { text: 'Bangun lantai 2: Dapur', value: (s) => s.floors, goal: 2, reward: 100, go: 'lantai' },
     { text: 'Rekrut Perawat di tab Staf', value: (s) => s.staff.perawat.level, goal: 1, reward: 80, go: 'perawat' },
@@ -177,7 +189,7 @@
     { text: 'Isi album dengan 3 jenis kucing', value: (s) => albumCount(s), goal: 3, reward: 200, go: 'album' },
     { set: 2, text: 'Pasang 1 dekorasi di kamar', value: (s) => decorCount(s), goal: 1, reward: 200, go: 'hias' },
     { text: 'Rekrut Groomer di tab Staf', value: (s) => s.staff.groomer.level, goal: 1, reward: 200, go: 'groomer' },
-    { text: 'Upgrade satu kamar ke Lv 3', value: (s) => maxRoomLevel(s), goal: 3, reward: 250, go: 'kamar' },
+    { text: 'Naikkan satu kamar ke Lv 3', value: (s) => maxRoomLevel(s), goal: 3, reward: 250, go: 'kamar' },
     { text: 'Bangun lantai 3: Salon', value: (s) => s.floors, goal: 3, reward: 500, go: 'lantai' },
     { text: 'Terima 2 tamu Sultan', stat: 'sultan', goal: 2, reward: 500, go: 'sultan' },
     { text: 'Rekrut Teknisi di tab Staf', value: (s) => s.staff.teknisi.level, goal: 1, reward: 600, go: 'teknisi' },
@@ -285,6 +297,15 @@
     return { id: s.nextId++, type, trait, name, patience, maxPatience: patience };
   }
 
+  /** Hari dan jam hotel sekarang. minute dibulatkan ke 10 menit supaya jamnya tidak berkedip. */
+  function clock(s) {
+    const hours = OPENING_HOUR + s.t / DAY_LENGTH * 24;
+    const hour = hours % 24;
+    const phase = PHASES.filter((p) => hour >= p.from).pop() || PHASES[PHASES.length - 1];
+    return { day: Math.floor(hours / 24) + 1, hour: Math.floor(hour), minute: Math.floor(hour % 1 * 6) * 10, phase: phase.id, name: phase.name };
+  }
+  const isNight = (s) => clock(s).phase === 'malam';
+
   const unlockedCats = (s) => CATS.filter((c) => s.hearts >= c.hearts);
   const nextCat = (s) => CATS.find((c) => s.hearts < c.hearts) || null;
 
@@ -317,7 +338,8 @@
     }
     const types = unlockedCats(s);
     // Jenis yang belum pernah menginap diutamakan supaya hadiah hati cepat terasa.
-    const weights = types.map((c, i) => (c.weight + i * 2) * (s.album[c.id] ? 1 : 3));
+    const night = isNight(s);
+    const weights = types.map((c, i) => (c.weight + i * 2) * (s.album[c.id] ? 1 : 3) * (night && c.night ? NIGHT_PULL : 1));
     let roll = rng() * weights.reduce((a, b) => a + b, 0);
     let type = types[types.length - 1];
     for (let i = 0; i < types.length; i++) {
@@ -822,7 +844,7 @@
   }
 
   const TOUR_TEXT = {
-    lihatKoin: ['coins', 'Ini koinmu, untuk upgrade, membangun, dan menggaji staf.'],
+    lihatKoin: ['coins', 'Ini koinmu, untuk naik level, membangun, dan menggaji staf.'],
     lihatHati: ['hearts', 'Ini hati dari tamu bahagia. Hati membuka lantai dan kucing baru.'],
     lihatMisi: ['mission', 'Ini misi sekarang. Selesaikan untuk dapat hadiah koin.'],
     lihatLobi: ['lobby', 'Ini lobi. Kucing yang mau menginap menunggu di sini.'],
@@ -960,7 +982,7 @@
       if (wanted) return { kind: 'guest', guestId: wanted.id, text: go === 'sultan' ? 'Ini tamu Sultan. Tap dia' : 'Jenis ini belum ada di album. Tap dia' };
       if (go === 'album') {
         const missing = CATS.find((c) => !s.album[c.id]);
-        return { kind: 'sheet', sheet: 'album', row: missing.id };
+        return { kind: 'sheet', sheet: 'album', row: (missing || CATS[0]).id };
       }
       return { kind: 'wait', roomId: null, text: 'Tunggu tamu Sultan datang ke lobi' };
     }
@@ -1705,7 +1727,7 @@
     roomGain, facilityGain, cheapestUpgrade, affordableUpgrade, careAllStatus, careAll,
     nextChore, guideTarget, startGuide, skipGuide, replayGuide, guideInfo, guideCard, guideNext, guidePick, guideProgress,
     nextLesson, learn, eventTarget, advice, bookTarget, missionTarget, tabLock,
-    tabNews, spotlight, queueToast,
+    tabNews, spotlight, queueToast, clock, isNight, DAY_LENGTH, PHASES,
     accept, reject, care, repair, upgradeRoom, buildFloor, upgradeFacility, hireStaff,
     roomUpgradeCost, floorCost, facilityCost, staffCost, staffWage, totalWage,
     currentMission, claimMission, eventAllowed, startEvent, findRunaway, calmRiot,

@@ -1468,3 +1468,50 @@ test('kode pindahan: bolak-balik utuh, kode rusak ditolak tanpa error', () => {
   assert.deepEqual(E.toSave(back, NOW), E.toSave(E.restore(E.toSave(s, NOW), NOW), NOW));
   for (const bad of ['', null, 'halo', 'MEONG1.', 'MEONG1.@@@', E.toCode(s, NOW).slice(0, 60)]) assert.equal(E.fromCode(bad, NOW), null);
 });
+
+// ---------------------------------------------------------------- Waktu
+
+test('jam hotel: buka jam 7 pagi, satu hari 6 menit main, tengah malam ganti hari', () => {
+  const at = (t) => E.clock({ t });
+  const hour = E.DAY_LENGTH / 24;
+  assert.equal(E.DAY_LENGTH, 360);
+  assert.deepEqual(at(0), { day: 1, hour: 7, minute: 0, phase: 'pagi', name: 'Pagi' });
+  assert.deepEqual([3.9, 4, 7.9, 8, 11.4, 11.5, 21.9, 22].map((h) => at(h * hour).phase),
+    ['pagi', 'siang', 'siang', 'sore', 'sore', 'malam', 'malam', 'pagi']);
+  assert.deepEqual([at(16.9 * hour).day, at(17 * hour).day, at(17 * hour).hour], [1, 2, 0]);
+  assert.equal(at(E.DAY_LENGTH * 9).day, 10);
+  for (let t = 0; t < 720; t += 0.7) assert.ok(at(t).minute % 10 === 0 && at(t).minute < 60);
+});
+
+test('jam hotel sama setelah disimpan dan dimuat, dan tidak maju saat ditinggal', () => {
+  const s = hotel(2, { t: 1234 });
+  const back = E.restore(JSON.stringify(E.toSave(s, NOW)), NOW + 3600e3);
+  E.applyOffline(back, NOW + 3600e3);
+  assert.deepEqual(E.clock(back), E.clock(s));
+});
+
+test('kucing malam lebih sering datang saat malam, yang lain tetap datang', () => {
+  const visits = (t) => {
+    const s = hotel(5, { t });
+    E.CATS.forEach((c) => { s.album[c.id] = 1; });
+    const rng = E.makeRng(3);
+    const seen = [];
+    for (let i = 0; i < 3000; i++) {
+      s.t = t; s.queue = []; s.nextGuest = 0;
+      E.tick(s, 0.25, rng).forEach((e) => { if (e.type === 'guest') seen.push(e.guest.type); });
+    }
+    return { share: seen.filter((id) => E.catType(id).night).length / seen.length, kinds: new Set(seen).size };
+  };
+  const day = visits(0);
+  const night = visits(E.DAY_LENGTH / 2);
+  assert.ok(night.share > day.share * 1.5, day.share + ' -> ' + night.share);
+  assert.equal(night.kinds, E.CATS.length);
+});
+
+test('petunjuk misi selalu ada, juga saat album sudah lengkap', () => {
+  for (let mission = 0; mission <= E.MISSIONS.length; mission++) {
+    const s = hotel(5, { mission });
+    E.CATS.forEach((c) => { s.album[c.id] = 1; });
+    assert.ok(E.missionTarget(s).kind, 'misi ' + mission);
+  }
+});
