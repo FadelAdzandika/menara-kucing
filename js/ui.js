@@ -111,7 +111,7 @@
     treat: Art.treat,
     nap: (id, type, warm) => Art.napping(id, type, Boolean(warm)),
     neighbor: Art.neighbor,
-    fest: Art.fest, garland: Art.garland, drama: Art.drama,
+    gamecard: Art.gamecard, fest: Art.fest, garland: Art.garland, drama: Art.drama,
     cat: (type, mood, pose, hat, still) => Art.cat(type, { mood, pose, hat, still: Boolean(still) }),
     room: (level, floor, lantai, dinding, pojok) => Art.room(level, floor, { lantai, dinding, pojok }),
     front: (level, broken, liked) => Art.front(level, Boolean(broken), liked),
@@ -407,7 +407,7 @@
     return patch($('banner'), `<div class="event ${e.kind}${isSpot('kejadian') ? ' top' : ''}" data-key="${e.kind}">${inside}${time}</div>`);
   }
 
-  const TABS = [['bangun', 'Bangun'], ['staf', 'Staf'], ['album', 'Album'], ['misi', 'Misi']];
+  const TABS = [['bangun', 'Bangun'], ['staf', 'Staf'], ['main', 'Main'], ['album', 'Album'], ['misi', 'Misi']];
 
   function renderTabs() {
     const news = E.tabNews(state);
@@ -695,6 +695,11 @@
 
     hias: (id) => decorSheet(id),
 
+    main() {
+      const left = E.gamesPaid(state);
+      return ['Main', `<p class="note">${left ? `${left} permainan berikutnya hari ini berhadiah koin.` : 'Hadiah hari ini sudah habis. Tetap boleh main untuk mengejar rekor.'} Hotel dijeda selama kamu bermain.</p>`
+        + E.GAMES.map((g) => `<div class="row game" data-key="${g.id}"><span class="thumb-game">${art('gamecard', 'gamecard', g.id)}</span><div class="body"><b>${g.name}</b><span>${g.how}</span><span class="record">${state.games.best[g.id] ? `Rekor ${fmt(state.games.best[g.id])} ${g.unit}` : 'Belum pernah dimainkan'}</span></div><button class="btn" data-act="game" data-id="${g.id}" aria-label="Main ${g.name}">Main</button></div>`).join('')];
+    },
     misi() {
       const m = E.currentMission(state);
       let html = `<div class="next-floor"><div class="row"><div class="body"><b>${m.text}</b><span>${fmt(m.progress)} dari ${m.goal}. Hadiah ${fmt(m.reward)} koin.</span><div class="bar"><i style="width:${percent(m.progress / m.goal)}"></i></div></div></div>${m.done ? `<button class="btn" data-act="claim"><span>Ambil ${fmt(m.reward)} koin</span></button>` : ''}</div>`;
@@ -1143,6 +1148,7 @@
         + bookRow(art('pal still', 'neighbor', 'lirik'), 'Kucing tetangga', `Lewat sekali sehari di depan hotel. Setelah ${E.NEIGHBOR.friends} kali disapa dia menetap.`)
         + bookRow(art('fete', 'fest', 'topeng'), 'Pesta', `Sekali tiap 6 hari mulai lantai ${E.FEST.floor}. Pilih satu dari dua, semuanya menguntungkan.`)
         + bookRow(icon('gosip'), `Drama hotel: ${Object.keys(state.dramas).length} dari ${E.DRAMAS.length}`, 'Cerita bersambung antara dua langganan. Kamu yang memilih penutupnya.')
+        + bookRow(icon('main'), 'Main', `Tiga permainan kecil di tab Main. ${E.GAME.paid} permainan pertama tiap hari berhadiah koin.`)
         + bookRow(icon('tamu'), 'Buku tamu', 'Sebagian tamu menulis ulasan. Bintangnya hanya untuk hiburan, tidak mengubah bayaran.')
         + '<h3>Jenis kucing, hati yang dibutuhkan, dan bayarannya</h3>'
         + `<div class="kinds">${E.CATS.map((c) => `<div>${catSVG(c.id, { still: true })}<b>${c.name}</b><span>${icon('heart')} ${fmt(c.hearts)}</span><span>${price(c.pay)}</span></div>`).join('')}</div>`,
@@ -1181,7 +1187,7 @@
   }
 
   /** Lembar kamar tetap berjalan karena dipakai merawat; lembar lain dan perayaan menghentikan waktu. */
-  const paused = () => Boolean(party || reading() || (sheet && sheet.kind !== 'room'));
+  const paused = () => Boolean(Play.active() || party || reading() || (sheet && sheet.kind !== 'room'));
 
   /** Sorotan panduan yang sedang dibaca; layar di belakangnya tidak bisa di-tap. */
   const reading = () => (party || sheet ? null : E.guideInfo(state, selected));
@@ -1189,10 +1195,10 @@
   const isTabSheet = () => Boolean(sheet && TABS.some(([t]) => t === sheet.kind));
 
   function syncInert() {
-    const blocked = Boolean(party || reading());
+    const blocked = Boolean(party || reading() || Play.active());
     ['hud', 'mission', 'stage', 'lobby'].forEach((part) => { $(part).inert = Boolean(sheet || blocked); });
     $('tabs').inert = Boolean(blocked || (sheet && !isTabSheet()));
-    $('sheet').inert = Boolean(party);
+    $('sheet').inert = Boolean(party || Play.active());
     $('sheet').setAttribute('aria-modal', String(!isTabSheet()));
   }
 
@@ -1203,7 +1209,7 @@
   }
 
   function nextParty() {
-    if (party || sheet) return;
+    if (party || sheet || Play.active()) return;
     const card = E.guideCard(state);
     // Perayaan tidak memotong pemain yang sedang memilih kamar.
     const next = card ? { kind: card } : (selected === null && parties.length && parties[0].at <= Date.now() && parties.shift()) || nextMorning() || nextLesson();
@@ -1711,6 +1717,7 @@
   }
   /** Pesta punya lagunya sendiri, kecuali Pesta Piyama yang memakai lagu tidur. */
   function tune() {
+    if (Play.active()) return 'pesta';
     const fest = E.festId(state);
     return fest ? (fest === 'piyama' ? 'malam' : 'pesta') : E.clock(state).phase;
   }
@@ -1719,7 +1726,7 @@
     if (!audio || audio.state !== 'running') return;
     try {
       if (!band) band = Music.player(audio);
-      band.update(state.music ? tune() : null, paused() ? 0.45 : 1);
+      band.update(state.music ? tune() : null, paused() && !Play.active() ? 0.45 : 1);
     } catch (e) { /* musik hanya pelengkap */ }
   }
   /** Tab disembunyikan atau layar mati: semua suara ikut berhenti. */
@@ -1938,6 +1945,29 @@
       celebrate({ ...result, kind: 'drama' });
       save();
     },
+    game(id) {
+      const game = E.GAMES.find((g) => g.id === id);
+      if (E.tabLock(state, 'main')) return;
+      play('tap');
+      toasts = []; // pesan dari hotel tidak menutupi permainan
+      showToast();
+      const known = E.CATS.filter((c) => state.album[c.id] > 0).map((c) => c.id);
+      Play.start({
+        box: $('game'), id, title: game.name, icon, sound: play,
+        types: known.length >= 3 ? known : E.CATS.slice(0, 3).map((c) => c.id),
+        paint: (kind, ...args) => (kind === 'cat' ? Art.cat(args[0], { mood: args[1], pose: args[2], still: true }) : Art[kind](...args)),
+        end(score) {
+          const r = E.finishGame(state, id, score);
+          save();
+          play(r.record ? 'build' : 'coin');
+          return `<div class="card"><h2>${r.record ? 'Rekor baru!' : 'Selesai!'}</h2><p class="total">${fmt(score)} <small>${game.unit}</small></p><p>${r.record ? 'Nilai terbaikmu sejauh ini.' : `Rekormu ${fmt(r.best)} ${game.unit}`}</p>
+            <p class="gain">${r.coins ? `${icon('coin')} +${fmt(r.coins)} ${icon('heart')} +${r.hearts}` : 'Hadiah hari ini sudah habis, rekornya tetap dihitung'}</p>
+            <button class="btn" data-g="again">Main lagi</button><button class="btn plain" data-g="close">Selesai</button></div>`;
+        },
+        close() { lastFrame = Date.now(); syncInert(); render(); focusOn(`#sheet [data-act="game"][data-id="${id}"]`); },
+      });
+      syncInert();
+    },
     nap(id, el) {
       const result = E.tuckIn(state);
       if (!attempt(result, el)) return;
@@ -2130,6 +2160,7 @@
   }
 
   function onKey(event) {
+    if (Play.active()) return;
     if (event.key === 'Escape') {
       if (party && E.guideCard(state)) { ACTIONS[party.kind === 'sambut' ? 'skipGuide' : 'guideNext'](); render(); focusOn(focusNext || '#lobby .guest'); }
       else if (party) dismissParty();
@@ -2234,6 +2265,7 @@
     $('scroll').scrollTop = $('scroll').scrollHeight;
     comeBack();
     nextParty();
+    Play.setup($('game'));
     $('app').addEventListener('click', onClick);
     document.addEventListener('keydown', onKey);
     document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sleepAudio(); } else { if (audio) wakeAudio(); comeBack(); } });

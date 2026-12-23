@@ -1041,7 +1041,88 @@
     }
     return svg('drama',160,100,back+actor(a,...left)+actor(b,...right)+front);
   }
-  const Art = { fest, garland, drama, napping, neighbor, treat, place, decal, memory, trophy, festival, trim, weather, pavement, postcard, cat, room, front, decor, facility, roof, lot, sky, clouds, street };
+  // Benda permainan bertumpu di tengah bawah kotak gambar.
+  function jumpingFish(rare){
+    const fin=rare?'#ff8831':'#368ac0';
+    return outlined(path('M18 14Q19 3 32 8L37 16M23 29Q29 39 36 27',fin)+
+      path('M41 18Q49 10 56 12L53 21L57 30Q49 32 41 25Q21 40 5 24Q1 19 7 15Q24 1 41 18Z',rare?gold:'#65dada')+
+      flat('M6 22Q22 27 40 22Q21 38 6 22',milk)+line('M20 13Q25 20 20 28')+
+      path('M27 19Q36 16 33 21L28 24',fin)+plain(dot(13,18,3,ink)+dot(14,17,1,'white')),ink,2.6)+
+      (rare?outlined(path('M42 1L45 8L52 10L45 13L42 20L39 13L32 10L39 8ZM12 27L14 31L18 33L14 35L12 39L10 35L6 33L10 31Z','#fffbd1'),'#a85319',1.6):'');
+  }
+  const thong=move(outlined(path('M5 19Q4 7 20 7L44 11Q56 12 56 22Q56 34 42 33L18 35Q4 34 5 19Z','#a93b54')+
+    path('M5 17Q6 3 22 5L45 9Q58 11 55 21Q54 29 41 28L19 31Q4 31 5 17Z',coral)+
+    line('M33 9Q20 10 16 18Q23 25 34 26',ink,7)+line('M33 9Q20 10 16 18Q23 25 34 26',milk,3.5)+dot(16,18,3,gold),ink,2.6),'rotate(-17 30 20)');
+  function catchBowl(oops){
+    return outlined(path('M5 39Q10 73 32 74H72Q95 72 99 39Z',coral)+
+      flat('M12 52Q27 70 89 59Q82 72 71 72H33Q20 72 12 52','#c53651')+
+      box(2,31,100,13,6,milk)+box(8,34,88,6,3,'#78394b')+
+      (oops?move(thong,'translate(38 -3) rotate(-36 30 20)'):'' )+
+      box(4,39,96,6,3,milk)+
+      (oops?dot(37,55,5,'white')+dot(67,55,5,'white')+dot(52,62,4,ink)+plain(dot(37,55,2,ink)+dot(67,55,2,ink)):
+        line('M32 56q4-8 8 0M64 56q4-8 8 0M44 59q4 7 8 0q4 7 8 0',ink,3))+
+      line('M28 61h6M70 61h6','#ffa695',3),ink,2.6);
+  }
+  const TOYS={
+    ikan:[60,40,jumpingFish(false)], emas:[60,40,jumpingFish(true)], sandal:[60,40,thong],
+    mangkuk:[104,48,move(catchBowl(false),'translate(0 -28)')], mangkuksandal:[104,76,catchBowl(true)],
+    kasur:[180,26,outlined(box(2,3,176,21,10,'#299991')+box(2,2,176,14,7,'#8be6cc')+
+      repeat(9,i=>line('M'+(14+i*19)+' 6l4 6',milk,4)),ink,2.6)],
+    bau:[92,72,group(outlined(path('M17 63C-3 62 0 39 12 39Q4 19 27 20C30 1 60 2 62 19Q86 12 82 37C99 48 84 67 68 62Q53 74 39 63Q26 71 17 63Z','#bbef55'),'#58993e',3),'opacity=".38"')+
+      line('M11 52c15-2-5-14 6-21M74 56c-9-12 11-13 2-24M34 15q-5-4 1-11','#659d33',3)+dot(86,21,4,'#9ac843')+dot(6,22,3,'#9ac843')],
+  };
+  const toy=id=>svg('toy',...TOYS[id]);
+
+  function skyline(){
+    const cloud=path('M0 0Q-3-13 15-13C17-39 55-41 59-18Q81-24 84-8Q100-8 99 0Z','#fffdf0');
+    return box(-120,-180,540,740,0,'#9de1f3')+dot(238,22,36,'#ffefae')+
+      move(cloud,'translate(192 52) scale(1.3)')+move(cloud,'translate(-23 79)')+move(cloud,'translate(246 205) scale(.8)')+
+      move(cloud,'translate(-59 237) scale(1.3)')+move(cloud,'translate(67 -42) scale(.7)')+
+      line('M67 25q5-4 10 2q6-7 11-4M93 12q4-3 8 2q4-6 9-3','#589ebd',2)+
+      repeat(11,i=>move(box(0,0,56,300,4,'#85cadf')+box(8,-12,40,16,2,'#85cadf'),
+        'translate('+(-120+i*52)+' '+[307,273,324,345,369,359,340,305,274,296,330][i]+')'))+
+      repeat(8,i=>move(path('M0 350V0L18 14H49L66 0V350Z','#69b3ce')+
+        dot(21,29,3,milk)+dot(45,29,3,milk)+line('M29 33q2 4 4 0q2 4 4 0',milk)+
+        repeat(15,j=>box(10+j%3*18,49+Math.floor(j/3)*25,10,15,3,'#a2dceb')),
+        'translate('+(-120+i*69)+' '+[320,281,358,409,390,352,262,322][i]+')'));
+  }
+  function kitchen(){
+    return box(-120,-180,540,740,0,'#ffeaca')+
+      repeat(12,i=>line('M-120 '+(-154+i*45)+'h540M'+(-120+i*45)+' -180V340','#f8dcb9',1.5))+
+      outlined(box(19,9,262,11,5,'#594456')+path('M42 0H258L250 37Q248 51 231 51H69Q52 51 50 37Z','#e95350')+
+        box(36,-5,228,14,7,'#ff8971')+path('M43-5Q46-24 66-18Q83-44 106-20Q121-31 137-16Q158-41 182-19Q205-31 218-16Q245-30 257-5Z',milk),'#713f48',3)+
+      line('M51 21H249',milk,5)+paw(150,35,.9,milk)+
+      repeat(3,i=>move(line('M0 0C16-13-15-15 1-33','#fffaf0',7),'translate('+(83+i*66)+' -37)'))+
+      outlined(box(-122,338,544,226,0,'#d48650')+box(-122,331,544,46,5,'#ffcf85')+
+        box(-122,377,544,10,3,'#fff1c8')+repeat(5,i=>box(-118+i*109,395,100,102,7,'#ffe3aa')+box(-86+i*109,406,36,7,3,'#995446')),'#91514a',2.5)+
+      line('M-120 344H420M-120 365H420','#f4af68',2);
+  }
+  function cabin(){
+    return box(-120,-180,540,740,0,'#7aa8af')+
+      outlined(box(-14,-182,328,528,10,'#d2ede5')+box(12,-182,276,457,6,'#bce1df')+
+        box(23,-182,254,449,6,'#d2ede5')+box(-120,130,540,13,6,'#769fa7')+
+        box(-120,126,540,10,5,'#f9df99')+box(-120,278,540,285,0,'#91b8c2')+
+        path('M12 258H288L420 401V560H-120V401Z','#a6c9ce'),'#597b89',2)+
+      line('M-120 359H420M-120 425H420M87 259L-9 560M213 259L309 560','#8ab4bf',2)+
+      outlined(box(106,5,88,46,10,'#ffdb89')+box(112,11,76,34,6,'#334355')+
+        box(260,21,33,103,8,'#fdf2c8')+repeat(4,i=>dot(276,37+23*i,8,i===1?gold:'#97bbc1')),'#49536a',2.5)+
+      path('M120 31L130 19L140 31Z',gold)+line('M151 19h11v8h-11v9h11M170 19h10v17h-10M171 27h8',gold,3)+
+      line('M273 60h6M276 57v6',ink,2);
+  }
+  const scenery=id=>svg('scenery',300,380,({menara:skyline,ikan:kitchen,lift:cabin})[id](),'xMidYMid slice');
+
+  function gamecard(id){
+    const face=c=>outlined(path('M4 16L6 2L16 7Q25 4 34 7L44 2L46 16Q47 25 36 25H14Q3 25 4 16Z',c)+
+      dot(16,15,1.4,ink)+dot(34,15,1.4,ink)+line('M21 18q2 3 4 0q2 3 4 0'));
+    const cards={
+      menara:move(face('#ffb344'),'translate(6 0) scale(.76)')+move(face(milk),'translate(0 17)')+outlined(box(2,42,46,6,3,'#58cfb8')),
+      ikan:move(TOYS.emas[2],'translate(2 -1) scale(.74)')+move(TOYS.mangkuk[2],'translate(1 27) scale(.46)'),
+      lift:outlined(box(4,2,42,46,6,'#79bfcb')+box(9,17,32,31,2,milk)+line('M25 17V47')+
+        path('M10 12L16 6L22 12ZM28 6L34 12L40 6Z',gold))+move(face('#ffa750'),'translate(6 27) scale(.76)'),
+    };
+    return svg('gamecard',50,50,cards[id]);
+  }
+  const Art = { toy, scenery, gamecard, fest, garland, drama, napping, neighbor, treat, place, decal, memory, trophy, festival, trim, weather, pavement, postcard, cat, room, front, decor, facility, roof, lot, sky, clouds, street };
   root.Art=Art;
   if(typeof module!=='undefined'&&module.exports)module.exports=Art;
 })(globalThis);

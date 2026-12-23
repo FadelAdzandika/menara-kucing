@@ -126,6 +126,15 @@
     { id: 'jendela', name: 'Rebutan Jendela' }, { id: 'nyanyi', name: 'Duet Tengah Malam' }, { id: 'kotak', name: 'Kardus Keramat' },
   ];
 
+  // Minigame (aturannya di js/games.js): bebas dimainkan, tapi hanya beberapa pertama tiap hari yang dibayar.
+  // coins dan max = kali bayaran rata-rata; target = nilai yang membayar dua kali coins.
+  const GAME = { paid: 3, hearts: 1, coins: 0.5, max: 1.5 };
+  const GAMES = [
+    { id: 'menara', name: 'Menara Kucing', how: 'Tumpuk kucing tidur setinggi mungkin', unit: 'tingkat', target: 12 },
+    { id: 'ikan', name: 'Tangkap Ikan', how: 'Tadah ikan yang lompat dari panci', unit: 'poin', target: 35 },
+    { id: 'lift', name: 'Siapa yang Kentut?', how: 'Cari pelakunya sebelum lift terbuka', unit: 'pelaku', target: 8 },
+  ];
+
   const MOMENTS = [
     { id: 'mager', name: 'Tidur Siang Abadi', how: 'Tamu Mager sedang menginap', find: (s) => shown(s).find((r) => r.cat.trait === 'mager') },
     { id: 'kenyang', name: 'Perut Bulat', how: 'Tamu Rakus yang kenyang', find: (s) => shown(s).find((r) => r.cat.trait === 'rakus' && r.cat.needs.makan > 80) },
@@ -446,6 +455,7 @@
       drama: null, // cerita yang sedang berjalan: { id, a, b, step, ready, day }
       dramas: {}, // cerita yang sudah tamat: { a, b, end }
       dramaDay: 0, // hari terakhir sebuah cerita tamat
+      games: { day: 0, played: 0, best: Object.fromEntries(GAMES.map((g) => [g.id, 0])) }, // played = permainan yang sudah dibayar hari itu
       greeted: 0, // hari terakhir kartu paginya dibaca
       secretDay: 0, // hari terakhir kucing misterius datang
       owned: [], // id dekorasi yang sudah dibeli
@@ -1526,6 +1536,7 @@
   /** Syarat tab yang belum berguna, atau null kalau sudah terbuka. */
   function tabLock(s, id) {
     if (id === 'staf' && s.floors < STAFF.perawat.floor) return 'Staf buka setelah lantai ' + STAFF.perawat.floor + ' dibangun';
+    if (id === 'main' && s.guide) return 'Permainan buka setelah panduan selesai';
     if (id === 'album' && !albumCount(s)) return 'Album buka setelah tamu pertama pulang';
     return null;
   }
@@ -1885,6 +1896,23 @@
     s.dramaDay = shiftDay(s);
     s.hearts += DRAMA.hearts;
     return { ok: true, id: d.id, a: d.a, b: d.b, end, hearts: DRAMA.hearts, count: Object.keys(s.dramas).length };
+  }
+
+  /** Sisa permainan yang masih dibayar hari ini. */
+  const gamesPaid = (s) => (s.games.day === shiftDay(s) ? Math.max(0, GAME.paid - s.games.played) : GAME.paid);
+  function finishGame(s, id, score) {
+    const game = GAMES.find((g) => g.id === id);
+    if (!game) return fail('Permainan tidak dikenal');
+    const paid = gamesPaid(s) > 0;
+    const coins = paid ? Math.max(1, Math.round(eventUnit(s) * Math.min(GAME.max, GAME.coins * (1 + score / game.target)))) : 0;
+    const hearts = paid ? GAME.hearts : 0;
+    if (s.games.day !== shiftDay(s)) Object.assign(s.games, { day: shiftDay(s), played: 0 });
+    if (paid) s.games.played++;
+    const record = score > s.games.best[id];
+    if (record) s.games.best[id] = score;
+    addCoins(s, coins);
+    s.hearts += hearts;
+    return { ok: true, id, score, coins, hearts, record, best: s.games.best[id], left: gamesPaid(s) };
   }
 
   function openMail(s) {
@@ -2297,6 +2325,11 @@
       if (a && b) s.dramas[id] = { a, b, end: d.end === 1 ? 1 : 0 };
     });
     s.dramaDay = int(data.dramaDay, 0, shiftDay(s), 0);
+    const games = obj(data.games);
+    const best = obj(games.best);
+    s.games.day = int(games.day, 0, shiftDay(s), 0);
+    s.games.played = int(games.played, 0, GAME.paid, 0);
+    GAMES.forEach((g) => { s.games.best[g.id] = int(best[g.id], 0, 1e6, 0); });
 
     s.careWait = num(data.careWait, 0, CARE_ALL_WAIT, 0);
     // Simpanan versi lama tidak punya panduan: hanya yang belum pernah menerima tamu yang dipandu.
@@ -2336,7 +2369,7 @@
     FLOORS, FACILITIES, STAFF, STAFF_IDS, STAFF_INTERVAL, MISSIONS, EVENT_NAMES, EVENT_TIME, VIRAL_PAY, CAT_NAMES,
     CARE_ALL_FLOOR, CARE_ALL_MIN, CARE_ALL_WAIT, GUIDE_STEPS, TOUR_STEPS, PLAY_STEPS,
     ROOM_FLOOR_FACTOR, MOODS, EVENT_HEARTS, INSPECT, VIRAL_SPEED, LESSONS, TIP_GAP,
-    MAX_REGULARS, REGULAR, BONDS, SEASONS, SEASON_DAYS, seasonOn, seasonId, SNAP, MOMENTS, takePhoto, NAP, NAPS, tuckIn, NEIGHBOR, neighborHome, giftReady, greetNeighbor, FEST, FESTS, festId, festOffer, throwFest, DRAMA, DRAMAS, readDrama, endDrama, TRIP, PLACES, POSTCARDS, openMail, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
+    MAX_REGULARS, REGULAR, BONDS, SEASONS, SEASON_DAYS, seasonOn, seasonId, SNAP, MOMENTS, takePhoto, NAP, NAPS, tuckIn, NEIGHBOR, neighborHome, giftReady, greetNeighbor, GAME, GAMES, gamesPaid, finishGame, FEST, FESTS, festId, festOffer, throwFest, DRAMA, DRAMAS, readDrama, endDrama, TRIP, PLACES, POSTCARDS, openMail, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
     getDecor, regularOf, roomDecor, bondOf, regularChance, releaseRegular, whereIs, guestPay,
     likedDecor, decorMood, decorOpen, decorStatus, placeDecor, removeDecor,
     makeRng, newState, tick, catType, catRank, getRoom, isHome, albumCount, unlockedCats, nextCat, missionAt,
