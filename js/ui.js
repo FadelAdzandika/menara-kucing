@@ -804,7 +804,7 @@
   }).join('')}</div>`;
 
   const placeOf = (id) => E.POSTCARDS.find((c) => c.id === id).place;
-  const postcardHTML = (id, type) => `<span class="mailcard">${art('place-art', 'place', placeOf(id))}${catSVG(type, { mood: 'happy', still: true })}</span>`;
+  const postcardHTML = (id, type) => `<span class="mailcard">${art('place-art', 'place', placeOf(id), id.slice(-1))}${catSVG(type, { mood: 'happy', still: true })}</span>`;
   const postcardList = () => `<p class="note">Langganan yang sudah akrab kadang liburan sendiri. Kartu posnya datang besok paginya.</p><div class="photos">${E.POSTCARDS.map((c) => {
     const from = state.cards[c.id];
     if (!from) return `<figure class="shut" data-key="${c.id}"><span class="mailcard">${icon('amplop')}</span><b>???</b><figcaption>Belum datang</figcaption></figure>`;

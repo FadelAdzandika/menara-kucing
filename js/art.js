@@ -689,15 +689,145 @@
     return svg('postcard',314,170,scenes[id]+cast(gleam,20,54,.68)+cast(gleam,289,134,.86),'xMidYMid meet');
   }
 
-  // Pemandangan kartu pos, 160x100.
+  // Kartu pos 160x100. Kucing pengirim mengisi sisi kanan mulai sekitar x=80.
+  const miniCat=(x,y,k,c=milk,sleep=false)=>move(
+    path('M-11 0L-10-10L-4-6Q0-7 4-6L10-10L11 0Q14 10 0 10T-11 0Z',c)
+    +line(sleep?'M-7 1q2 3 4 0M3 1q2 3 4 0':'M-5 0v2M5 0v2')
+    +line('M-2 4q2 2 4 0',ink,1.5),'translate('+x+' '+y+') scale('+k+')');
+  const gulls=line('M46 13q4-2 7 3q2-5 7-5M65 22q3-2 6 2q2-4 5-4','#475175',1.7);
+  const beach=flat('M0 0H160V100H0Z','#84dcf3')+dot(129,18,13,'#ffdf60')
+    +flat('M0 21Q4 12 11 15C13 3 29 3 31 15Q39 13 42 21ZM109 28q4-9 11-5q6-11 15 0q10-4 15 5Z',milk)+gulls
+    +flat('M0 43Q20 34 35 43T80 43T120 42T160 38V80H0Z','#229dc5')
+    +flat('M0 55Q20 47 40 55T80 55T120 55T160 55V80H0Z','#49d9ce')
+    +line('M3 47h9m4 0h3M53 51h11m5 0h3M90 46h16m4 0h5M8 60h14m50 3h12','#c7fffa')
+    +outlined(path('M94 14L77 35H94ZM97 21V35H108Z',milk)+path('M76 38h34l-6 5H81ZM94 14v7l-6 2Z',coral),ink,1.6)
+    +flat('M0 66Q28 72 68 64T160 65V100H0Z','#ffdf99')
+    +line('M0 66Q28 72 68 64T160 65',milk,4)
+    +line('M9 86h3m4 6h5M60 92h4m6-5h2M37 78h5','#de9858',3)
+    +flat('M28 88l4 1 3-4 1 5 5 1-5 2-1 4-3-4-5 1 3-4Z','#ff8560')
+    +outlined(line('M151 66q-2-23-10-33','#89503d',6)
+      +path('M141 33q-19-4-24 12l19-8q-7 5-6 16l12-16 14 12q-1-9-10-15l18 2q-4-11-18-7l10-15q-14 1-16 14q-7-11-19-8Z','#45bb76')
+      +dot(140,36,4,'#b56138')+dot(147,35,3.5,'#df8651'));
+  const shore=[
+    // Garam tumpah di atas ombak.
+    move(path('M-15-12Q-15-17-8-17H8Q15-17 15-12L11 12Q10 17 7 17H-7Q-10 17-11 12Z','#b2f3fe')
+      +flat('M-12-7L11-12L8 13H-8Z','white')+box(-10,15,20,8,3,'#8397bf')
+      +line('M-5 19h.2M0 19h.2M5 19h.2')+line('M-6-3q2-4 4 0M2-3q2-4 4 0')+dot(0,4,2,coral),'translate(32 36) rotate(-48)')
+    +line('M53 54l1 1m4-5h.5M61 57l2 1m-8 3h1',milk,3)
+    +path('M3 76Q16 59 33 67Q29 54 40 56Q39 64 50 66Q74 64 78 77Q65 72 58 80Q48 85 37 78Q20 72 3 76Z','#37bddf')
+    +line('M10 71q11-9 23-4q-4-11 7-11M49 68q11-3 18 2',milk,4)+dot(21,57,3,milk)+dot(71,59,2,milk),
+    // Sang raja mengintip dari balik benteng.
+    line('M22 54V27')+path('M22 27l15 5-15 6Z',coral)+miniCat(48,44,1.15,'#ff9a51')
+    +path('M39 36l-3-12 8 5 5-9 5 9 7-5-3 12Z',gold)+line('M40 41l5 2m6 0 5-2')
+    +path('M19 83V55H75V83Z','#da8942')
+    +path('M12 84l3-24-3-2V48h7v5h7v-5h7v10l-3 2 3 24ZM56 84l3-24-3-2V48h7v5h7v-5h7v10l-3 2 3 24Z','#ffc65c')
+    +path('M37 83V73a8 8 0 0 1 16 0V83ZM20 65h5v7h-5ZM64 65h5v7h-5Z','#7f4537')
+    +line('M10 85h68','#ffbf56',5)+line('M17 58h11M61 58h11M37 59h14',milk),
+    // Satu capit terulur ke arah pengirim.
+    line('M26 71l-10-10M54 68Q65 67 69 49M25 75l-12 5m15 1-8 6m34-11 13 4m-16 1 9 7',ink,4)
+    +path('M24 63Q7 69 9 50l8 6 6-8Q30 56 24 63ZM63 53Q46 42 61 28l5 13 13-10Q85 55 63 53Z','#ff5753')
+    +path('M18 73C18 54 60 54 60 73C60 88 18 88 18 73Z','#ff7053')
+    +dot(30,60,6,milk)+dot(46,60,6,milk)+line('M32 59v2m16-2v2',ink,3)+line('M34 71q5 7 10 0')
+    +line('M51 27l-4-4m26 1 2-5M82 27l4-3',milk,3)
+  ];
+  const ridge=flat('M0 0H160V100H0Z','#ffbd98')+dot(115,22,16,'#fff09d')
+    +flat('M0 19Q10 9 22 16Q31 4 45 17H67L74 21H0ZM91 32l8-4h28q9-10 19-3l14-2v9Z',milk)
+    +flat('M0 68L33 28L61 56L87 19L124 59L147 31L173 68V90H0Z','#9c86b1')
+    +outlined(path('M39 74L83 12L136 75Z','#6578a5')+path('M65 37L83 12L104 37L92 34L86 42L79 33L74 39Z',milk))
+    +flat('M0 61Q22 47 51 60T115 56L160 42V100H0Z','#368477')
+    +flat('M0 74Q35 59 86 70T160 59V100H0Z','#94ce77')
+    +flat('M85 64Q115 28 160 38V64Z','#368477')
+    +outlined(path('M-5 70L4 45L13 70ZM8 73L19 37L30 73ZM124 61L135 33L145 61ZM137 65L152 22L166 65Z','#226558')
+      +path('M104 39l13-17 19 17Z','#ffa34f')+path('M109 39l8-12 5 12Z',ink))
+    +line('M5 89l4 3 2-6M69 88l2 4 5-5M26 95l-2-4','#39785b',2.5)
+    +line('M14 83h1M65 94h1M78 80h1','#ffed89',4);
+  const hikes=[
+    flat('M0 53Q4 42 18 46Q27 29 45 45Q57 33 71 48Q84 40 94 51Q123 41 160 51V83H0Z','#fffaf0')
+    +line('M0 61h23m50-5h36M9 70h26m21-5h24','#c5dae6',4)
+    +path('M-5 103L34 72L52 69L87 103Z','#736b8d')+path('M16 86L34 72L52 69L69 85L48 81L36 89L31 82Z',milk)
+    +line('M40 72V13',ink,4)+dot(40,12,3,gold)+path('M40 16Q50 9 62 16T85 16L78 28L83 39Q74 44 61 38T40 38Z',coral)
+    +plain(miniCat(57,27,.7))+line('M6 78h19M66 76h17M47 94h43',milk,5),
+    path('M15 79Q11 32 41 32Q71 30 73 79Z','#e45348')+dot(41,28,10,milk)
+    +line('M23 59q2-13 8-17M64 59q-2-13-9-17','#ff9072',4)
+    +miniCat(44,55,1.6,'#ffd18b',true)+box(11,66,65,19,8,'#ff7760')
+    +line('M19 73v6m9-6v6m9-6v6m9-6v6m9-6v6m9-6v6','#c43e45',3)
+    +line('M62 27h8l-8 8h8M48 10h7l-7 7h7',ink,2.5),
+    path('M5 80L27 28L41 40L57 29L74 80Z','#9080b6')
+    +path('M17 52L27 28L41 40L57 29L65 52L53 46L45 52L31 45Z',milk)
+    +line('M28 58q3-6 6 0m12 0q3-6 6 0')+dot(40,66,5,'#ff8691')
+    +line('M67 50q7 4 4 12M73 44q11 8 6 20',milk,3)
+    +path('M82 44Q78 31 88 31V17l14-3v15q-2 9-10 5q-4-6 6-7v-7l-6 1v13Q91 44 82 44Z',gold)
+  ];
+  const fair=flat('M0 0H160V100H0Z','#39376e')+dot(126,16,10,'#fff59d')
+    +star(106,23,.65)+star(150,10,.85)+star(86,8,.6)
+    +flat('M0 58L22 41L43 58L67 41L89 57L111 34L130 51L152 36L170 54V100H0Z','#aa6493')
+    +flat('M0 76H160V100H0Z','#67538b')
+    +line('M0 3Q48 29 89 14T160 22',ink,2.5)
+    +repeat(10,i=>dot(6+i*16,[6,12,16,18,18,15,10,9,12,18][i],3.5,[gold,'#ff8894','#7ff6dc'][i%3]))
+    +outlined(path('M90 55h71v22H90Z','#ffdf89')+path('M85 55l8-14h64l8 14Z','#29b4ad')
+      +path('M97 55l6-14h10l-3 14ZM123 55V41h10l3 14ZM148 55l-5-14h9l7 14Z',milk)
+      +line('M82 62L93 32M82 62L79 35M82 62L70 31',ink,1.5)
+      +dot(91,31,7,gold)+dot(70,30,8,coral)+dot(81,25,7,'#66e3df'))
+    +line('M10 94h12m41-3h12m-36 5h5M5 82h4M82 83h5','#da8cb1',3);
+  const wheel=path('M19 87L43 42L68 87H58L43 58L29 87Z','#59dccc')
+    +dot(43,46,31,'none',' stroke="'+ink+'" stroke-width="7"')+line('M43 15v62M12 46h62M21 24l44 44M21 68l44-44','#ffae68',2.5)
+    +dot(43,46,31,'none',' stroke="'+gold+'" stroke-width="3"')+dot(43,46,11,coral)+plain(star(43,46,1.5))
+    +[[43,15],[65,24],[74,46],[65,68],[43,77],[21,68],[12,46],[21,24]].map(([x,y],i)=>
+      (i===7||i===2?miniCat(x,y-3,.52):'')+box(x-7,y,14,9,4,[coral,'#4ee0c9',gold][i%3])).join('');
+  const fairStall=box(11,28,66,58,3,'#773e5b')+path('M6 32L12 15H75L82 32Q77 42 67 33Q59 42 51 33Q43 42 35 33Q27 42 19 33Q9 41 6 32Z',coral)
+    +flat('M20 32L24 16H35V32Q27 41 20 32ZM52 32L51 16H63L66 32Q59 40 52 32Z',milk)
+    +box(8,74,72,13,3,'#ffa84e')+line('M13 79h61',milk);
+  const mask=(x,y,k,c,accent)=>move(path('M-13 0L-14-13L-5-8H5L14-13L13 1Q11 10 0 13Q-12 10-13 0Z',c)
+    +line('M-9-5l4 2M9-5L5-3M0-7v3',accent,2.8)
+    +line('M-9 0q2 5 6 2M9 0Q7 5 3 2',ink,2.5)+line('M-2 6h4',accent,2.5),'translate('+x+' '+y+') scale('+k+')');
+  const rides=[
+    wheel,
+    fairStall+box(38,46,9,28,4,'#79e8db')+box(18,55,7,19,3,milk)+box(63,55,7,19,3,milk)
+    +line('M28 55C22 65 68 65 58 53',ink,7)+line('M28 55C22 65 68 65 58 53',gold,3.5)
+    +move(path('M-18 0Q-7-16 8-1L18-8V8L8 1Q-7 16-18 0Z','#ff9051')+dot(-9,-1,1.4,ink)+line('M0-4q-4 4 0 8',milk),'translate(42 46) rotate(-9)')
+    +plain(star(16,44,1)+star(70,41,1.2)),
+    fairStall+mask(25,49,.78,'#ffb344',coral)+mask(61,49,.78,'#8fe3da','#35538f')
+    +mask(43,63,1.29,milk,coral)+plain(star(18,66,.9)+star(69,66,.9))
+  ];
+  const earth=dot(0,0,15,'#5abdee',' stroke="#c5fcff" stroke-width="2"')
+    +flat('M-14-3Q-12-13-3-14L2-8L-6-3L-5 3ZM4 14L2 5L8 0L7-7L13-5Q18 7 4 14Z','#7dda8a')
+    +line('M-9-6h7M4 7h5',milk,1.4);
+  const orbit=flat('M0 0H160V100H0Z','#252251')
+    +flat('M-5 53Q40 42 91 8L121 0H155Q70 55 0 65Z','#433374')
+    +star(12,19,1)+star(69,9,.8)+star(90,33,1.1)+star(149,12,.7)+star(23,48,.8)
+    +line('M9 37h.2M27 8h.2M42 22h.2M58 40h.2M77 24h.2M105 8h.2M152 34h.2M17 59h.2M34 36h.2M63 56h.2',milk,2.5)
+    +flat('M0 72Q49 44 160 66V100H0Z','#dedaf5')
+    +line('M0 72Q49 44 160 66','#fff8ec',3)
+    +flat('M7 89a10 4 0 1 0 20 0a10 4 0 1 0-20 0M62 67a8 3 0 1 0 16 0a8 3 0 1 0-16 0M44 96q17-12 36 0Z','#aba3d1')
+    +line('M10 88q6-5 14-1M50 94q12-7 24 0','#837ab0')
+    +outlined(move(path('M-6 4L-11 14L0 10L11 14L6 4Z',coral)+path('M-5 10Q-10-7 0-16Q10-7 5 10Z',milk)
+      +path('M-5-7L0-16L5-7Z',coral)+dot(0,1,3,'#5adbea')+path('M-3 13L0 22L3 13Z',gold),'translate(144 25) rotate(32)'),ink,1.6);
+  const lick=(x,y)=>move(path('M-9 3Q-10-2-2-6Q5-9 8-5Q11 0 2 5Q-6 9-9 3Z','#f596ba')
+    +line('M-4 3l5-4','#be588d')+line('M1-4h3',milk),'translate('+x+' '+y+')');
+  const lunar=[
+    line('M29 55l-5 12m20-10-2 17m13-21 3 10',milk,3)
+    +move(path('M-12 5Q-26-8-25 3L-14 16L-16 25Q-12 31-5 22H5Q12 31 16 25L14 16L25 3Q26-8 12 5Z',milk)
+      +box(-7,11,14,8,2,coral)+dot(0,-4,19,'#97ecf5',' stroke="#fff6df" stroke-width="4"')
+      +miniCat(0,-4,1.16,'#ffad45')+line('M-13-13l3-3',milk,3),'translate(44 31) rotate(17)')
+    +path('M31 81q8-14 23 0Z','#c68545')+path('M26 80H59L55 89H30Z',coral)+plain(fish(42,84,.68,milk)),
+    move(path('M-17-1L9-13L18-4V10H-17Z',gold)+path('M-17-1L9-13L18-4Z','#fff19c')
+      +dot(-9,4,2,'#de853a')+dot(6,3,3,'#de853a')
+      +line('M-15-14L16 14M-15 14L16-14',coral,5),'translate(46 30) rotate(-8)')
+    +lick(24,72)+lick(48,65)+lick(42,83)+lick(67,81)+plain(star(13,63,1)+star(57,73,.7)),
+    move(earth,'translate(44 39) scale(1.62)')
+    +path('M29 32V12L38 18H50L59 12V32Z',coral)+box(31,28,26,21,2,'#ffca75')
+    +path('M40 49V40Q44 36 48 40V49Z',ink)+line('M36 33h2m5 0h2m5 0h2',ink,3)
+    +line('M24 15l-6-4M64 15l5-6M18 23l-6-1',gold,3)
+    +path('M31 103Q38 87 32 82C21 70 31 66 38 72C37 60 46 61 47 70Q59 61 57 74Q67 77 52 89L53 103Z',milk)
+    +flat('M36 81q6-12 13 0q-4 6-13 0Z','#f68f93')+line('M22 68l-4-4m44 8 5-4',ink,2.5)
+  ];
   const placeArt={
-    pantai:'<path d="M0 0h160v100H0z" fill="#8fdcf0"/><circle cx="128" cy="22" r="13" fill="#ffe062"/><path d="M0 48h160v30H0z" fill="#2fa3c4"/><path d="M0 58q20-7 40 0t40 0 40 0 40 0" fill="none" stroke="#dff7fb" stroke-width="3"/><path d="M0 74q50-12 160 2v24H0z" fill="#f8d995"/><path d="M30 86C32 62 30 46 24 30" fill="none" stroke="#8a5a3c" stroke-width="7" stroke-linecap="round"/><path d="M24 30C10 22 2 30 0 40 10 34 18 32 24 30 14 34 12 44 14 52 20 42 24 36 24 30 34 34 40 42 40 52 32 44 28 36 24 30 38 24 48 28 52 38 42 32 32 32 24 30 26 16 14 12 6 14 16 18 22 24 24 30 30 14 42 14 48 20 36 20 28 24 24 30z" fill="#2f9a62" stroke="#25263c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>',
-    gunung:'<path d="M0 0h160v100H0z" fill="#ffd9a8"/><circle cx="34" cy="28" r="12" fill="#fff1ab"/><path d="M10 88L62 20l52 68z" fill="#6f7fb0" stroke="#25263c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M62 20l-16 21 9 5 7-6 8 7 8-5z" fill="#fff" stroke="#25263c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M74 90l38-46 44 46z" fill="#54659a" stroke="#25263c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M0 80q40-14 80 0t80-2v22H0z" fill="#63a96a"/><path d="M22 90l9-22 9 22zM40 93l7-17 7 17z" fill="#2f7d55" stroke="#25263c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>',
-    malam:'<path d="M0 0h160v100H0z" fill="#2b2f68"/><circle cx="130" cy="20" r="9" fill="#fff1ab"/><path d="M0 22q40 18 80 2t80 4" fill="none" stroke="#ffca47" stroke-width="2"/><circle cx="12" cy="27" r="4" fill="#ff9d50"/><circle cx="36" cy="32" r="4" fill="#ffe062"/><circle cx="60" cy="29" r="4" fill="#ff7d8c"/><circle cx="84" cy="23" r="4" fill="#ff9d50"/><circle cx="108" cy="22" r="4" fill="#ffe062"/><circle cx="134" cy="26" r="4" fill="#ff7d8c"/><path d="M0 84h160v16H0z" fill="#574b7d"/><path d="M10 58h40v28h-40z" fill="#fff1cd" stroke="#25263c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M6 44h48l-3 16h-42z" fill="#eb5260" stroke="#25263c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M60 58h40v28h-40z" fill="#fff1cd" stroke="#25263c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M56 44h48l-3 16h-42z" fill="#2fa79a" stroke="#25263c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M110 58h40v28h-40z" fill="#fff1cd" stroke="#25263c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M106 44h48l-3 16h-42z" fill="#ff9d50" stroke="#25263c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>',
-    bulan:'<path d="M0 0h160v100H0z" fill="#171c46"/><circle cx="12" cy="14" r="1.6" fill="#fff"/><circle cx="40" cy="30" r="1.6" fill="#fff"/><circle cx="70" cy="10" r="1.6" fill="#fff"/><circle cx="100" cy="26" r="1.6" fill="#fff"/><circle cx="146" cy="44" r="1.6" fill="#fff"/><circle cx="20" cy="50" r="1.6" fill="#fff"/><circle cx="124" cy="26" r="14" fill="#5fb7dd"/><path d="M114 22q8-8 14 0t8 8q-10 6-22-8z" fill="#6cc083"/><path d="M0 70q80-26 160 0v30H0z" fill="#d9dbe8" stroke="#25263c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="44" cy="80" rx="13" ry="4" fill="#b3b7cd"/><ellipse cx="108" cy="86" rx="16" ry="5" fill="#b3b7cd"/>',
+    pantai:shore.map(s=>beach+outlined(s)),
+    gunung:hikes.map(s=>ridge+outlined(s)),
+    malam:rides.map(s=>fair+outlined(s)),
+    bulan:lunar.map((s,i)=>orbit+(i===2?'':move(earth,'translate(112 20)'))+outlined(s))
   };
-  const place=id=>svg('place',160,100,placeArt[id]||placeArt.pantai,'xMidYMid slice');
-
+  const place=(id,n=1)=>svg('place',160,100,placeArt[id]?.[n-1]||placeArt.pantai[0],'xMidYMid slice');
   const Art = { place, decal, memory, trophy, festival, trim, weather, pavement, postcard, cat, room, front, decor, facility, roof, lot, sky, clouds, street };
   root.Art=Art;
   if(typeof module!=='undefined'&&module.exports)module.exports=Art;
