@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const VERSION = '488bcbe7a590';
+const VERSION = '81ac7a532fac';
 const PREFIX = 'menara-meong-';
 const CACHE = PREFIX + VERSION;
 const FILES = [

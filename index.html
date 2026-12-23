@@ -212,6 +212,20 @@ b, strong { font-weight: 800; }
 .meets { margin: 0; padding: 0 0 14px 24px; }
 .meets li { padding: 6px 0; }
 .meets .shut { opacity: .6; }
+.fests { list-style: none; margin: 0; padding: 8px 20px 12px; font-size: 14px; text-align: left; display: grid; gap: 6px; }
+#party [data-key^="fest"] .burst { display: grid; grid-template-columns: 1fr 1fr; padding-inline: 16px; }
+#party .burst .fete { width: 112px; height: 112px; }
+#party .btn + .btn { margin-top: 10px; }
+.scene { display: block; width: 100%; aspect-ratio: 160 / 100; }
+#party .burst .scene { width: 224px; height: 140px; }
+.garland { position: absolute; inset: auto 0 0; aspect-ratio: 370 / 112; pointer-events: none; }
+.art > .fete { width: 48px; height: 48px; }
+.drama { padding: 12px 0 16px; border-bottom: 2px solid var(--mati); }
+.drama .scene { max-width: 240px; margin: 0 auto 8px; }
+.drama b, .drama small { display: block; }
+.drama p { padding-top: 6px; }
+.drama.shut { display: grid; grid-template-columns: 44px 1fr; column-gap: 12px; align-items: center; opacity: .65; }
+.drama.shut .ico { grid-row: span 2; width: 34px; height: 34px; }
 .street { display: block; height: 26px; margin: 0 -10px; }
 
 /* ---------- Kejadian, toast, efek ---------- */

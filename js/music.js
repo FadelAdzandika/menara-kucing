@@ -33,6 +33,13 @@
       B: { chords: [4, 1, 2, 5], tune: ['6 . . 5 . .', '3 . . . . .', '4 . . 3 . .', '2 . . . . .'] },
     },
   };
+  // Lagu pesta, menggantikan lagu waktu hari selama pestanya berlangsung.
+  SONGS.pesta = {
+    key: 62, beat: 0.2, comp: [2, 6], shaker: true, seventh: false,
+    A: { chords: [1, 4, 1, 5], tune: ["1' . 5 6 5 3 5 .", "6 . 4 6 1' . 6 .", '5 3 . 5 3 1 3 .', '2 . 4 . 7 . 5 .'] },
+    Z: { chords: [1, 4, 5, 1], tune: ["1' . 5 6 5 3 5 .", "6 . 4 6 1' . 6 .", '5 . 4 2 . 4 7, .', '1 . 3 5 . . . .'] },
+    B: { chords: [6, 4, 2, 5], tune: ["1' . 6 3 . 6 1' .", '6 . 4 1 . 4 6 .', '4 4 . 2 4 . 6 .', '5 . 7 . 5 . . .'] },
+  };
   const FORM = ['A', 'Z', 'B', 'Z', '-']; // '-' = iringan saja, supaya telinga sempat istirahat
   const BARS = FORM.length * 4;
 
