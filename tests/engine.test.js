@@ -1097,6 +1097,7 @@ function botAct(s, rng, { careful = true, buys = true, decor = careful } = {}) {
 /** Membaca kartu pelajaran yang muncul, seperti pemain yang menekan Mengerti. */
 function botLearn(s, log) {
   if (E.morning(s)) { E.greet(s); return; }
+  if (s.mail) { E.openMail(s); log.mail.push(s.t / 60); }
   if (s.snap) { E.takePhoto(s); log.photos.push(s.t / 60); }
   const lesson = E.nextLesson(s);
   if (!lesson) return;
@@ -1108,7 +1109,7 @@ function simulate(seed, minutes, reaction, options) {
   const rng = E.makeRng(seed);
   const s = E.newState(NOW);
   if (!options || options.careful !== false) E.startGuide(s); // yang tidak merawat dianggap melewati panduan
-  const log = { cards: [], hired: null, friends: [], visits: 0, served: 0, happy: 0, soulmate: null, floors: {}, firstUpgrade: null, cats: {}, clues: 0, reveals: [], photos: [], state: s, events: {} };
+  const log = { cards: [], hired: null, friends: [], visits: 0, served: 0, happy: 0, soulmate: null, floors: {}, firstUpgrade: null, cats: {}, clues: 0, reveals: [], photos: [], mail: [], state: s, events: {} };
   while (s.t < minutes * 60) {
     E.tick(s, reaction, rng).forEach((e) => {
       if (e.type === 'regular') log.friends.push(s.t / 60);
@@ -1159,6 +1160,7 @@ for (const [who, options] of [['memakai dekorasi', {}], ['mengabaikan dekorasi',
     const times = runs.map((r) => r.floors[f]);
     t.diagnostic(`lantai ${f} (menit): ${Math.min(...times).toFixed(1)} - ${Math.max(...times).toFixed(1)}, median ${median(times).toFixed(1)}`);
   }
+  t.diagnostic('kartu pos dalam 60 menit: ' + runs.map((r) => r.mail.length).join(' ') + ', yang pertama menit ' + median(runs.map((r) => r.mail[0])).toFixed(1));
   t.diagnostic('foto dalam 60 menit: ' + runs.map((r) => r.photos.length).join(' ') + ', yang pertama menit ' + median(runs.map((r) => r.photos[0])).toFixed(1) + '; stiker: ' + runs.map((r) => E.stickerCount(r.state)).join(' '));
   t.diagnostic('misterius dikenal dalam 60 menit: ' + runs.map((r) => r.reveals.length).join(' ') + ', yang pertama menit ' + median(runs.map((r) => r.reveals[0] || 60)).toFixed(1));
   t.diagnostic('jenis terbuka (menit, seed 1): ' + JSON.stringify(runs[0].cats, (k, v) => (typeof v === 'number' ? +v.toFixed(1) : v)));
@@ -1872,4 +1874,54 @@ test('foto: tiap momen bisa muncul, difoto sekali, dan hilang sendiri tanpa huku
   assert.equal(m.snap, null);
   const odd = E.restore({ ...E.toSave(s, NOW), photos: { mager: { type: 'naga' }, kembar: { type: 'kunang' }, rebah: 5, asing: s.photos, tenar: { type: 'oren', name: 'Mochi', floor: 99, level: -1, day: 'x' } }, snap: { id: 'x' } }, NOW);
   assert.deepEqual([odd.photos, odd.snap], [{ tenar: { type: 'oren', name: 'Mochi', floor: 2, level: 1, day: 1 } }, null]);
+});
+
+// ---------------------------------------------------------------- Kartu pos
+
+test('kartu pos: berangkat sendiri, pulang besok pagi, menunggu sampai dibuka, lalu dikoleksi', () => {
+  const s = hotel(3, { t: at(2, 9), tripDay: 0, greeted: 1e9 });
+  const rng = E.makeRng(1);
+  const go = () => E.tick(s, 0.01, rng).find((e) => e.type === 'trip');
+  assert.equal(go(), undefined, 'belum ada langganan');
+  s.regulars = [friend('Mochi', { visits: 1 })];
+  assert.equal(go(), undefined, 'belum akrab');
+  s.regulars[0].visits = 2;
+  checkIn(s, '1A'); // namanya Mochi, jadi dia sedang menginap
+  assert.equal(go(), undefined, 'sedang di hotel');
+  s.rooms[0].cat = null;
+  assert.equal(go().name, 'Mochi');
+  assert.equal(E.whereIs(s, 'Mochi').place, 'trip');
+  for (let i = 0; i < 300; i++) assert.notEqual(nextArrival(s, at(2, 12), rng).name, 'Mochi', 'tidak menginap selama liburan');
+  s.queue = [];
+  assert.deepEqual(E.restore(JSON.stringify(E.toSave(s, NOW)), NOW).trip, s.trip);
+  s.t = at(3, 7) + 1;
+  assert.equal(E.tick(s, 0.01, rng).find((e) => e.type === 'mail').name, 'Mochi');
+  s.t = at(9, 9);
+  E.tick(s, 0.01, rng);
+  assert.ok(s.mail && !s.trip, 'kartunya tetap menunggu, tidak ada yang berangkat lagi');
+  assert.deepEqual(E.restore(JSON.stringify(E.toSave(s, NOW)), NOW).mail, s.mail);
+  const [coins, hearts, id] = [s.coins, s.hearts, s.mail.id];
+  const result = E.openMail(s);
+  assert.deepEqual([result.id, result.count, s.coins > coins, s.hearts - hearts], [id, 1, true, E.TRIP.hearts]);
+  assert.equal(E.openMail(s).ok, false);
+  // Sampai lengkap tidak ada yang kembar, sesudahnya tetap dapat oleh-oleh.
+  for (let d = 20; d < 20 + 2 * E.POSTCARDS.length; d += 2) {
+    s.t = at(d, 9); E.tick(s, 0.01, rng); s.t = at(d + 1, 9); E.tick(s, 0.01, rng);
+    assert.ok(E.openMail(s).ok);
+  }
+  assert.equal(Object.keys(s.cards).length, E.POSTCARDS.length);
+  assert.deepEqual(E.restore(JSON.stringify(E.toSave(s, NOW)), NOW).cards, s.cards);
+});
+
+test('kartu pos: teks lengkap, lepas langganan membatalkan liburan, data rusak dibersihkan', () => {
+  assert.deepEqual(Object.keys(Stories.postcards), E.POSTCARDS.map((c) => c.id));
+  Object.values(Stories.postcards).forEach((text) => assert.ok(text.length <= 100 && !/[<>&"]/.test(text), text));
+  const s = hotel(3, { t: at(2, 9), regulars: [friend('Mochi', { visits: 4 })], trip: { name: 'Mochi', type: 'oren', day: 3 } });
+  const load = (extra) => E.restore({ ...E.toSave(s, NOW), ...extra }, NOW);
+  [{ name: 'Mochi', type: 'kecap', day: 3 }, { name: 'Bakso', type: 'oren' }, { name: '???', type: 'kunang' }, 5, null].forEach((trip) => assert.equal(load({ trip }).trip, null));
+  assert.equal(load({ trip: { ...s.trip, day: 1e300 } }).trip.day, 3, 'tidak pergi selamanya');
+  [{ id: 'mars1', name: 'Mochi', type: 'oren' }, { id: 'pantai1', name: '<b>', type: 'oren' }, 'x'].forEach((mail) => assert.equal(load({ trip: null, mail }).mail, null));
+  assert.deepEqual(load({ cards: { pantai1: { name: 'Mochi', type: 'oren' }, pantai2: 7, asing: {} } }).cards, { pantai1: { name: 'Mochi', type: 'oren' } });
+  E.releaseRegular(s, 'Mochi');
+  assert.equal(s.trip, null);
 });

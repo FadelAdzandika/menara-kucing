@@ -533,6 +533,16 @@ b, strong { font-weight: 800; }
 .ornaments b { display: block; font-size: 16px; }
 .snap { position: absolute; left: 0; bottom: 0; width: 50px; height: 50px; display: grid; place-items: center; z-index: 2; }
 .snap .ico { width: 36px; height: 36px; padding: 5px; background: #fff; border: 2px solid var(--tinta); border-radius: 50%; }
+.mail { display: grid; justify-items: center; width: calc(23vw - 6px); max-width: 100px; min-height: 56px; margin-bottom: 6px; padding: 4px; font-size: 12px; font-weight: 800; line-height: 1.1; background: var(--kertas); border: 2px solid var(--tinta); border-radius: 10px; box-shadow: 0 3px 0 var(--tinta); }
+.mail .ico { width: 32px; height: 32px; }
+.mailcard { position: relative; display: grid; place-items: center; width: 136px; height: 92px; margin: 0 auto; overflow: hidden; background: var(--mati); border: 5px solid #fff; box-shadow: 0 2px 6px #0005; transform: rotate(-2deg); }
+.mailcard .place-art, .mailcard .place-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mailcard .cat { position: absolute; right: 6px; bottom: -2px; width: 46%; }
+.mailcard > .ico { width: 34px; height: 34px; opacity: .5; }
+.photos figure:nth-child(even) .mailcard { transform: rotate(2deg); }
+#party .burst .mailcard { width: 204px; height: 134px; }
+#party .burst .mailcard .cat { width: 84px; }
+.gain .ico { width: 20px; height: 20px; vertical-align: -4px; }
 .polaroid { display: inline-block; background: #fff; padding: 7px 7px 20px; box-shadow: 0 2px 6px #0005; transform: rotate(-2deg); }
 .polaroid .mini { display: grid; place-items: center; width: 116px; height: 96px; border: 0; border-radius: 0; }
 #party .burst .polaroid .mini { width: 150px; height: 112px; }

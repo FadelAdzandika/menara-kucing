@@ -16,7 +16,8 @@ Diperbarui 23 Desember 2026.
    - Angkanya di `THEMES`, `SEASONS`, `STICKERS`, `ORNAMENTS`, `REVIEW`, `SNAP`, dan `MOMENTS` di `js/engine.js`; teks ulasan dan foto di `js/stories.js`
    - Tema dan musim dihitung dari hari, jadi tidak disimpan. Hari untuk keduanya berganti jam 7 pagi (`shiftDay`)
    - Album sekarang daftar isi. Bagian baru cukup ditambah di `ALBUM` pada `js/ui.js`
-4. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
+4. Selesai: kartu pos. Langganan akrab liburan sendiri dan pemain cukup tap amplopnya (`TRIP`, `POSTCARDS`)
+5. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
 5. Nama hotel sendiri (tap papan nama)
 6. Kucingku sendiri: nama, bentuk, dan warna; langsung jadi langganan
 7. Kartu pamer: satu gambar untuk dibagikan
@@ -26,6 +27,7 @@ Selesai: `sw.js` menyimpan seluruh game di perangkat setelah dibuka sekali lewat
 Setiap kali isi game berubah, jalankan `node --test tests/offline.test.js` dan ganti `VERSION` di `sw.js` dengan nilai yang diminta. Kalau lupa, pemain lama tidak mendapat versi baru.
 
 ## Aturan yang dijaga
+- Tetap casual: fitur baru cukup satu tap, tanpa bahan, stok, atau pilihan yang bisa salah.
 - Simpanan ada di localStorage `menara-meong-v1` dengan `VERSION = 1`. Simpanan lama harus selalu bisa dibuka; semua data masuk lewat `restore()`.
 - Jangan menambah tombol tetap di layar utama. Fitur baru dikenalkan satu per satu.
 - Angka di buku panduan diambil dari konstanta engine.

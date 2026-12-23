@@ -7,7 +7,7 @@
   'use strict';
 
   const E = window.Engine;
-  const { tales, clues, reveals, reviews, photoLines } = window.Stories;
+  const { tales, clues, reveals, reviews, photoLines, postcards } = window.Stories;
   const SAVE_KEY = 'menara-meong-v1';
   const INK = '#25263c';
   const $ = (id) => document.getElementById(id);
@@ -59,6 +59,7 @@
   const S = `stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
   const LINE = 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
   const ICONS = {
+    amplop: `<path d="M2.500 5.500h19v14h-19z" fill="#fff6df" ${S}/><path d="M3 6l9 7.500L21 6" fill="none" ${S}/><path d="M12 17.500c-4-2.500-2-5 0-3.300 2-1.700 4 .8 0 3.300z" fill="#eb5260"/>`,
     tamu: `<path d="M4 3h15v18H4Q2 21 2 19V5Q2 3 4 3Z" fill="#49baa6" ${S}/><path d="M6 3v18M3 17h16" ${S}/><path d="M4 18h14v2H4Z" fill="#fff6df"/><path d="M9 13q4-9 8 0q0 2-4 1-4 1-4-1" fill="#fff6df"/><circle cx="9" cy="9" r="1.4" fill="#fff6df"/><circle cx="13" cy="7" r="1.4" fill="#fff6df"/><circle cx="17" cy="9" r="1.4" fill="#fff6df"/><path d="M19 10l3-6-5 4-3 6Z" fill="#ffca47" ${S}/>`,
     kamera: `<path d="M3 7.500h4l1.500-3h7l1.500 3h4v12H3z" fill="#fff6df" ${S}/><circle cx="12" cy="13" r="4" fill="#65c9f3" ${S}/>`,
     orang: `<path d="M4 21c0-6 3-8 8-8s8 2 8 8zM6.500 9L6 2.500l4 2.500h4l4-2.500L17.500 9a5.500 5.500 0 0 1-11 0z" fill="#ff9f43" ${S}/>`,
@@ -104,6 +105,7 @@
   const art = (cls, kind, ...args) => `<span class="${cls}" data-art="${[kind, ...args].map((x) => x || '').join('/')}"></span>`;
 
   const PAINTERS = {
+    place: Art.place,
     cat: (type, mood, pose, hat, still) => Art.cat(type, { mood, pose, hat, still: Boolean(still) }),
     room: (level, floor, lantai, dinding, pojok) => Art.room(level, floor, { lantai, dinding, pojok }),
     front: (level, broken, liked) => Art.front(level, Boolean(broken), liked),
@@ -393,7 +395,9 @@
   function renderCareAll() {
     const c = E.careAllStatus(state);
     const show = c.unlocked && selected === null && (c.wait > 0 || c.count >= E.CARE_ALL_MIN);
-    patch($('careall'), show ? `<button class="btn careall${c.ready ? '' : ' off'}" data-act="careAll"${c.ready ? '' : ' aria-disabled="true"'}><span>Rawat semua</span><small>${c.wait > 0 ? `${c.wait} detik` : `${c.count} kucing`}</small></button>` : '');
+    // Amplop muncul hanya saat ada kartu pos, di atas kolom fasilitas supaya tidak menutupi kamar.
+    const mail = state.mail && selected === null && !state.guide ? `<button class="mail" data-key="mail" data-act="mail" aria-label="Buka kartu pos dari ${state.mail.name}">${icon('amplop')}<span>Kartu pos</span></button>` : '';
+    patch($('careall'), mail + (show ? `<button class="btn careall${c.ready ? '' : ' off'}" data-act="careAll"${c.ready ? '' : ' aria-disabled="true"'}><span>Rawat semua</span><small>${c.wait > 0 ? `${c.wait} detik` : `${c.count} kucing`}</small></button>` : ''));
   }
 
   /** Potongan kamar kecil untuk ilustrasi. */
@@ -459,6 +463,8 @@
       return cardHTML(`morning${theme || season}`, art('postcard', 'postcard', theme || season) + catSVG(type, { mood, pose }), theme ? E.THEMES[theme].name : E.SEASONS[season].name, (theme ? `<p>${text()}</p>` : '') + extra,
         '<button class="btn" data-act="closeParty">Buka hotel</button>');
     },
+    postcard: ({ id, name, type, coins, hearts }) => cardHTML('postcard' + id, postcardHTML(id, type), `Kartu pos dari ${name}`,
+      `<p>${postcards[id]}</p><p class="gain">${icon('coin')} +${fmt(coins)} ${icon('heart')} +${hearts}</p>`, '<button class="btn" data-act="closeParty">Simpan</button>'),
     photo: ({ id, count }) => cardHTML('photo' + id, photoHTML(id), E.MOMENTS.find((m) => m.id === id).name,
       `<p>${photoLines[id]}</p><p class="gain">Foto ${count} dari ${E.MOMENTS.length} tersimpan di Album</p>`, '<button class="btn" data-act="closeParty">Simpan</button>'),
     sticker({ id, count, ornament }) {
@@ -741,6 +747,10 @@
       title: 'Stiker', art: () => stickerArt(E.STICKERS.filter((x) => state.stickers[x.id]).pop()), open: () => state.floors >= 2,
       count: () => `${E.stickerCount(state)} dari ${E.STICKERS.length}`, body: () => stickerList(),
     },
+    pos: {
+      title: 'Kartu pos', art: () => icon('amplop'), open: () => state.floors >= E.TRIP.floor,
+      count: () => `${Object.keys(state.cards).length} dari ${E.POSTCARDS.length}`, body: () => postcardList(),
+    },
     foto: {
       title: 'Foto kenangan', art: () => icon('kamera'), open: () => state.floors >= E.SNAP.floor,
       count: () => `${Object.keys(state.photos).length} dari ${E.MOMENTS.length}`, body: () => photoList(),
@@ -791,6 +801,14 @@
     const p = state.photos[m.id];
     if (!p) return `<figure class="shut" data-key="${m.id}"><span class="polaroid"><span class="mini">${icon('kamera')}</span></span><b>???</b><figcaption>${m.how}</figcaption></figure>`;
     return `<figure data-key="${m.id}ok">${photoHTML(m.id)}<b>${m.name}</b><figcaption>${p.name}, hari ${p.day}. ${photoLines[m.id]}</figcaption></figure>`;
+  }).join('')}</div>`;
+
+  const placeOf = (id) => E.POSTCARDS.find((c) => c.id === id).place;
+  const postcardHTML = (id, type) => `<span class="mailcard">${art('place-art', 'place', placeOf(id))}${catSVG(type, { mood: 'happy', still: true })}</span>`;
+  const postcardList = () => `<p class="note">Langganan yang sudah akrab kadang liburan sendiri. Kartu posnya datang besok paginya.</p><div class="photos">${E.POSTCARDS.map((c) => {
+    const from = state.cards[c.id];
+    if (!from) return `<figure class="shut" data-key="${c.id}"><span class="mailcard">${icon('amplop')}</span><b>???</b><figcaption>Belum datang</figcaption></figure>`;
+    return `<figure data-key="${c.id}ok">${postcardHTML(c.id, from.type)}<b>${from.name} di ${E.PLACES[c.place]}</b><figcaption>${postcards[c.id]}</figcaption></figure>`;
   }).join('')}</div>`;
 
   function stickerList() {
@@ -857,7 +875,7 @@
     const bond = E.bondOf(r);
     const like = E.getDecor(type.like);
     const at = E.whereIs(state, name);
-    const now = { room: `Menginap di kamar ${at.roomId}`, lobby: 'Menunggu di lobi', away: special ? `Biasanya datang ${type.when}` : 'Sedang di luar, nanti datang lagi' }[at.place];
+    const now = { room: `Menginap di kamar ${at.roomId}`, lobby: 'Menunggu di lobi', trip: 'Sedang liburan, besok pulang', away: special ? `Biasanya datang ${type.when}` : 'Sedang di luar, nanti datang lagi' }[at.place];
     const pay = `Bayar +${percent(bond.pay)}${bond.next ? `, naik jadi +${percent(E.BONDS[bond.level].pay)} di tingkat ${bond.next}` : ''}`;
     return [name, `<div class="cat-head">${catSVG(r.type, { mood: 'happy' })}<div><p><b>${special ? 'Langganan istimewa' : type.name}</b></p><p>${icon(r.trait)} <b>${trait.name}.</b> ${trait.desc}</p><p>${now}.</p></div></div>
       <div class="row"><div class="art">${icon('tapak')}</div><div class="body"><b>${bond.name}</b>${paws(bond.level)}<span>${bondNext(bond)}</span></div></div>
@@ -1497,7 +1515,9 @@
         const bond = E.bondOf(e.regular);
         if (e.top || !e.told) celebrate({ kind: 'bond', regular: e.regular, level: e.level }, BILL_TIME);
         else toast(`${e.regular.name} sekarang ${bond.name}, bayar +${percent(bond.pay)}`, 'kabar');
-      } else if (e.type === 'snap') $('live').textContent = `Ada momen lucu di kamar ${e.roomId}. Tap kameranya.`;
+      } else if (e.type === 'trip') toast(`${e.name} pergi liburan. Besok pulang.`, 'obrolan');
+      else if (e.type === 'mail') toast(`Ada kartu pos dari ${e.name}`, 'kabar');
+      else if (e.type === 'snap') $('live').textContent = `Ada momen lucu di kamar ${e.roomId}. Tap kameranya.`;
       else if (e.type === 'sticker') {
         if (e.count === 1 || e.ornament) celebrate({ ...e, kind: 'sticker' }, BILL_TIME);
         else toast(`Stiker baru di Album: ${E.STICKERS.find((x) => x.id === e.id).name}`, 'kabar');
@@ -1640,6 +1660,13 @@
       if (!attempt(result, el)) return;
       play('buy');
       toast(`Ketemu! +${fmt(result.coins)} koin, +${result.hearts} hati`);
+    },
+    mail(id, el) {
+      const result = E.openMail(state);
+      if (!attempt(result, el)) return;
+      play('buy');
+      celebrate({ ...result, kind: 'postcard' });
+      save();
     },
     snap(id, el) {
       const result = E.takePhoto(state);

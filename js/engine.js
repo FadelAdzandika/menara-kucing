@@ -108,6 +108,12 @@
     { id: 'tenar', name: 'Artis Dadakan', how: 'Saat hotel sedang viral', find: (s) => (isViral(s) ? shown(s)[0] : null) },
   ];
 
+  // Kartu pos: langganan yang sudah akrab sesekali liburan sendiri, lalu besok paginya kartu posnya menunggu dibuka.
+  // Pemain tidak mengatur apa pun, dan kartu yang belum dibuka tidak pernah hilang.
+  const TRIP = { floor: 3, bond: 2, every: 2, coins: 1.5, hearts: 2 }; // every = jarak hari, coins = kali bayaran rata-rata
+  const PLACES = { pantai: 'Pantai', gunung: 'Gunung', malam: 'Pasar Malam', bulan: 'Bulan' };
+  const POSTCARDS = Object.keys(PLACES).flatMap((place) => [1, 2, 3].map((n) => ({ id: place + n, place })));
+
   // Ulasan di buku tamu. Hanya hiburan: bintangnya tidak mengubah bayaran.
   const REVIEW = { chance: 0.3, keep: 20 }; // peluang tamu menulis, dan jumlah ulasan yang disimpan
   const REVIEW_TOPICS = ['bahagia', 'lumayan', 'suka', 'kardus', 'mewah', 'tetangga', 'langganan', 'rusak', 'sempit', 'makan', 'bersih', 'main',
@@ -391,6 +397,10 @@
       today: newToday(1),
       reviews: [], // ulasan terbaru lebih dulu
       rating: { sum: 0, count: 0 },
+      trip: null, // langganan yang sedang liburan: { name, type, day }
+      mail: null, // kartu pos yang belum dibuka: { id, name, type }
+      cards: {}, // kartu pos yang sudah dikoleksi
+      tripDay: 0, // hari liburan terakhir
       photos: {}, // foto kenangan menurut momennya
       snap: null, // kamera yang sedang muncul
       nextSnap: SNAP.first,
@@ -523,7 +533,7 @@
   function randomGuest(s, rng) {
     const patience = () => Math.round(between(40, 55, rng));
     const present = new Set(allCats(s).map((c) => c.name));
-    const friends = s.regulars.concat(secretFriends(s).filter((r) => inHours(s, secretType(r.type)))).filter((r) => !present.has(r.name));
+    const friends = s.regulars.concat(secretFriends(s).filter((r) => inHours(s, secretType(r.type)))).filter((r) => !present.has(r.name) && !(s.trip && s.trip.name === r.name));
     if (friends.length && rng() < REGULAR.back) {
       const r = pick(friends, rng);
       return makeGuest(s, r.type, r.trait, r.name, patience());
@@ -995,14 +1005,16 @@
   function releaseRegular(s, name) {
     const before = s.regulars.length;
     s.regulars = s.regulars.filter((r) => r.name !== name);
+    if (s.trip && s.trip.name === name) s.trip = null;
     return s.regulars.length < before ? { ok: true } : fail('Dia bukan langganan');
   }
 
-  /** Di mana langganan ini sekarang: { place: 'room' | 'lobby' | 'away', roomId? } */
+  /** Di mana langganan ini sekarang: { place: 'room' | 'lobby' | 'trip' | 'away', roomId? } */
   function whereIs(s, name) {
     const room = s.rooms.find((r) => r.cat && r.cat.name === name);
     if (room) return { place: 'room', roomId: room.id };
-    return { place: s.queue.some((g) => g.name === name) ? 'lobby' : 'away' };
+    if (s.queue.some((g) => g.name === name)) return { place: 'lobby' };
+    return { place: s.trip && s.trip.name === name ? 'trip' : 'away' };
   }
 
   // ---------------------------------------------------------------- Misi
@@ -1757,6 +1769,38 @@
     });
   }
 
+  /** Berangkat dan pulang liburan. Hanya satu langganan sekali jalan, dan tidak ada yang berangkat selama kartunya belum dibuka. */
+  function tickTrip(s, rng, out) {
+    const today = shiftDay(s);
+    if (s.trip) {
+      if (today <= s.trip.day) return;
+      const { name, type, day } = s.trip;
+      const fresh = POSTCARDS.filter((c) => !s.cards[c.id]);
+      s.mail = { id: pick(fresh.length ? fresh : POSTCARDS, rng).id, name, type };
+      s.trip = null;
+      s.tripDay = day;
+      out.push({ type: 'mail', name });
+      return;
+    }
+    if (s.mail || s.guide || s.floors < TRIP.floor || today - s.tripDay < TRIP.every) return;
+    const ready = s.regulars.concat(secretFriends(s)).filter((r) => bondOf(r).level >= TRIP.bond && whereIs(s, r.name).place === 'away');
+    if (!ready.length) return;
+    const { name, type } = pick(ready, rng);
+    s.trip = { name, type, day: today };
+    out.push({ type: 'trip', name });
+  }
+
+  function openMail(s) {
+    if (!s.mail) return fail('Belum ada kartu pos');
+    const { id, name, type } = s.mail;
+    const coins = Math.round(eventUnit(s) * TRIP.coins);
+    s.mail = null;
+    if (!s.cards[id]) s.cards[id] = { name, type };
+    addCoins(s, coins);
+    s.hearts += TRIP.hearts;
+    return { ok: true, id, name, type, coins, hearts: TRIP.hearts, count: Object.keys(s.cards).length };
+  }
+
   const newMoments = (s) => MOMENTS.map((m) => (s.photos[m.id] ? null : { id: m.id, room: m.find(s) })).filter((m) => m && m.room);
 
   /** Kamera muncul di kamar yang momennya belum difoto, lalu hilang sendiri. Tidak ada hukuman kalau terlewat. */
@@ -1822,6 +1866,7 @@
       tickSnap(s, step, rng, out);
       syncGuide(s);
     }
+    tickTrip(s, rng, out);
     tickStickers(s, out);
     return out;
   }
@@ -2039,6 +2084,21 @@
     const got = obj(data.stickers);
     STICKERS.forEach((x) => { if (data.stickers === undefined ? s.floors >= 2 && x.when(s) : Object.hasOwn(got, x.id) && got[x.id] === true) s.stickers[x.id] = true; });
 
+    // Pengirim kartu pos: jenis dan namanya harus cocok, dan kucing misterius hanya yang sudah dikenal.
+    const sender = (raw2) => {
+      const g = readGuest({ ...obj(raw2), trait: 'mager' });
+      if (!g || isHidden(s, g.type)) return null;
+      return { name: secretType(g.type) ? secretType(g.type).name : g.name, type: g.type };
+    };
+    const trip = sender(data.trip);
+    const traveler = trip && friendOf(s, trip.name);
+    if (traveler && traveler.type === trip.type && whereIs(s, trip.name).place === 'away') s.trip = { ...trip, day: int(data.trip.day, 0, shiftDay(s), 0) };
+    const mail = sender(data.mail);
+    if (mail && !s.trip && POSTCARDS.some((c) => c.id === data.mail.id)) s.mail = { id: data.mail.id, ...mail };
+    const cards = obj(data.cards);
+    POSTCARDS.forEach((c) => { const from = Object.hasOwn(cards, c.id) && sender(cards[c.id]); if (from) s.cards[c.id] = from; });
+    s.tripDay = int(data.tripDay, 0, shiftDay(s), 0);
+
     s.careWait = num(data.careWait, 0, CARE_ALL_WAIT, 0);
     // Simpanan versi lama tidak punya panduan: hanya yang belum pernah menerima tamu yang dipandu.
     if (data.guide === undefined) s.guide = s.mission === 0 && s.stats.accepted === 0 ? GUIDE_STEPS[0] : null;
@@ -2077,7 +2137,7 @@
     FLOORS, FACILITIES, STAFF, STAFF_IDS, STAFF_INTERVAL, MISSIONS, EVENT_NAMES, EVENT_TIME, VIRAL_PAY, CAT_NAMES,
     CARE_ALL_FLOOR, CARE_ALL_MIN, CARE_ALL_WAIT, GUIDE_STEPS, TOUR_STEPS, PLAY_STEPS,
     ROOM_FLOOR_FACTOR, MOODS, EVENT_HEARTS, INSPECT, VIRAL_SPEED, LESSONS, TIP_GAP,
-    MAX_REGULARS, REGULAR, BONDS, SEASONS, SEASON_DAYS, seasonOn, seasonId, SNAP, MOMENTS, takePhoto, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
+    MAX_REGULARS, REGULAR, BONDS, SEASONS, SEASON_DAYS, seasonOn, seasonId, SNAP, MOMENTS, takePhoto, TRIP, PLACES, POSTCARDS, openMail, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
     getDecor, regularOf, roomDecor, bondOf, regularChance, releaseRegular, whereIs, guestPay,
     likedDecor, decorMood, decorOpen, decorStatus, placeDecor, removeDecor,
     makeRng, newState, tick, catType, catRank, getRoom, isHome, albumCount, unlockedCats, nextCat, missionAt,

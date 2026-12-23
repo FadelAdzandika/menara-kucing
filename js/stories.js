@@ -129,5 +129,21 @@
     melolong: 'Tiket habis. Tetangga menangis.', rebah: 'Agenda: tidur. Hasil: disetujui.', tenar: 'Minta difoto dari sisi yang lebih berbulu.',
   };
 
-  return { photoLines, tales, clues, reveals, reviews };
+  // Isi kartu pos: 3 untuk tiap tempat (POSTCARDS di engine.js). Dipakai semua jenis kucing.
+  const postcards = {
+    pantai1: 'Lautnya luas sekali. Aku minum sedikit, ternyata asin. Siapa yang menumpahkan garam?',
+    pantai2: 'Aku membuat istana pasir. Lalu kupakai buang air. Rajanya marah.',
+    pantai3: 'Ada kepiting mengajak salaman. Jangan mau. Hidungku masih merah.',
+    gunung1: 'Akhirnya sampai puncak! Pemandangannya kabut semua. Bagus, katanya.',
+    gunung2: 'Dingin sekali di sini. Aku tidur di dalam topi pendaki. Pendakinya belum sadar.',
+    gunung3: 'Aku berteriak meong, gunungnya menjawab meong. Kami sekarang berteman.',
+    malam1: 'Naik bianglala dua belas kali. Turunnya jalanku miring sampai sekarang.',
+    malam2: 'Aku menang lempar gelang! Hadiahnya ikan. Ikannya sudah tidak ada, jangan tanya.',
+    malam3: 'Ada topeng kucing dijual di sini. Kupakai. Tidak ada yang melihat bedanya.',
+    bulan1: 'Aku melompat sekali, turunnya tiga hari kemudian. Tolong simpan makan malamku.',
+    bulan2: 'Ternyata bulan bukan keju. Sudah kujilat di empat tempat berbeda.',
+    bulan3: 'Dari sini hotelmu kelihatan kecil. Aku melambai. Kamu tidak balas. Tidak apa-apa.',
+  };
+
+  return { postcards, photoLines, tales, clues, reveals, reviews };
 });
