@@ -268,7 +268,7 @@ button.kid { pointer-events: auto; }
 .ver-link { display: block; width: 100%; min-height: 44px; margin-bottom: -8px; font-size: 13px; }
 @media (orientation: landscape) and (max-height: 500px) {
   #party .card[data-key="stamp"] { max-width: 480px; }
-  #party [data-key="stamp"] .burst { height: 66px; padding-top: 14px; }
+  #party [data-key="stamp"] .burst { height: 58px; padding-top: 8px; }
   #party [data-key="stamp"] .burst > .cat { width: 48px; }
   #party [data-key="stamp"] p { padding-block: 2px 6px; }
   #party [data-key="stamp"] .choices { display: flex; justify-content: center; gap: 8px; padding: 0 12px 12px; }
@@ -277,6 +277,57 @@ button.kid { pointer-events: auto; }
   .burst > .capper { width: 76px; }
   #party [data-key="stamp"] .capper { width: 58px; }
   .burst > .cover { width: 72px; height: 72px; }
+}
+/* Tombol Minigame di Menu dan halamannya */
+.menu-part .arcade { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 12px; width: 100%; padding: 12px; margin-top: 4px; text-align: left; color: var(--tinta); background: #ffdf8a; border: 2px solid var(--tinta); box-shadow: 0 4px var(--tinta); }
+.arcade:active { transform: translateY(2px); box-shadow: 0 2px var(--tinta); }
+.arcade b { align-self: end; font: 400 19px/1.2 var(--display); }
+.menu-part .arcade small { align-self: start; color: #5c4310; font-size: 13px; }
+.arcade > .ico { grid-area: 1 / 3 / 3 / 4; width: 22px; height: 22px; }
+.arcade .peek { grid-row: 1 / 3; display: grid; grid-template-columns: 40px 40px; gap: 4px; }
+.arcade .peek i { display: block; height: 40px; border-radius: 9px; border: 2px solid var(--tinta); background: var(--cover); overflow: hidden; }
+.arcade .gamecard { display: block; width: 100%; height: 100%; }
+.play-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; padding-bottom: 6px; --size: 92px; }
+.play-grid .play-card { border-radius: 16px; font-size: 15px; line-height: 1.2; }
+.play-grid .play-card b { flex: none; padding: 9px 8px 2px; }
+.play-grid .how { flex: 1; padding: 0 10px 6px; font-size: 13px; text-wrap: balance; }
+.play-grid small { font-size: 13px; font-weight: 800; }
+.arcade-note { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.arcade-note .ico { width: 20px; height: 20px; }
+@media (min-width: 640px) { .play-grid { grid-template-columns: repeat(auto-fill,minmax(150px,1fr)); --size: 72px; } }
+@media (max-height: 720px) { .menu-part .arcade { padding: 8px 10px; } .arcade .peek { grid-template-columns: 32px 32px; } .arcade .peek i { height: 32px; } }
+/* Teman Kucingku, dan bintang jatuh */
+#party [data-key="newsmini"] .burst > .cover { width: 84px; height: 84px; }
+.antic { display: block; aspect-ratio: 150 / 96; }
+.mypet.duo { width: max(92px, 25%); height: 62px; }
+.mypet.duo .antic { position: absolute; inset: auto 0 0; }
+.art > .antic { width: 62px; margin: auto; }
+.photos .antic { width: 100%; max-width: 168px; margin: 0 auto; }
+#party .burst > .antic { width: 190px; }
+.fall { display: block; aspect-ratio: 64 / 60; }
+.art > .fall { width: 48px; margin: auto; }
+#party .burst > .fall { width: 118px; }
+#party [data-key="bintang"] .burst { background: linear-gradient(#202c60,#57518a); }
+.sky-card { display: block; aspect-ratio: 140 / 96; border-radius: 12px; overflow: hidden; }
+#party .burst > .sky-card { width: 190px; border: 2px solid var(--tinta); }
+.wishes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; padding: 4px 14px 8px; }
+.wishes button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px; background: #fffdf5; border: 2px solid var(--garis); border-radius: 13px; font-size: 13px; line-height: 1.2; }
+.wishes button:active { transform: translateY(2px); }
+.hope { display: block; width: 72px; max-width: 100%; aspect-ratio: 72 / 60; }
+.rainbow.fallen { width: 58px; height: 54px; }
+.rainbow.fallen::before { content: ""; position: absolute; inset: -10px; border-radius: 50%; background: radial-gradient(#fff2a8b0, #fff2a800 68%); }
+.rainbow.fallen .bow { position: relative; }
+.streak { position: absolute; right: -130px; top: 90px; width: 120px; height: 60px; animation: streak 1.7s ease-in forwards; }
+.streak svg { display: block; width: 100%; height: 100%; }
+@keyframes streak { to { transform: translate(-130vw, 62vh); } }
+@media (orientation: landscape) and (max-height: 500px) {
+  #party :is([data-key^="antic"],[data-key="mypal"],[data-key="kabul"],[data-key="bintang"]) .burst { height: 104px; padding-top: 14px; }
+  #party .burst > .antic { width: 124px; } #party .burst > .sky-card, #party [data-key="newsbintang"] .burst > .sky-card { width: 96px; } #party .burst > .fall { width: 62px; }
+  #party :is([data-key="bintang"],[data-key="kabul"]) .burst { height: 78px; padding-top: 12px; }
+  #party [data-key="kabul"] .burst > .sky-card { width: 84px; }
+  #party :is([data-key="bintang"],[data-key="kabul"]) p { padding-block: 2px 5px; }
+  .wishes { padding-bottom: 2px; } .wishes button { padding-block: 4px; }
+  #party .card:is([data-key="bintang"],[data-key="kabul"]) { max-width: 460px; }
 }
 .tiles.wears { grid-template-columns: repeat(auto-fill, minmax(92px,1fr)); }
 .photos.visions { grid-template-columns: repeat(auto-fill, minmax(140px,1fr)); }

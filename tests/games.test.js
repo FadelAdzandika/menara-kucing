@@ -100,16 +100,43 @@ test('umpet: selalu ada yang bersembunyi, salah tap tidak dihukum, dan selesai t
   G.RULES.umpet.scene(s).forEach((it) => assert.ok(it.x - 46 >= 0 && it.x + 46 <= G.FIELD.w + 1 && it.y - 96 >= 0 && it.y <= G.FIELD.h, JSON.stringify(it)));
 });
 
-test('cuci: diusap dua kali jadi bersih, mengangkat spons tidak mengusap, dan selesai tepat waktu', () => {
+test('menara: tumpukan miring bergoyang, yang lurus tetap diam, dan bisa diseimbangkan lagi', () => {
+  const { menara } = G.RULES;
+  const build = (offsets) => {
+    const s = menara.create({ types: TYPES, rng: E.makeRng(2) });
+    let x = 0;
+    offsets.forEach((o, i) => { x += o; s.cats.push({ id: i, type: TYPES[0], x, h: i * G.STACK.layer }); s.score++; s.n++; });
+    for (let i = 0; i < 180; i++) menara.step(s, 1 / 60);
+    return s;
+  };
+  const straight = build([0, 0, 0, 0, 0, 0, 0]);
+  assert.ok(straight.wobble < 0.01 && Math.abs(menara.sway(straight, 6)) < 0.1);
+  const leaning = build([0, 24, 24, 24, 24, 24, 24]);
+  assert.ok(leaning.wobble > 0.9 && leaning.news.includes('goyang'));
+  assert.equal(menara.sway(leaning, 1), 0, 'penopangnya diam');
+  let far = 0;
+  for (let i = 0; i < 240; i++) { menara.step(leaning, 1 / 60); far = Math.max(far, Math.abs(menara.topX(leaning) - leaning.cats[6].x)); }
+  assert.ok(far > 15 && far < G.STACK.reach, 'goyangnya terasa tapi tetap bisa dikejar: ' + far);
+  assert.equal(leaning.lives, G.STACK.lives, 'goyang tidak menjatuhkan kucing');
+  assert.ok(build([0, 24, 24, 24, -30, -30, 0]).wobble < 0.5, 'menaruh di sisi sebaliknya menenangkan');
+  assert.ok(build([0, 24, 24, 24, 0, 0, 0, 0, 0, 0]).wobble < 0.05, 'tumpukan lurus di atasnya menenangkan');
+});
+
+test('cuci: digosok, dibilas, lalu dilap; alatnya berganti sendiri, mengangkat spons tidak mengusap, dan selesai tepat waktu', () => {
   const { WASH } = G;
   const s = G.RULES.cuci.create({ types: TYPES, rng: E.makeRng(3) });
   assert.equal(s.spots.length, WASH.first);
   const wipe = (d) => { G.RULES.cuci.rub(s, d.x - 30, d.y, true); G.RULES.cuci.rub(s, d.x + 30, d.y); };
   G.RULES.cuci.rub(s, s.spots[0].x, s.spots[0].y, true);
-  assert.ok(s.spots.every((d) => d.dirt === 2 && !d.rubbed), 'menaruh spons belum mengusap');
+  assert.ok(s.spots.every((d) => d.dirt === 3 && !d.rubbed), 'menaruh spons belum mengusap');
+  const tool = () => G.RULES.cuci.scene(s).find((x) => x.id === 'alat').art[1];
   wipe(s.spots[0]);
-  assert.equal(s.spots[0].dirt, 1, 'satu usapan cepat jadi busa, tidak terlompati');
-  for (let i = 0; i < 4 && !s.open; i++) s.spots.forEach(wipe);
+  assert.equal(s.spots[0].dirt, 2, 'satu usapan cepat jadi busa, tidak terlompati');
+  assert.deepEqual([tool(), s.phase], ['spons', 3]);
+  const used = [];
+  for (let i = 0; i < 20 && !s.open; i++) { const now = s.phase; if (used[used.length - 1] !== tool()) used.push(tool()); s.spots.forEach((d) => { if (d.dirt === now && s.phase === now) wipe(d); }); }
+  assert.deepEqual(used, ['spons', 'semprot', 'handuk']);
+  assert.ok(['air', 'lap', 'bersih'].every((x) => s.news.includes(x)));
   assert.deepEqual([s.score, s.spots.every((d) => !d.dirt)], [1, true]);
   s.spots.forEach(wipe);
   assert.equal(s.score, 1, 'kucing bersih tidak dihitung dua kali');
@@ -118,7 +145,7 @@ test('cuci: diusap dua kali jadi bersih, mengangkat spons tidak mengusap, dan se
 
   // Pemain sungguhan: spons bergerak ke noda berikutnya dengan kecepatan jari yang wajar.
   const play = run('cuci', 8, (g, r, f) => {
-    const d = g.spots.find((x) => x.dirt);
+    const d = g.spots.find((x) => x.dirt === g.phase);
     if (!d || f % 2) return;
     const goal = [d.x + (f % 20 < 10 ? 26 : -26), d.y];
     const far = Math.hypot(goal[0] - g.x, goal[1] - g.y);
@@ -126,7 +153,7 @@ test('cuci: diusap dua kali jadi bersih, mengangkat spons tidak mengusap, dan se
     r.rub(g, g.x + (goal[0] - g.x) * k, g.y + (goal[1] - g.y) * k);
     assert.ok(g.spots.length <= WASH.most);
   });
-  assert.ok(play.s.score >= 6 && play.s.score <= 20, 'nilai ' + play.s.score);
+  assert.ok(play.s.score >= 5 && play.s.score <= 20, 'nilai ' + play.s.score);
   assert.ok(Math.abs(play.seconds - WASH.time) < 0.1);
   assert.equal(run('cuci', 9, () => {}).s.score, 0, 'diam saja tidak dihukum dan tidak dapat nilai');
 });
