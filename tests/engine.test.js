@@ -1317,9 +1317,10 @@ test('nama cukup walau hotel, lobi, dan langganan penuh', () => {
 
 // ---------------------------------------------------------------- Dekorasi kamar
 
-test('daftar dekorasi: 3 slot berisi 3, kesukaan tiap jenis ada barangnya', () => {
+test('daftar dekorasi: 3 slot berisi 3 yang dijual, kesukaan tiap jenis ada barangnya', () => {
   E.SLOT_IDS.forEach((slot) => {
-    const list = E.DECOR.filter((d) => d.slot === slot);
+    const list = E.DECOR.filter((d) => d.slot === slot && !d.box);
+    assert.equal(E.DECOR.filter((d) => d.slot === slot && d.box).length, 1);
     assert.equal(list.length, 3);
     assert.deepEqual(list.map((d) => d.cost), list.map((d) => d.cost).sort((a, b) => a - b));
   });
@@ -2114,4 +2115,77 @@ test('drama dan pesta: teks lengkap, data rusak dibersihkan', () => {
   const bad = E.restore({ ...raw, fest: { day: 4, id: 'constructor' }, drama: { id: 'ikan', a: who, b: { name: '<b>', type: 'oren' } }, dramas: { ikan: { a: who, b: who, end: 9 }, surat: 5, __x: 1 }, dramaDay: 1e9 }, NOW);
   assert.deepEqual([bad.fest.id, bad.drama, Object.keys(bad.dramas), bad.dramas.ikan.end], [null, null, ['ikan'], 0]);
   assert.ok(bad.dramaDay <= E.shiftDay(bad));
+});
+
+// ---------------------------------------------------------------- Kotak kejutan dan cat dinding
+
+test('kotak kejutan: satu tiap hari, tidak hangus, kotak pertama berisi barang', () => {
+  assert.equal(E.boxReady(hotel(2)), false, 'menunggu sampai Hias kamar terbuka');
+  const s = hotel(3, { t: at(4, 9) });
+  assert.ok(E.boxReady(s));
+  const { coins, hearts } = s;
+  const first = E.openBox(s, () => 0.99);
+  assert.notEqual(first.kind, 'coin');
+  assert.deepEqual([s.coins - coins, s.hearts - hearts], [first.coins, E.BOX.hearts]);
+  assert.ok(first.coins > 0);
+  assert.equal(E.openBox(s, () => 0).ok, false, 'sekali sehari');
+  assert.equal(E.boxReady(E.restore(E.toSave(s, NOW), NOW)), false, 'memuat ulang tidak memberi kotak baru');
+  s.t += 5 * E.DAY_LENGTH;
+  assert.ok(E.openBox(s, () => 0.99).ok);
+  assert.equal(E.boxReady(s), false, 'kotak tidak menumpuk');
+});
+
+test('kotak kejutan: barang tidak pernah kembar dan semuanya bisa terkumpul walau selalu sial', () => {
+  const s = hotel(3, { t: at(1, 9) });
+  const total = E.boxPool(s).length;
+  const got = [];
+  for (let i = 0; i < total * E.BOX.dry; i++) {
+    const r = E.openBox(s, () => 0.99);
+    assert.ok(r.coins > 0);
+    if (r.id) got.push(r.id);
+    s.t += E.DAY_LENGTH;
+  }
+  assert.deepEqual([got.length, new Set(got).size, E.boxPool(s).length], [total, total, 0]);
+  const last = E.openBox(s, () => 0);
+  assert.deepEqual([last.ok, last.kind], [true, 'coin'], 'tetap berisi koin setelah semuanya terkumpul');
+});
+
+test('cat dinding: beli sekali, tidak mengubah mood, yang langka hanya dari kotak', () => {
+  const s = hotel(3);
+  const [a, b] = s.rooms;
+  const p = E.PAINTS[0];
+  const coins = s.coins;
+  assert.deepEqual([E.paintRoom(s, a.id, p.id).bought, E.paintRoom(s, b.id, p.id).bought, coins - s.coins], [true, false, p.cost]);
+  assert.equal(E.decorMood(a, 'oren'), 0);
+  assert.equal(E.roomDecor(a).length, 0);
+  assert.equal(E.paintRoom(s, a.id, p.id).ok, false);
+  assert.ok(E.paintRoom(s, a.id, null).ok);
+  assert.equal(a.paint, null);
+  const rare = E.PAINTS.find((x) => x.box);
+  assert.equal(E.paintRoom(s, a.id, rare.id).reason, E.BOX_ONLY);
+  assert.equal(E.placeDecor(s, a.id, E.DECOR.find((d) => d.box).id).reason, E.BOX_ONLY);
+  assert.equal(E.paintRoom(s, a.id, 'emas').ok, false);
+  s.coins = 0;
+  assert.equal(E.paintRoom(s, a.id, E.PAINTS[1].id).ok, false);
+  assert.deepEqual([s.coins, s.paints], [0, [p.id]]);
+});
+
+test('kotak dan cat: simpanan lama dan rusak tetap terbuka', () => {
+  const s = hotel(3, { t: at(4, 9) });
+  E.paintRoom(s, '1A', 'sakura');
+  E.openBox(s, () => 0);
+  const raw = E.toSave(s, NOW);
+  const back = E.restore(raw, NOW);
+  assert.deepEqual([back.paints.sort(), back.box, back.rooms[0].paint, back.owned], [s.paints.sort(), s.box, 'sakura', s.owned]);
+  const old = JSON.parse(JSON.stringify(raw));
+  delete old.paints; delete old.box; old.rooms.forEach((r) => delete r.paint);
+  const o = E.restore(old, NOW);
+  assert.deepEqual([o.paints, o.rooms[0].paint, E.boxReady(o)], [[], null, true]);
+  [null, 5, 'x', [], { day: 1e300, n: -4, dry: 'a' }].forEach((junk) => {
+    const x = E.restore({ ...raw, box: junk, paints: junk, rooms: raw.rooms.map((r) => ({ ...r, paint: 'constructor' })) }, NOW);
+    assert.deepEqual([x.paints, x.rooms[0].paint], [[], null]);
+    assert.ok(x.box.day <= E.shiftDay(x) && x.box.n >= 0);
+    x.t += E.DAY_LENGTH;
+    assert.ok(E.openBox(x, () => 0.5).ok);
+  });
 });

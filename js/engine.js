@@ -267,7 +267,23 @@
     { id: 'tanaman', slot: 'pojok', name: 'Tanaman', cost: 200, hearts: 0 },
     { id: 'garuk', slot: 'pojok', name: 'Tiang Garuk', cost: 450, hearts: 0 },
     { id: 'akuarium', slot: 'pojok', name: 'Akuarium', cost: 2800, hearts: 100 },
+    // box = tidak dijual, hanya dari kotak kejutan
+    { id: 'awan', slot: 'lantai', name: 'Karpet Awan', box: true, hearts: 0 },
+    { id: 'jam', slot: 'dinding', name: 'Jam Kucing', box: true, hearts: 0 },
+    { id: 'jamur', slot: 'pojok', name: 'Lampu Jamur', box: true, hearts: 0 },
   ];
+
+  // Cat dinding murni hiasan: tidak mengubah mood maupun bayaran, jadi tidak ada pilihan yang salah.
+  const PAINTS = [
+    { id: 'langit', name: 'Biru Langit', cost: 300 },
+    { id: 'sakura', name: 'Merah Muda', cost: 800 },
+    { id: 'telur', name: 'Kuning Telur', cost: 1800 },
+    { id: 'malam', name: 'Malam Bintang', box: true },
+    { id: 'hutan', name: 'Hutan Pagi', box: true },
+  ];
+
+  // Kotak kejutan: satu tiap hari, menunggu sampai dibuka. chance = peluang berisi barang, dry = paling lama sekian kotak tanpa barang.
+  const BOX = { chance: 0.35, dry: 3, coins: 1.5, hearts: 2 };
 
   // Indeks = level kamar
   const ROOM_LEVELS = [
@@ -411,6 +427,7 @@
     repair: 0,
     cat: null,
     decor: { lantai: null, dinding: null, pojok: null },
+    paint: null, // null = warna asli lantainya
   });
 
   function newState(now) {
@@ -459,6 +476,8 @@
       greeted: 0, // hari terakhir kartu paginya dibaca
       secretDay: 0, // hari terakhir kucing misterius datang
       owned: [], // id dekorasi yang sudah dibeli
+      paints: [], // id cat dinding yang sudah dimiliki
+      box: { day: 0, n: 0, dry: 0 }, // day = hari kotak terakhir dibuka, n = jumlah kotak, dry = kotak berturut-turut tanpa barang
       album: {},
       stats: {},
       mute: false, // efek suara
@@ -985,13 +1004,16 @@
   /** Yang sudah punya dekorasi tidak pernah terkunci lagi. */
   const decorOpen = (s) => anyStaff(s) || s.owned.length > 0 || s.floors >= DECOR_FLOOR;
 
-  /** Keadaan satu dekorasi untuk satu kamar: 'on' terpasang, 'owned' dimiliki, 'locked' kurang hati, 'shop' dijual. */
+  /** Keadaan satu dekorasi untuk satu kamar: 'on' terpasang, 'owned' dimiliki, 'box' hanya dari kotak, 'locked' kurang hati, 'shop' dijual. */
   function decorStatus(s, room, id) {
     const d = getDecor(id);
     if (room.decor[d.slot] === id) return 'on';
     if (s.owned.includes(id)) return 'owned';
+    if (d.box) return 'box';
     return s.hearts < d.hearts ? 'locked' : 'shop';
   }
+
+  const BOX_ONLY = 'Hanya dari kotak kejutan';
 
   /** Memasang dekorasi, sekaligus membelinya kalau belum punya. Barang lama di slot itu tetap dimiliki. */
   function placeDecor(s, roomId, id) {
@@ -1002,6 +1024,7 @@
     if (!decorOpen(s)) return fail('Hias kamar buka setelah staf pertama direkrut');
     const status = decorStatus(s, room, id);
     if (status === 'on') return fail('Sudah terpasang');
+    if (status === 'box') return fail(BOX_ONLY);
     if (status === 'locked') return fail('Kurang ' + (d.hearts - s.hearts) + ' hati');
     if (status === 'shop') {
       const paid = spend(s, d.cost);
@@ -1017,6 +1040,55 @@
     if (!room || !SLOT_IDS.includes(slot) || !room.decor[slot]) return fail('Tidak ada yang dilepas');
     room.decor[slot] = null;
     return { ok: true };
+  }
+
+  const getPaint = (id) => PAINTS.find((p) => p.id === id) || null;
+
+  /** Seperti decorStatus, untuk cat dinding. id null = warna asli, selalu dimiliki. */
+  function paintStatus(s, room, id) {
+    if (room.paint === id) return 'on';
+    if (id === null || s.paints.includes(id)) return 'owned';
+    return getPaint(id).box ? 'box' : 'shop';
+  }
+
+  /** Mengecat kamar, sekaligus membeli catnya kalau belum punya. id null = kembali ke warna asli. */
+  function paintRoom(s, roomId, id) {
+    const room = getRoom(s, roomId);
+    if (!room) return fail('Kamar tidak ada');
+    if (id !== null && !getPaint(id)) return fail('Cat tidak dikenal');
+    if (!decorOpen(s)) return fail('Hias kamar buka setelah staf pertama direkrut');
+    const status = paintStatus(s, room, id);
+    if (status === 'on') return fail('Sudah dipakai');
+    if (status === 'box') return fail(BOX_ONLY);
+    if (status === 'shop') {
+      const paid = spend(s, getPaint(id).cost);
+      if (!paid.ok) return paid;
+      s.paints.push(id);
+    }
+    room.paint = id;
+    return { ok: true, bought: status === 'shop' };
+  }
+
+  // ---------------------------------------------------------------- Kotak kejutan
+
+  const boxReady = (s) => !s.guide && decorOpen(s) && s.box.day < shiftDay(s);
+
+  /** Barang yang masih bisa keluar dari kotak: semua cat dan dekorasi khusus kotak yang belum dimiliki. */
+  const boxPool = (s) => PAINTS.filter((p) => !s.paints.includes(p.id)).map((p) => ({ kind: 'paint', id: p.id }))
+    .concat(DECOR.filter((d) => d.box && !s.owned.includes(d.id)).map((d) => ({ kind: 'decor', id: d.id })));
+
+  /** Membuka kotak hari ini. Isinya selalu koin dan hati, kadang ditambah barang baru; kotak pertama pasti berisi barang. */
+  function openBox(s, rng) {
+    if (!boxReady(s)) return fail('Besok ada kotak lagi');
+    const pool = boxPool(s);
+    const lucky = pool.length > 0 && (s.box.n === 0 || s.box.dry + 1 >= BOX.dry || rng() < BOX.chance);
+    const item = lucky ? pick(pool, rng) : null;
+    const coins = Math.round(eventUnit(s) * BOX.coins);
+    if (item) (item.kind === 'paint' ? s.paints : s.owned).push(item.id);
+    s.box = { day: shiftDay(s), n: s.box.n + 1, dry: item ? 0 : s.box.dry + 1 };
+    addCoins(s, coins);
+    s.hearts += BOX.hearts;
+    return { ok: true, kind: item ? item.kind : 'coin', id: item && item.id, coins, hearts: BOX.hearts, left: boxPool(s).length };
   }
 
   /** Kamar yang disarankan untuk dihias: berpenghuni dulu, yang masih punya tempat, dari lantai bawah. */
@@ -1536,7 +1608,7 @@
   /** Syarat tab yang belum berguna, atau null kalau sudah terbuka. */
   function tabLock(s, id) {
     if (id === 'staf' && s.floors < STAFF.perawat.floor) return 'Staf buka setelah lantai ' + STAFF.perawat.floor + ' dibangun';
-    if (id === 'main' && s.guide) return 'Permainan buka setelah panduan selesai';
+    if (id === 'main' && s.guide) return 'Menu buka setelah panduan selesai';
     if (id === 'album' && !albumCount(s)) return 'Album buka setelah tamu pertama pulang';
     return null;
   }
@@ -2229,6 +2301,9 @@
     s.greeted = Math.min(shiftDay(s), int(data.greeted, 0, 1e12, 0));
     s.secretDay = Math.min(shiftDay(s), int(data.secretDay, 0, 1e12, 0));
     s.owned = DECOR.map((d) => d.id).filter((id) => Array.isArray(data.owned) && data.owned.includes(id));
+    s.paints = PAINTS.map((p) => p.id).filter((id) => Array.isArray(data.paints) && data.paints.includes(id));
+    const box = obj(data.box);
+    s.box = { day: Math.min(shiftDay(s), int(box.day, 0, 1e12, 0)), n: int(box.n, 0, 1e9, 0), dry: int(box.dry, 0, BOX.dry, 0) };
 
     const savedRooms = Array.isArray(data.rooms) ? data.rooms.map(obj) : [];
     s.rooms = [];
@@ -2245,6 +2320,7 @@
           const d = getDecor(decor[slot]);
           if (d && d.slot === slot && s.owned.includes(d.id)) room.decor[slot] = d.id;
         });
+        room.paint = s.paints.includes(saved.paint) ? saved.paint : null;
         s.rooms.push(room);
       }
     }
@@ -2371,7 +2447,7 @@
     ROOM_FLOOR_FACTOR, MOODS, EVENT_HEARTS, INSPECT, VIRAL_SPEED, LESSONS, TIP_GAP,
     MAX_REGULARS, REGULAR, BONDS, SEASONS, SEASON_DAYS, seasonOn, seasonId, SNAP, MOMENTS, takePhoto, NAP, NAPS, tuckIn, NEIGHBOR, neighborHome, giftReady, greetNeighbor, GAME, GAMES, gamesPaid, finishGame, FEST, FESTS, festId, festOffer, throwFest, DRAMA, DRAMAS, readDrama, endDrama, TRIP, PLACES, POSTCARDS, openMail, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
     getDecor, regularOf, roomDecor, bondOf, regularChance, releaseRegular, whereIs, guestPay,
-    likedDecor, decorMood, decorOpen, decorStatus, placeDecor, removeDecor,
+    likedDecor, decorMood, decorOpen, decorStatus, placeDecor, removeDecor, PAINTS, getPaint, paintStatus, paintRoom, BOX, BOX_ONLY, boxReady, boxPool, openBox,
     makeRng, newState, tick, catType, catRank, getRoom, isHome, albumCount, unlockedCats, nextCat, missionAt,
     basePay, moodMultiplier, payout, heartsFor, moodFace, isViral, barbarNextDoor, decayRate, moodIssues, moodTarget,
     urgentNeed, averageClean, eventUnit, moodCause, nextGoal, roomIssue, rankRooms, nextVacancy,
