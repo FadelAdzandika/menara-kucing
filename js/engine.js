@@ -143,7 +143,7 @@
     { id: 'kecil', name: 'Hotel Mungil' },
   ];
 
-  const NEWS = 3; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
+  const NEWS = 4; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
 
   // Pelangi: muncul saat hujan reda, sekali tiap Hari Hujan. Di gunung yang turun salju, jadi tidak ada pelangi.
   const RAINBOW = { from: 14, to: 18.5, hearts: 2, coins: 1 }; // jam, dan coins = kali bayaran rata-rata
@@ -192,6 +192,7 @@
     { id: 'lift', name: 'Siapa yang Kentut?', how: 'Cari pelakunya sebelum lift terbuka', unit: 'pelaku', target: 8 },
     { id: 'umpet', name: 'Petak Umpet', how: 'Cari kucing dari ekor dan telinganya', unit: 'kucing', target: 22 },
     { id: 'cuci', name: 'Cuci Kucing', how: 'Gosok, bilas, lalu lap sampai kinclong', unit: 'kucing', target: 10 },
+    { id: 'seluncur', name: 'Kucing Seluncur', how: 'Meluncur naik kardus, ambil ikannya', unit: 'poin', target: 70 },
   ];
 
   // Kucing milik pemain: tinggal di hotel, jalan-jalan antarlantai, dan dielus sekali sehari untuk hati.

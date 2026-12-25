@@ -565,6 +565,7 @@
    * Tambahkan di atas dan naikkan NEWS di engine.js. Pemain yang melewatkan satu versi melihat semua yang belum dikenalnya.
    */
   const WHATS_NEW = [
+    [4, 'seluncur', () => art('cover', 'gamecard', 'seluncur'), 'Minigame Kucing Seluncur', () => 'Meluncur di salju naik kardus. Geser ke kiri dan kanan untuk mengambil ikan. Kalau kamu punya Kucingku, dia yang meluncur.'],
     [3, 'teman', () => duoArt('jilat'), 'Teman untuk Kucingku', () => `Mulai Level ${E.PAL.level}, Kucingku bisa punya teman. Buat di Menu, bagian Kucingku, lalu lihat tingkah mereka berdua.`],
     [3, 'bintang', () => art('sky-card', 'rasi', 'tapak'), 'Bintang jatuh', () => 'Beberapa malam ada bintang jatuh di depan hotel. Tap, buat satu permintaan, dan tunggu pagi.'],
     [3, 'mini', () => art('cover', 'gamecard', 'menara') + art('cover', 'gamecard', 'cuci'), 'Minigame lebih seru', () => 'Kucing sekarang digosok, dibilas, lalu dilap. Menara yang terlalu miring bisa goyang. Semuanya ada di tombol Minigame di Menu.'],
@@ -2454,6 +2455,7 @@
       Play.start({
         box: $('game'), id, title: game.name, icon, sound: play, best: () => state.games.best[id] && fmt(state.games.best[id]),
         types: (known.length >= 3 ? known : E.CATS.slice(0, 3).map((c) => c.id)).concat(state.pet ? E.petType(state.pet.look) : []),
+        rider: state.pet ? E.petType(state.pet.look) : '',
         paint: (kind, ...args) => (kind === 'cat' ? Art.cat(args[0], { mood: args[1], pose: args[2], still: true }) : Art[kind](...args)),
         hand: HAND, fresh: () => E.gameNew(state, id), taught: () => { state.games.seen[id] = true; save(); },
         end(score) {

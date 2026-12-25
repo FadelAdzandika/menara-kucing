@@ -2,17 +2,18 @@
 (function () {
   'use strict';
   const { FIELD, RULES, demo } = window.Games;
-  const HINT = { menara: 'Tap untuk menjatuhkan kucing', ikan: 'Geser mangkuk ke kiri dan kanan', lift: 'Satu mukanya beda. Tap pelakunya!', umpet: 'Ada ekor atau telinga? Tap!', cuci: 'Gosok, bilas, lalu lap sampai kering' };
+  const HINT = { menara: 'Tap untuk menjatuhkan kucing', ikan: 'Geser mangkuk ke kiri dan kanan', lift: 'Satu mukanya beda. Tap pelakunya!', umpet: 'Ada ekor atau telinga? Tap!', cuci: 'Gosok, bilas, lalu lap sampai kering', seluncur: 'Geser kucingnya, ambil ikannya' };
   /** Tutorial tiga langkah, tampil bersama contoh main saat permainan pertama kali dibuka. */
   const TUTOR = {
     menara: ['Tap saat kucing pas di atas menara', 'Kalau terlalu miring, menaranya goyang!', 'Meleset tiga kali, permainan selesai'],
     ikan: ['Geser mangkuk ke kiri dan kanan', 'Tadah ikannya, yang emas bernilai 3', 'Sandal tidak bernilai, biarkan jatuh'],
     lift: ['Ada yang kentut di dalam lift!', 'Cari satu kucing yang mukanya beda', 'Tap dia sebelum waktunya habis'],
     umpet: ['Kucing bersembunyi di balik benda', 'Cari ekor atau telinga yang kelihatan', 'Tap untuk menemukannya'],
+    seluncur: ['Geser ke kiri dan kanan', 'Ambil ikan, lewati tanjakan untuk terbang', 'Kena gundukan? Cuma terguling, lanjut lagi'],
     cuci: ['Gosok lumpurnya pakai spons', 'Bilas busanya pakai air', 'Lap pakai handuk sampai kinclong'],
   };
-  const SAY = { pas: 'Pas!', luput: 'Meleset!', emas: '+3', ikan: '+1', sandal: 'Sandal Pak Kumis!', kena: 'Ketahuan!', salah: 'Bukan aku!', telat: 'Telat!', ketemu: 'Ketemu!', kosong: 'Kosong!', bersih: 'Kinclong!', air: 'Bilas!', lap: 'Keringkan!', goyang: 'Awas, goyang!' };
-  const SOUND = { pas: 'buy', hap: 'tap', luput: 'no', ikan: 'tap', emas: 'coin', sandal: 'no', kena: 'coin', salah: 'no', telat: 'no', ketemu: 'coin', kosong: 'tap', busa: 'tap', bilas: 'care', bersih: 'coin', air: 'buy', lap: 'buy', goyang: 'no' };
+  const SAY = { pas: 'Pas!', luput: 'Meleset!', emas: '+3', ikan: '+1', sandal: 'Sandal Pak Kumis!', kena: 'Ketahuan!', salah: 'Bukan aku!', telat: 'Telat!', ketemu: 'Ketemu!', kosong: 'Kosong!', bersih: 'Kinclong!', air: 'Bilas!', lap: 'Keringkan!', goyang: 'Awas, goyang!', lompat: 'Wuuus!', gubrak: 'Gedubrak!' };
+  const SOUND = { pas: 'buy', hap: 'tap', luput: 'no', ikan: 'tap', emas: 'coin', sandal: 'no', kena: 'coin', salah: 'no', telat: 'no', ketemu: 'coin', kosong: 'tap', busa: 'tap', bilas: 'care', bersih: 'coin', air: 'buy', lap: 'buy', goyang: 'no', lompat: 'buy', gubrak: 'no' };
   let now = null; // permainan yang sedang tampil
 
   const readyHTML = ({ id, paint, icon }) => `<div class="g-ready"><span class="art" aria-hidden="true">${paint('gamecard', id)}</span><b>${HINT[id]}</b><span class="g-go btn">Tap untuk mulai</span><button class="link" data-g="how">${icon('buku')} Cara main</button></div>`;
@@ -24,7 +25,7 @@
     const start = now.box.querySelector('.g-start');
     start.innerHTML = tutorHTML(now);
     start.classList.add('teaching');
-    now.demo = { ...demo(now.id, { types: now.types, rng: Math.random }), nodes: new Map(), items: start.querySelector('.g-items'), pointer: start.querySelector('.g-hand') };
+    now.demo = { ...demo(now.id, { types: now.types, rider: now.rider, rng: Math.random }), nodes: new Map(), items: start.querySelector('.g-items'), pointer: start.querySelector('.g-hand') };
     showDemo(0);
   }
   function showDemo(dt) {
@@ -36,7 +37,7 @@
   }
 
   /**
-   * options: { box, id, title, types, best() -> teks rekor atau 0, paint(kind, ...args), icon, sound(name), end(score) -> html, close(), hand (svg jari), fresh() -> belum pernah main, taught() -> tutorialnya sudah dilihat }
+   * options: { box, id, title, types, rider (kucing pemain kalau ada), best() -> teks rekor atau 0, paint(kind, ...args), icon, sound(name), end(score) -> html, close(), hand (svg jari), fresh() -> belum pernah main, taught() -> tutorialnya sudah dilihat }
    * ready = true: langsung jalan, dipakai "Main lagi". Selain itu permainan menunggu tap pertama supaya pemain sempat bersiap.
    */
   function start(options, ready = false) {
@@ -48,7 +49,7 @@
     box.hidden = false;
     box.dataset.game = options.id;
     box.classList.toggle('waiting', !ready);
-    now = { ...options, demo: null, done: false, waiting: !ready, rules, s: rules.create({ types: options.types, rng: Math.random }), nodes: new Map(), last: 0, scale: 1, keys: 0, keysY: 0, field: box.querySelector('.g-field'), items: box.querySelector('.g-items') };
+    now = { ...options, demo: null, done: false, waiting: !ready, rules, s: rules.create({ types: options.types, rider: options.rider, rng: Math.random }), nodes: new Map(), last: 0, scale: 1, keys: 0, keysY: 0, field: box.querySelector('.g-field'), items: box.querySelector('.g-items') };
     fit();
     if (!ready && options.fresh()) teach();
     if (now.demo) box.querySelector('[data-g="go"]').focus({ preventScroll: true }); else now.field.focus({ preventScroll: true });
@@ -89,7 +90,7 @@
     now.last = time;
     const { s, rules } = now;
     if (now.waiting) { if (now.demo) showDemo(dt); now.frame = requestAnimationFrame(loop); return; }
-    if (now.keys && rules.move) rules.move(s, s.x + now.keys * 330 * dt);
+    if (now.keys && rules.move) rules.move(s, (s.goal === undefined ? s.x : s.goal) + now.keys * 330 * dt);
     if ((now.keys || now.keysY) && rules.rub) rules.rub(s, s.x + now.keys * 330 * dt, s.y + now.keysY * 330 * dt);
     rules.step(s, dt);
     s.news.splice(0).forEach(tell);
