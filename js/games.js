@@ -198,6 +198,136 @@
     })),
   };
 
-  const RULES = { menara, ikan, lift, umpet };
-  return { FIELD, RULES, STACK, FISH, LIFT, TELLS, HIDE };
+  // ---------------------------------------------------------------- Cuci Kucing
+
+  // Usap lumpur dua kali: jadi busa, lalu bersih. Tidak ada cara salah, yang dihitung hanya berapa kucing yang kinclong.
+  const WASH = { time: 30, reach: 30, rub: 40, first: 3, most: 7, pause: 0.75, enter: 0.25, shine: 0.45,
+    spots: [[108, 162], [192, 160], [150, 142], [98, 200], [202, 202], [150, 206], [118, 238], [182, 240], [150, 252]] };
+  const soak = (s) => {
+    const { rng } = s;
+    s.type = pick(s.types, rng);
+    s.spots = shuffled(WASH.spots, rng).slice(0, Math.min(WASH.most, WASH.first + Math.floor(s.score / 2)))
+      .map(([x, y]) => ({ x: x + (rng() - 0.5) * 10, y: y + (rng() - 0.5) * 8, r: (rng() - 0.5) * 40, dirt: 2, rubbed: 0, shine: 0 }));
+    s.open = 0;
+    s.enter = WASH.enter;
+  };
+  const cuci = {
+    create({ types, rng }) {
+      const s = { id: 'cuci', score: 0, n: 0, left: WASH.time, over: false, x: 246, y: 60, types, rng, news: [] };
+      soak(s);
+      return s;
+    },
+    /** Memindahkan spons. lift = diangkat dulu (awal sentuhan), jadi jalur ke sana tidak ikut mengusap. */
+    rub(s, x, y, lift = false) {
+      if (s.over || !Number.isFinite(x) || !Number.isFinite(y)) return;
+      const from = { x: s.x, y: s.y };
+      s.x = clamp(x, 0, FIELD.w);
+      s.y = clamp(y, 0, FIELD.h);
+      const way = Math.hypot(s.x - from.x, s.y - from.y);
+      if (lift || s.open || !way) return;
+      // Geseran cepat dipecah kecil-kecil supaya noda di tengah jalan tidak terlompati.
+      const parts = Math.ceil(way / 6);
+      for (let i = 1; i <= parts; i++) {
+        const px = from.x + (s.x - from.x) * i / parts;
+        const py = from.y + (s.y - from.y) * i / parts;
+        s.spots.forEach((d) => {
+          if (!d.dirt || Math.hypot(px - d.x, py - d.y) > WASH.reach) return;
+          d.rubbed += way / parts;
+          if (d.rubbed < WASH.rub) return;
+          d.rubbed = 0;
+          d.dirt--;
+          if (!d.dirt) d.shine = WASH.shine;
+          s.news.push(d.dirt ? 'busa' : 'bilas');
+        });
+      }
+      if (s.spots.some((d) => d.dirt)) return;
+      s.score++;
+      s.open = WASH.pause;
+      s.news.push('bersih');
+    },
+    step(s, dt) {
+      if (s.over) return;
+      s.left = Math.max(0, s.left - dt);
+      if (!s.left) { s.over = true; return; }
+      s.enter = Math.max(0, s.enter - dt);
+      s.spots.forEach((d) => { d.shine = Math.max(0, d.shine - dt); });
+      if (!s.open) return;
+      s.open -= dt;
+      if (s.open > 0) return;
+      s.n++;
+      soak(s);
+    },
+    status: (s) => ({ kind: 'time', left: s.left, of: WASH.time }),
+    scene(s) {
+      const drop = -70 * s.enter / WASH.enter;
+      const hop = s.open ? -Math.abs(Math.sin(s.open / WASH.pause * Math.PI * 2)) * 14 : 0;
+      return [{ id: 'm' + s.n, art: ['cat', s.type, s.open ? 'happy' : 'meh', 'sit'], w: 210, x: FIELD.w / 2, y: 322 + drop + hop }]
+        .concat(s.spots.map((d, i) => ({ id: `n${s.n}-${i}`, art: ['toy', d.dirt === 2 ? 'lumpur' : d.dirt ? 'busa' : 'kilau'], w: 52, x: d.x, y: d.y + 22 + drop + hop, r: d.dirt ? d.r : 0, on: d.dirt || d.shine })).filter((d) => d.on))
+        .concat({ id: 'bak', art: ['toy', 'bak'], w: 260, x: FIELD.w / 2, y: 372, front: true }, { id: 'spons', art: ['toy', 'spons'], w: 58, x: s.x, y: s.y + 22, r: Math.sin((s.x + s.y) / 14) * 9, front: true });
+    },
+  };
+
+  // ---------------------------------------------------------------- Contoh main untuk tutorial
+
+  /**
+   * Pemain contoh tiap permainan: menjalankan satu langkah dan mengembalikan letak jarinya { x, y, down }.
+   * m = ingatannya antarlangkah: posisi jari, dan wait = detik sampai boleh menekan lagi.
+   */
+  const glide = (m, x, y, step) => {
+    const far = Math.hypot(x - m.x, y - m.y);
+    const k = far > step ? step / far : 1;
+    m.x += (x - m.x) * k;
+    m.y += (y - m.y) * k;
+    return k === 1;
+  };
+  const pressing = (m) => m.wait > 0.75;
+  /** Jari menuju sebuah benda, menekannya, lalu menunggu sebentar. */
+  const poke = (s, m, dt, spot, act) => {
+    if (spot && glide(m, spot.x, spot.y, 260 * dt) && m.wait <= 0) { act(); m.wait = 1; }
+    return { x: m.x, y: m.y, down: pressing(m) };
+  };
+  const DEMO = {
+    menara(s, m) {
+      const top = s.cats[s.cats.length - 1];
+      if (!s.drop && m.wait <= 0 && Math.abs(menara.hookX(s) - (top ? top.x : 0)) < 5) { menara.tap(s); m.wait = 1; }
+      return { x: 236, y: 250, down: pressing(m) };
+    },
+    ikan(s, m, dt) {
+      const goal = s.items.filter((f) => f.kind !== 'sandal' && f.y < FISH.bowl).sort((a, b) => b.y - a.y)[0];
+      glide(m, goal ? goal.x : s.x, 330, 210 * dt);
+      ikan.move(s, m.x);
+      return { x: s.x, y: 330, down: true };
+    },
+    lift(s, m, dt) {
+      const at = lift.place(s.cats.length, s.culprit);
+      return poke(s, m, dt, !s.open && s.of - s.left > 1 && { x: at.x, y: at.y - 40 }, () => lift.choose(s, s.culprit));
+    },
+    umpet(s, m, dt) {
+      const i = s.spots.findIndex((x) => x.type && !x.found);
+      return poke(s, m, dt, !s.open && i >= 0 && { x: 54 + (i % 3) * 96, y: HIDE.rows[Math.floor(i / 3)] - 40 }, () => umpet.choose(s, i));
+    },
+    cuci(s, m, dt) {
+      const d = s.spots.find((x) => x.dirt);
+      m.t = (m.t || 0) + dt;
+      if (d && !s.enter) glide(m, d.x + Math.sin(m.t * 11) * 26, d.y, 330 * dt);
+      cuci.rub(s, m.x, m.y);
+      return { x: s.x + 6, y: s.y + 8, down: true };
+    },
+  };
+  /** Contoh main yang berulang sendiri. types dan rng sama seperti create. */
+  function demo(id, options) {
+    const d = { id, s: null, hand: { x: 150, y: 330, down: false }, mind: null };
+    d.step = (dt) => {
+      if (!d.s || d.s.over || (d.s.lives !== undefined && d.s.score >= 6)) { d.s = RULES[id].create(options); d.mind = { x: 150, y: 330, wait: 0.6 }; }
+      d.mind.wait = Math.max(0, d.mind.wait - dt);
+      d.hand = DEMO[id](d.s, d.mind, dt);
+      RULES[id].step(d.s, dt);
+      d.s.news.length = 0;
+    };
+    d.step(0);
+    return { step: d.step, now: () => d.s, point: () => d.hand };
+  }
+
+  const RULES = { menara, ikan, lift, umpet, cuci };
+  return { FIELD, RULES, STACK, FISH, LIFT, TELLS, HIDE, WASH, demo };
 });
