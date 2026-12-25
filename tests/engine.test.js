@@ -16,6 +16,7 @@ function hotel(floors = 1, extra = {}) {
   s.queue = [];
   s.nextGuest = 1e9;
   s.nextEvent = 1e9;
+  s.level = E.LEVEL.max; // hadiah naik level diuji sendiri, jadi tidak mengganggu hitungan koin di tes lain
   return Object.assign(s, extra);
 }
 
@@ -2594,4 +2595,86 @@ test('pantai: mengulang panduan membawa pemain kembali ke Hotel Kota', () => {
 test('cabang: teks harta lengkap', () => {
   assert.deepEqual(Object.keys(Stories.kidLines).sort(), E.ALL_CATS.map((c) => c.id).sort());
   assert.deepEqual(Object.keys(Stories.findLines).sort(), E.BRANCH_IDS.flatMap((id) => E.BRANCHES[id].finds.map((f) => f.id)).sort());
+});
+
+// ---------------------------------------------------------------- Mimpi, baju, pelangi, dan level
+
+test('mimpi: semua bisa diintip, yang baru didahulukan, dan terlewat tanpa hukuman', () => {
+  const s = hotel(2);
+  const rng = E.makeRng(5);
+  checkIn(s, '1A').cat.left = 1e6;
+  E.DREAMS.forEach((d, i) => {
+    s.rooms[0].cat.needs = { makan: 100, bersih: 100, main: 100 };
+    s.nextDream = 0;
+    assert.ok(E.tick(s, 0.1, rng).some((e) => e.type === 'dream' && e.roomId === '1A'));
+    const { hearts } = s;
+    const r = E.peekDream(s);
+    assert.deepEqual([r.ok, r.first, r.count, s.hearts - hearts, s.dream], [true, true, i + 1, E.DREAM.hearts, null]);
+    assert.equal(E.peekDream(s).ok, false, 'tap ganda tidak menambah hati');
+  });
+  assert.deepEqual(E.restore(JSON.stringify(E.toSave(s, NOW)), NOW).dreams, s.dreams);
+  s.nextDream = 0;
+  s.rooms[0].cat.needs = { makan: 100, bersih: 100, main: 100 };
+  E.tick(s, 0.1, rng);
+  assert.ok(s.dream);
+  const kept = [s.hearts, s.coins];
+  E.tick(s, E.DREAM.time + 0.5, calm);
+  assert.deepEqual([s.dream, s.hearts, s.coins], [null, ...kept]);
+  s.dream = { id: 'ikan', roomId: '1A', catId: s.rooms[0].cat.id, left: 9 };
+  s.rooms[0].cat = null;
+  E.tick(s, 0.1, calm);
+  assert.equal(s.dream, null, 'pulang berarti bangun');
+});
+
+test('cuaca: pelangi sekali tiap Hari Hujan, dan gunung mendapat salju', () => {
+  const s = hotel(5);
+  while (E.themeId(s) !== 'hujan') s.t += E.DAY_LENGTH;
+  const at = (hour) => { s.t = Math.floor(s.t / E.DAY_LENGTH) * E.DAY_LENGTH + ((hour - 7) / 24) * E.DAY_LENGTH; };
+  at(9);
+  assert.deepEqual([E.weatherId(s), E.rainbowReady(s), E.catchRainbow(s).ok], ['hujan', false, false]);
+  at(15);
+  assert.equal(E.weatherId(s), 'pelangi');
+  const { coins, hearts } = s;
+  const r = E.catchRainbow(s);
+  assert.deepEqual([r.ok, s.coins - coins, s.hearts - hearts], [true, r.coins, E.RAINBOW.hearts]);
+  assert.equal(E.catchRainbow(s).ok, false, 'sekali sehari');
+  assert.equal(E.restore(JSON.stringify(E.toSave(s, NOW)), NOW).rainbow, s.rainbow);
+  E.visit(s, 'pantai');
+  while (s.floors < 3) E.buildFloor(s);
+  assert.ok(E.visit(s, 'gunung').ok);
+  assert.deepEqual([E.weatherId(s), E.rainbowReady(s)], ['salju', false]);
+});
+
+test('level: naik satu per satu, hadiahnya sekali, dan simpanan lama langsung pantas', () => {
+  for (let i = 1; i < E.LEVEL.max; i++) assert.ok(E.xpFor(i + 1) > E.xpFor(i));
+  const s = hotel(1, { level: 1, hearts: 0 });
+  s.stats.served = Math.ceil((E.xpFor(4) + 1) / 4);
+  const got = [];
+  for (let i = 0; i < 6; i++) {
+    const { coins } = s;
+    const e = E.tick(s, 0.1, calm).find((x) => x.type === 'level');
+    if (e) { got.push([e.level, e.wear]); assert.equal(s.coins - coins, e.coins); } else assert.equal(s.coins, coins);
+  }
+  assert.deepEqual(got, [[2, 'pita'], [3, 'topi'], [4, 'kacamata']]);
+  const save = E.toSave(s, NOW);
+  assert.equal(E.restore(JSON.stringify(save), NOW).level, 4);
+  delete save.level;
+  const old = E.restore(JSON.stringify(save), NOW);
+  assert.equal(old.level, 4);
+  assert.ok(!E.tick(old, 1, calm).some((e) => e.type === 'level'), 'tanpa rentetan kartu');
+  assert.equal(E.restore(JSON.stringify({ ...save, level: 'rusak' }), NOW).level, 4);
+  const info = E.levelInfo(s);
+  assert.ok(info.have >= 0 && info.have < info.need && info.gift[0] === 'jashujan');
+});
+
+test('baju: terbuka menurut level, dan yang belum terbuka dilepas', () => {
+  const s = hotel(3, { level: 5 });
+  assert.ok(E.adoptPet(s, 'Oyen', { baju: 'kacamata' }).ok);
+  assert.equal(E.petType(s.pet.look), 'milik-bulat-oranye-polos-merah-kacamata');
+  E.adoptPet(s, 'Oyen', { baju: 'mahkota' });
+  assert.equal(s.pet.look.baju, 'polos');
+  assert.equal(E.petType(s.pet.look), 'milik-bulat-oranye-polos-merah');
+  const levels = E.PET_LOOK.baju.list.slice(1).map((x) => x[3]);
+  assert.deepEqual(levels, levels.slice().sort((a, b) => a - b));
+  assert.ok(levels.every((n) => n > 1 && n <= E.LEVEL.max));
 });

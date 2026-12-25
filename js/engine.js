@@ -134,6 +134,27 @@
   // Kucing tetangga: lewat sekali sehari. Setelah cukup sering disapa dia menetap dan membawa hadiah tiap pagi.
   const NEIGHBOR = { name: 'Pak Kumis', from: 2, at: 25, time: 45, bye: 5, friends: 6, hearts: 1, gift: 1, gifts: 6 }; // from = hari, at = detik setelah buka, gift = kali bayaran rata-rata
 
+  // Mimpi: gelembung di atas kucing yang tidur. Satu tap mengintip mimpinya.
+  const DREAM = { floor: 2, first: 100, every: [55, 95], time: 16, hearts: 1 };
+  const DREAMS = [
+    { id: 'ikan', name: 'Terbang Naik Ikan' }, { id: 'kardus', name: 'Raja Kardus' }, { id: 'bulan', name: 'Memancing Bulan' },
+    { id: 'mochi', name: 'Awan Mochi' }, { id: 'konser', name: 'Konser Besar' }, { id: 'perahu', name: 'Berlayar di Sup' },
+    { id: 'bola', name: 'Dunia Benang' }, { id: 'super', name: 'Pahlawan Selimut' }, { id: 'taman', name: 'Kebun Ikan' },
+    { id: 'kecil', name: 'Hotel Mungil' },
+  ];
+
+  const NEWS = 1; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
+
+  // Pelangi: muncul saat hujan reda, sekali tiap Hari Hujan. Di gunung yang turun salju, jadi tidak ada pelangi.
+  const RAINBOW = { from: 14, to: 18.5, hearts: 2, coins: 1 }; // jam, dan coins = kali bayaran rata-rata
+
+  // Level pemilik hotel. XP dihitung dari catatan yang sudah ada (xpOf), jadi simpanan lama langsung mendapat level yang pantas.
+  const LEVEL = { max: 50, step: 20, grow: 45, coins: 20 }; // XP ke level berikutnya = step + grow x level; hadiah = coins x level
+  const TITLES = [
+    { from: 1, name: 'Penjaga Kardus' }, { from: 5, name: 'Pengurus Kamar' }, { from: 10, name: 'Manajer Meong' },
+    { from: 18, name: 'Juragan Kucing' }, { from: 30, name: 'Legenda Meong' },
+  ];
+
   // Drama: dua langganan akrab punya cerita bersambung. Adegan terakhir ditutup dengan satu dari dua pilihan.
   const DRAMA = { floor: 3, bond: 2, every: 2, scenes: 3, hearts: 3 }; // every = jarak hari antaradegan
   const DRAMAS = [
@@ -153,11 +174,13 @@
 
   // Kucing milik pemain: tinggal di hotel, jalan-jalan antarlantai, dan dielus sekali sehari untuk hati.
   const PET = { floor: 2, hearts: 2, letters: 12, stroll: 24 }; // stroll = detik di satu lantai
-  const PET_LOOK = { // [id, nama, warna petak]
+  const PET_LOOK = { // [id, nama, warna petak, level terbukanya]
     bentuk: { name: 'Bentuk', list: [['bulat', 'Bulat'], ['lancip', 'Langsing'], ['lebat', 'Lebat'], ['lipat', 'Kuping lipat']] },
     warna: { name: 'Warna', list: [['oranye', 'Oranye', '#ffad45'], ['putih', 'Putih', '#fff6df'], ['abu', 'Abu', '#9aa3b5'], ['hitam', 'Hitam', '#3c3a4f'], ['cokelat', 'Cokelat', '#a9704a'], ['krem', 'Krem', '#f1d3a0'], ['biru', 'Biru', '#86b8dc'], ['pink', 'Pink', '#f5a9bd']] },
     corak: { name: 'Corak', list: [['polos', 'Polos'], ['loreng', 'Loreng'], ['bercak', 'Bercak'], ['sepatu', 'Kaus kaki'], ['topeng', 'Topeng']] },
     kalung: { name: 'Kalung', list: [['merah', 'Merah'], ['kuning', 'Kuning'], ['hijau', 'Hijau'], ['pita', 'Pita'], ['syal', 'Syal']] },
+    baju: { name: 'Baju', list: [['polos', 'Tanpa baju'], ['pita', 'Pita besar', '', 2], ['topi', 'Topi jerami', '', 3], ['kacamata', 'Kacamata', '', 4], ['jashujan', 'Jas hujan', '', 6], ['koki', 'Topi koki', '', 8],
+      ['sweter', 'Sweter', '', 10], ['bajak', 'Bajak laut', '', 12], ['sayap', 'Sayap', '', 15], ['jas', 'Jas pesta', '', 18], ['helm', 'Astronot', '', 22], ['jubah', 'Jubah', '', 26], ['mahkota', 'Raja', '', 30]] },
   };
   const PET_PARTS = Object.keys(PET_LOOK);
   const HOTEL_LETTERS = 16;
@@ -551,6 +574,12 @@
       nextSnap: SNAP.first,
       nap: null, // kucing yang sedang ketiduran: { id, type, left, warm }
       nextNap: NAP.first,
+      dream: null, // mimpi yang sedang terlihat: { id, roomId, catId, left }
+      nextDream: DREAM.first,
+      dreams: {}, // berapa kali tiap mimpi diintip
+      rainbow: 0, // hari terakhir pelanginya ditap
+      news: NEWS, // pembaruan terakhir yang sudah diperkenalkan
+      level: 1, // level yang hadiahnya sudah diterima
       naps: {}, // tempat tidur aneh yang sudah ditemukan: { type, day }
       neighbor: { met: 0, day: 0, left: 0, hi: false, gifts: 0 }, // day = hari terakhir datang, atau hari hadiah terakhir setelah menetap
       seasonSeen: 0, // musim terakhir yang sudah diumumkan
@@ -2149,6 +2178,87 @@
     return { ok: true, id, hearts: SNAP.hearts, count: MOMENTS.filter((m) => s.photos[m.id]).length };
   }
 
+  // ---------------------------------------------------------------- Mimpi, pelangi, dan level
+
+  /** Gelembung mimpi muncul di kamar yang tenang. Mimpi yang belum pernah dilihat diutamakan. */
+  function tickDream(s, dt, rng, out) {
+    if (s.guide || grown(s) < DREAM.floor) return;
+    if (s.dream) {
+      const room = getRoom(s, s.dream.roomId);
+      s.dream.left -= dt;
+      if (s.dream.left <= 0 || !room || !isHome(room) || room.cat.id !== s.dream.catId || room.broken) s.dream = null;
+      return;
+    }
+    s.nextDream -= dt;
+    if (s.nextDream > 0 || (s.event && !isViral(s))) return;
+    const quiet = shown(s).filter((r) => !r.broken && !r.cat.kid && !urgentNeed(r.cat) && r.cat.left > DREAM.time && moodFace(r.cat.mood) !== 'sad' && !(s.snap && s.snap.roomId === r.id));
+    if (!quiet.length) { s.nextDream = 5; return; }
+    const room = pick(quiet, rng);
+    const fresh = DREAMS.filter((d) => !s.dreams[d.id]);
+    s.dream = { id: pick(fresh.length ? fresh : DREAMS, rng).id, roomId: room.id, catId: room.cat.id, left: DREAM.time };
+    s.nextDream = between(...DREAM.every, rng);
+    out.push({ type: 'dream', id: s.dream.id, roomId: room.id });
+  }
+
+  const dreamCount = (s) => DREAMS.filter((d) => s.dreams[d.id]).length;
+  function peekDream(s) {
+    const room = s.dream && getRoom(s, s.dream.roomId);
+    if (!room || !isHome(room)) return fail('Dia sudah bangun');
+    const { id } = s.dream;
+    const first = !s.dreams[id];
+    s.dreams[id] = (s.dreams[id] || 0) + 1;
+    s.dream = null;
+    s.hearts += DREAM.hearts;
+    return { ok: true, id, first, name: room.cat.name, hearts: DREAM.hearts, count: dreamCount(s) };
+  }
+
+  /** Cuaca untuk digambar: tema hari, kecuali hujan yang menjadi salju di gunung atau pelangi saat reda. */
+  function weatherId(s) {
+    const theme = themeId(s);
+    if (theme !== 'hujan') return theme;
+    if (s.place === 'gunung') return 'salju';
+    const { hour, minute } = clock(s);
+    const now = hour + minute / 60;
+    return now >= RAINBOW.from && now < RAINBOW.to ? 'pelangi' : 'hujan';
+  }
+  const rainbowReady = (s) => weatherId(s) === 'pelangi' && s.rainbow < shiftDay(s);
+  function catchRainbow(s) {
+    if (!rainbowReady(s)) return fail('Pelanginya sudah pudar');
+    const coins = Math.max(1, Math.round(eventUnit(s) * RAINBOW.coins));
+    s.rainbow = shiftDay(s);
+    addCoins(s, coins);
+    s.hearts += RAINBOW.hearts;
+    return { ok: true, coins, hearts: RAINBOW.hearts };
+  }
+
+  /** XP dari semua yang pernah dilakukan. Tiap sumbernya hanya bisa bertambah, jadi level tidak pernah turun. */
+  function xpOf(s) {
+    const { served, happy, cared, events } = s.stats;
+    const found = [s.stickers, s.photos, s.naps, s.dreams, s.cards, s.kids, s.finds, s.dramas].reduce((n, x) => n + Object.keys(x).length, 0);
+    const floors = s.floors + resting(s).reduce((n, h) => n + h.floors, 0);
+    return served * 4 + happy * 4 + cared + events * 10 + s.hearts + found * 15 + (floors - 1) * 40;
+  }
+  /** Total XP untuk mencapai sebuah level. */
+  const xpFor = (level) => (level - 1) * LEVEL.step + (LEVEL.grow * level * (level - 1)) / 2;
+  const levelFor = (xp) => { let n = 1; while (n < LEVEL.max && xp >= xpFor(n + 1)) n++; return n; };
+  function levelInfo(s) {
+    const { level } = s;
+    const tier = TITLES.reduce((n, t, i) => (level >= t.from ? i : n), 0);
+    const top = level >= LEVEL.max;
+    const need = top ? 0 : xpFor(level + 1) - xpFor(level);
+    const have = top ? 0 : clamp(xpOf(s) - xpFor(level), 0, need);
+    return { level, tier, title: TITLES[tier].name, top, have, need, part: top ? 1 : have / need, gift: PET_LOOK.baju.list.find((x) => x[3] > level) || null };
+  }
+  /** Satu level sekali jalan, supaya kabarnya bergantian. */
+  function tickLevel(s, out) {
+    if (s.guide || s.level >= LEVEL.max || xpOf(s) < xpFor(s.level + 1)) return;
+    s.level++;
+    const coins = s.level * LEVEL.coins;
+    addCoins(s, coins);
+    const wear = PET_LOOK.baju.list.find((x) => x[3] === s.level);
+    out.push({ type: 'level', level: s.level, coins, wear: wear ? wear[0] : null, title: (TITLES.find((t) => t.from === s.level) || {}).name || null });
+  }
+
   /** Seekor kucing tertidur di tempat aneh, lalu bangun dan pergi sendiri kalau tidak dilihat. */
   function tickNap(s, dt, rng, out) {
     if (s.guide || atBranch(s) || s.floors < NAP.floor) return;
@@ -2249,8 +2359,12 @@
     const list = PET_LOOK[part].list;
     return [part, (list.find(([id]) => id === obj(raw)[part]) || list[0])[0]];
   }));
-  /** Jenis untuk digambar, misalnya 'milik-bulat-oranye-loreng-merah'. */
-  const petType = (look) => ['milik', ...PET_PARTS.map((part) => look[part])].join('-');
+  /** Jenis untuk digambar, misalnya 'milik-bulat-oranye-loreng-merah', ditambah bajunya kalau dipakai. */
+  const petType = (look) => ['milik', ...PET_PARTS.filter((part) => part !== 'baju' || (look.baju && look.baju !== 'polos')).map((part) => look[part])].join('-');
+  const clothes = (id) => PET_LOOK.baju.list.find((x) => x[0] === id);
+  const clothesOpen = (s, id) => s.level >= (clothes(id)[3] || 1);
+  /** Tampilan yang boleh dipakai: baju yang levelnya belum tercapai dilepas. */
+  const wearable = (s, raw) => { const look = petLook(raw); return clothesOpen(s, look.baju) ? look : { ...look, baju: 'polos' }; };
 
   /** Membawa pulang kucing baru, atau mendandani yang sudah ada. Selalu gratis. */
   function adoptPet(s, rawName, look) {
@@ -2258,7 +2372,7 @@
     const name = cleanName(rawName, PET.letters);
     if (!name) return fail('Kasih nama dulu, ya');
     const first = !s.pet;
-    s.pet = { day: 0, pats: 0, ...s.pet, name, look: petLook(look) };
+    s.pet = { day: 0, pats: 0, ...s.pet, name, look: wearable(s, look) };
     return { ok: true, first };
   }
   const petReady = (s) => Boolean(s.pet) && s.pet.day < shiftDay(s);
@@ -2357,6 +2471,7 @@
     s.rooms.forEach((r) => { if (r.cat) r.cat.away = false; });
     s.snap = null;
     s.nap = null;
+    s.dream = null;
     s.wave = null;
     const jar = emptyJar(s, place);
     const next = s.others[place] || newBranch(place);
@@ -2415,6 +2530,7 @@
       tickEvent(s, step, rng, out);
       tickSnap(s, step, rng, out);
       tickNap(s, step, rng, out);
+      tickDream(s, step, rng, out);
       tickNeighbor(s, step, out);
       tickWave(s, step, rng, out);
       fillJars(s, step);
@@ -2423,6 +2539,7 @@
     tickTrip(s, rng, out);
     tickDrama(s, rng, out);
     tickStickers(s, out);
+    tickLevel(s, out);
     return out;
   }
 
@@ -2588,6 +2705,10 @@
       const p = Object.hasOwn(naps, n.id) ? obj(naps[n.id]) : {};
       if (n.floor <= s.floors && CATS.some((c) => c.id === p.type)) s.naps[n.id] = { type: p.type, day: int(p.day, 1, 1e9, 1) };
     });
+    s.nextDream = num(data.nextDream, 0, DREAM.first, DREAM.first);
+    const dreams = obj(data.dreams);
+    DREAMS.forEach((d) => { const n = Object.hasOwn(dreams, d.id) ? int(dreams[d.id], 0, 1e9, 0) : 0; if (n) s.dreams[d.id] = n; });
+    s.rainbow = Math.min(shiftDay(s), int(data.rainbow, 0, 1e12, 0));
     s.nextNap = num(data.nextNap, 0, NAP.every[1], NAP.first);
     const pal = obj(data.neighbor);
     s.neighbor.met = int(pal.met, 0, NEIGHBOR.friends, 0);
@@ -2649,7 +2770,8 @@
     PLACE_IDS.forEach((place) => { const name = cleanName(Object.hasOwn(names, place) ? names[place] : '', HOTEL_LETTERS); if (name) s.names[place] = name; });
     const pet = obj(data.pet);
     const petName = cleanName(pet.name, PET.letters);
-    if (petName) s.pet = { name: petName, look: petLook(pet.look), day: int(pet.day, 0, shiftDay(s), 0), pats: int(pet.pats, 0, 1e9, 0) };
+    if (petName) s.pet = { name: petName, look: petLook(pet.look), // bajunya diperiksa setelah levelnya terbaca
+      day: int(pet.day, 0, shiftDay(s), 0), pats: int(pet.pats, 0, 1e9, 0) };
     const kids = obj(data.kids);
     ALL_CATS.forEach((c) => { const n = Object.hasOwn(kids, c.id) ? int(kids[c.id], 0, 1e9, 0) : 0; if (n) s.kids[c.id] = n; });
     const finds = obj(data.finds);
@@ -2756,6 +2878,11 @@
     // Simpanan versi dua hotel hanya punya satu celengan: milik hotel yang sedang ditinggal.
     const jars = data.jars === undefined ? { [atBranch(s) ? 'kota' : 'pantai']: data.jar } : obj(data.jars);
     Object.keys(s.others).forEach((place) => { s.others[place].jar = num(Object.hasOwn(jars, place) ? jars[place] : 0, 0, jarLimit(s, place), 0); });
+    s.news = int(data.news, 0, NEWS, 0);
+    // Simpanan sebelum ada level langsung berdiri di level yang pantas, tanpa rentetan kartu.
+    const earned = levelFor(xpOf(s));
+    s.level = data.level === undefined ? earned : int(data.level, 1, LEVEL.max, earned);
+    if (s.pet) s.pet.look = wearable(s, s.pet.look);
     return s;
   }
 
@@ -2776,6 +2903,7 @@
   return {
     BRANCHES, BRANCH_IDS, PLACE_IDS, ALL_CATS, WAVE, atBranch, hotelAt, owns, nextBranch, grown, floorList, facilityName, branchNeeds, branchOpen, branchReady, visit, emptyJar, jarLimit, jarTotal, findCount, pickWave,
     PET, PET_LOOK, PET_PARTS, HOTEL_LETTERS, KID, TRICKS, cleanName, renameHotel, petOpen, petLook, petType, adoptPet, petReady, patPet, petFloor, playKid,
+    NEWS, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
     toCode, fromCode,
     VERSION, MAX_FLOORS, MAX_QUEUE, MAX_ROOM_LEVEL, MAX_FACILITY_LEVEL, MAX_STAFF_LEVEL, OFFLINE_CAP, URGENT,
     WAGE_PERIOD, REPAIR_TAPS, RIOT_TAPS, FIRST_EVENT_AT, SULTAN_LEVEL, NEEDS, CATS, TRAITS, TRAIT_IDS, ROOM_LEVELS,

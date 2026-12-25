@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const VERSION = 'd7a014f79604';
+const VERSION = '2f24eb2a1ff1';
 const PREFIX = 'menara-meong-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
@@ -14,6 +14,7 @@ const FILES = [
   'js/engine.js',
   'js/stories.js',
   'js/art.js',
+  'js/kabar.js',
   'js/music.js',
   'js/games.js',
   'js/play.js',

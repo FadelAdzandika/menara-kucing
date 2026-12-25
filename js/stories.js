@@ -303,5 +303,18 @@
     pemandian: 'Bebek mainannya ikut antre handuk.',
     selimut: 'Yang terlihat cuma hidung. Sisanya masih rahasia.',
   };
-  return { kidLines, dramas, dramaLine, napLines, neighborLines, giftLines, postcards, photoLines, tales, findLines, clues, reveals, reviews };
+  /** Mimpi kucing: satu kalimat per mimpi (DREAMS di engine.js). */
+  const dreamLines = {
+    ikan: 'Tiket pesawat mahal. Ikan ini cuma minta digaruk siripnya.',
+    kardus: 'Kerajaannya luas, tiga kardus. Rakyatnya satu, dia sendiri.',
+    bulan: 'Umpannya keju. Yang tersangkut malah bintang.',
+    mochi: 'Empuk, kenyal, dan sedikit digigit di ujungnya.',
+    konser: 'Penontonnya sepuluh ribu. Lagunya cuma satu kata: meong.',
+    perahu: 'Ombaknya hangat dan berasa ayam.',
+    bola: 'Makin cepat lari, makin besar bolanya. Dia tidak keberatan.',
+    super: 'Kekuatannya menyelamatkan camilan yang jatuh.',
+    taman: 'Disiram tiap pagi, dipanen tiap jam makan.',
+    kecil: 'Hotelnya muat di pelukan. Katanya, memang seharusnya begitu.',
+  };
+  return { dreamLines, kidLines, dramas, dramaLine, napLines, neighborLines, giftLines, postcards, photoLines, tales, findLines, clues, reveals, reviews };
 });
