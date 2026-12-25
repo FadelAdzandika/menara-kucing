@@ -1536,7 +1536,7 @@
   /** Syarat tab yang belum berguna, atau null kalau sudah terbuka. */
   function tabLock(s, id) {
     if (id === 'staf' && s.floors < STAFF.perawat.floor) return 'Staf buka setelah lantai ' + STAFF.perawat.floor + ' dibangun';
-    if (id === 'main' && s.guide) return 'Permainan buka setelah panduan selesai';
+    if (id === 'main' && s.guide) return 'Menu buka setelah panduan selesai';
     if (id === 'album' && !albumCount(s)) return 'Album buka setelah tamu pertama pulang';
     return null;
   }

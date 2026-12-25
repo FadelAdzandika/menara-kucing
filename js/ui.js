@@ -72,6 +72,7 @@
     main: `<circle cx="11" cy="12" r="8.5" fill="#7bc8f6" ${S}/><path d="M4 9.500q8-1 13.5 7.500M6 5.500q9 2 13 9M3.5 14q6 0 9 6" fill="none" ${S}/><path d="M18 17q2 4.5 4.5 2.5" fill="none" ${S}/>`,
     palu: `<path d="M10.5 9.500l3 3L6 21l-3.5-3.500z" fill="#d99a55" ${S}/><path d="M8 7l5-4.5 8.5 7-2.5 3-3-1-2 2z" fill="#b9c8d6" ${S}/>`,
     benang: `<path ${LINE} d="M19 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM4 9q8 0 13 8M7 5q8 2 12 9M4 14q6 0 9 6m4-3q2 5 5 3"/>`,
+    lain: `<path ${LINE} d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>`,
     bangun: `<path ${LINE} d="M3 21h18M5 21V9h14v12M9 21v-5h6v5M8 12.500h.01M16 12.500h.01M3 9l3-5h12l3 5z"/>`,
     staf: `<path ${LINE} d="M5 20c0-5 3-7 7-7s7 2 7 7zM7.5 7.500L7 3l3 1.700h4L17 3l-.5 4.500a4.5 4.5 0 0 1-9 0z"/>`,
     album: `<path ${LINE} d="M5 3h13a1 1 0 0 1 1 1v17H6a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1zM4 18.500c0-1 1-1.5 2-1.500h13"/><path d="M11.5 14c-3 0-3-2 0-4.5 3 2.5 3 4.5 0 4.500z" fill="currentColor"/><circle cx="8.3" cy="9" r="1.1" fill="currentColor"/><circle cx="11.5" cy="7" r="1.1" fill="currentColor"/><circle cx="14.7" cy="9" r="1.1" fill="currentColor"/>`,
@@ -408,13 +409,15 @@
     return patch($('banner'), `<div class="event ${e.kind}${isSpot('kejadian') ? ' top' : ''}" data-key="${e.kind}">${inside}${time}</div>`);
   }
 
-  const TABS = [['bangun', 'Bangun'], ['staf', 'Staf'], ['main', 'Main'], ['album', 'Album'], ['misi', 'Misi']];
+  const TABS = [['bangun', 'Bangun'], ['staf', 'Staf'], ['album', 'Album'], ['misi', 'Misi'], ['lain', 'Menu']];
+  const MENU_PAGES = ['main', 'kamarhias']; // halaman yang dibuka dari tab Menu, jadi tabnya tetap menyala
+  const activeTab = () => sheet && (MENU_PAGES.includes(sheet.kind) ? 'lain' : sheet.kind);
 
   function renderTabs() {
     const news = E.tabNews(state);
     patch($('tabs'), TABS.map(([id, label]) => {
-      const lock = E.tabLock(state, id);
-      return `<button data-key="${id}" class="tab${lock ? ' locked' : ''}" data-act="tab" data-id="${id}" aria-expanded="${Boolean(sheet && sheet.kind === id)}"${lock ? ` aria-disabled="true" aria-label="${label}, terkunci. ${lock}"` : ''}>${icon(id === 'main' ? 'benang' : id)}${label}${news.includes(id) ? `<i class="dot${isSpot('tab') && spot.tab === id ? ' top' : ''}"></i><span class="sr">, ada yang bisa dibeli</span>` : ''}</button>`;
+      const lock = E.tabLock(state, id === 'lain' ? 'main' : id);
+      return `<button data-key="${id}" class="tab${lock ? ' locked' : ''}" data-act="tab" data-id="${id}" aria-expanded="${activeTab() === id}"${lock ? ` aria-disabled="true" aria-label="${label}, terkunci. ${lock}"` : ''}>${icon(id)}${label}${news.includes(id) ? `<i class="dot${isSpot('tab') && spot.tab === id ? ' top' : ''}"></i><span class="sr">, ada yang bisa dibeli</span>` : ''}</button>`;
     }).join(''));
   }
 
@@ -693,9 +696,21 @@
 
     main() {
       const left = E.gamesPaid(state);
-      return ['Main', `<p class="daily">${icon('coin')} <b>${left ? `Sisa hari ini · ${left} permainan berhadiah koin` : 'Hadiah hari ini sudah habis. Tetap boleh main untuk mengejar rekor.'}</b></p>`
-        + E.GAMES.map((g) => `<div class="row game" data-key="${g.id}"><span class="thumb-game">${art('gamecard', 'gamecard', g.id)}</span><div class="body"><b>${g.name}</b><span>${g.how}</span><span class="record">${state.games.best[g.id] ? `Rekor ${fmt(state.games.best[g.id])} ${g.unit}` : 'Belum pernah dimainkan'}</span></div><button class="btn" data-act="game" data-id="${g.id}" aria-label="Main ${g.name}">Main</button></div>`).join('')];
+      return ['Minigame', `<p class="daily">${icon('coin')} <b>${left ? `Sisa hari ini · ${left} permainan berhadiah koin` : 'Hadiah hari ini sudah habis. Tetap boleh main untuk mengejar rekor.'}</b></p>`
+        + E.GAMES.map((g) => `<div class="row game" data-key="${g.id}"><span class="thumb-game">${art('gamecard', 'gamecard', g.id)}</span><div class="body"><b>${g.name}</b><span>${g.how}</span><span class="record">${state.games.best[g.id] ? `Rekor ${fmt(state.games.best[g.id])} ${g.unit}` : 'Belum pernah dimainkan'}</span></div><button class="btn" data-act="game" data-id="${g.id}" aria-label="Main ${g.name}">Main</button></div>`).join(''), TO_MENU];
     },
+
+    /** Daftar semua yang tidak punya tab sendiri. Fitur baru cukup ditambah di MENU. */
+    lain() {
+      const left = E.gamesPaid(state);
+      const tiles = MENU.filter((m) => !m.open || m.open()).map((m) => `<button class="tile" data-key="${m.key}" data-act="${m.act}" data-id="${m.id || ''}"><span class="art">${m.art()}</span><b>${m.name}</b></button>`);
+      return ['Menu', `<button class="tile wide" data-key="main" data-act="sheet" data-id="main"><span class="art">${E.GAMES.map((g) => art('gamecard', 'gamecard', g.id)).join('')}</span><b>Minigame<small>${left ? `${left} permainan lagi berhadiah koin` : 'Main lagi untuk mengejar rekor'}</small></b>${icon('kanan')}</button><div class="tiles">${tiles.join('')}</div>`];
+    },
+
+    kamarhias() {
+      return ['Hias kamar', `<p class="note">Pilih kamar yang mau dihias.</p><div class="tiles rooms">${state.rooms.map((r) => `<button class="tile" data-key="${r.id}" data-act="hiasDari" data-id="${r.id}">${miniRoom(r.floor, r.level, r.cat && !r.cat.away ? r.cat.type : null, r.broken, r.decor)}<b>Kamar ${r.id}<small>${E.roomDecor(r).length} dari ${E.SLOT_IDS.length} hiasan</small></b></button>`).join('')}</div>`, TO_MENU];
+    },
+
     misi() {
       const m = E.currentMission(state);
       let html = `<div class="next-floor"><div class="row"><div class="body"><b>${m.text}</b><span>${fmt(m.progress)} dari ${m.goal}. Hadiah ${fmt(m.reward)} koin.</span><div class="bar"><i style="width:${percent(m.progress / m.goal)}"></i></div></div></div>${m.done ? `<button class="btn" data-act="claim"><span>Ambil ${fmt(m.reward)} koin</span></button>` : ''}</div>`;
@@ -780,6 +795,20 @@
   const segment = (act, items, on) => `<div class="seg">${items.map(([id, label]) => `<button data-act="${act}" data-id="${id}" aria-pressed="${id === on}">${label}</button>`).join('')}</div>`;
 
   const bondNext = (bond) => (bond.next ? `${bond.left} kunjungan bahagia lagi ke ${bond.next}` : 'Sudah tingkat tertinggi');
+
+  const TO_MENU = { act: 'sheet', id: 'lain', label: 'Kembali ke Menu' };
+  const albumTile = (id, name) => ({ key: id, act: 'album', id, name, art: () => ALBUM[id].art(), open: () => !ALBUM[id].open || ALBUM[id].open() });
+  const MENU = [
+    { key: 'hias', act: 'sheet', id: 'kamarhias', name: 'Hias kamar', art: () => icon('hias'), open: () => E.decorOpen(state) },
+    albumTile('langganan', 'Langganan'),
+    albumTile('stiker', 'Stiker'),
+    albumTile('foto', 'Foto'),
+    albumTile('pos', 'Kartu pos'),
+    albumTile('drama', 'Drama'),
+    albumTile('tamu', 'Buku tamu'),
+    { key: 'panduan', act: 'book', name: 'Panduan', art: () => icon('buku') },
+    { key: 'atur', act: 'sheet', id: 'menu', name: 'Pengaturan', art: () => icon('menu') },
+  ];
 
   /** Bagian Album. open = syarat tampil, count = ringkasan di daftar isi. */
   const ALBUM = {
@@ -1021,7 +1050,7 @@
     const tabs = E.SLOT_IDS.map((slot) => [slot, E.SLOTS[slot] + (room.decor[slot] ? icon('centang') + '<span class="sr">, terisi</span>' : '')]);
     return [`Hias kamar ${id}`, `<div class="preview"><div class="side">${facilityArt(room.floor, state.facilities[E.FLOORS[room.floor].facility])}</div><div class="mini lv${room.level}">${roomArt(room.level, room.floor, room.decor)}${cat && !cat.away ? catSVG(cat.type, { mood: liked ? 'happy' : E.moodFace(cat.mood) }) : '<i></i>'}${frontArt(room.level, room.broken, liked)}</div></div>
       <p class="sum"><span>${say}</span><b${mood ? '' : ' class="none"'}>Mood +${mood}</b></p>${segment('slot', tabs, sheet.slot)}
-      <div class="picks">${E.DECOR.filter((d) => d.slot === sheet.slot).map((d) => decorCard(room, d)).join('')}</div>`, { act: 'sheet', id: 'room', arg: id, label: `Kembali ke kamar ${id}` }];
+      <div class="picks">${E.DECOR.filter((d) => d.slot === sheet.slot).map((d) => decorCard(room, d)).join('')}</div>`, sheet.fromMenu ? { act: 'sheet', id: 'kamarhias', label: 'Kembali ke pilihan kamar' } : { act: 'sheet', id: 'room', arg: id, label: `Kembali ke kamar ${id}` }];
   }
 
   // ---------------------------------------------------------------- Buku Panduan
@@ -1162,7 +1191,7 @@
         + bookRow(art('pal still', 'neighbor', 'lirik'), 'Kucing tetangga', `Lewat sekali sehari di depan hotel. Setelah ${E.NEIGHBOR.friends} kali disapa dia menetap.`)
         + bookRow(art('fete', 'fest', 'topeng'), 'Pesta', `Sekali tiap 6 hari mulai lantai ${E.FEST.floor}. Pilih satu dari dua, semuanya menguntungkan.`)
         + bookRow(icon('gosip'), `Drama hotel: ${Object.keys(state.dramas).length} dari ${E.DRAMAS.length}`, 'Cerita bersambung antara dua langganan. Kamu yang memilih penutupnya.')
-        + bookRow(icon('main'), 'Main', `Tiga permainan kecil di tab Main. ${E.GAME.paid} permainan pertama tiap hari berhadiah koin.`)
+        + bookRow(icon('main'), 'Minigame', `Tiga permainan kecil di tab Menu. ${E.GAME.paid} permainan pertama tiap hari berhadiah koin.`)
         + bookRow(icon('tamu'), 'Buku tamu', 'Sebagian tamu menulis ulasan. Bintangnya hanya untuk hiburan, tidak mengubah bayaran.')
         + '<h3>Jenis kucing, hati yang dibutuhkan, dan bayarannya</h3>'
         + `<div class="kinds">${E.CATS.map((c) => `<div>${catSVG(c.id, { still: true })}<b>${c.name}</b><span>${icon('heart')} ${fmt(c.hearts)}</span><span>${price(c.pay)}</span></div>`).join('')}</div>`,
@@ -1206,7 +1235,7 @@
   /** Sorotan panduan yang sedang dibaca; layar di belakangnya tidak bisa di-tap. */
   const reading = () => (party || sheet ? null : E.guideInfo(state, selected));
 
-  const isTabSheet = () => Boolean(sheet && TABS.some(([t]) => t === sheet.kind));
+  const isTabSheet = () => Boolean(sheet && TABS.some(([t]) => t === activeTab()));
 
   function syncInert() {
     const blocked = Boolean(party || reading() || Play.active());
@@ -2072,7 +2101,7 @@
       if (party && !E.guideCard(state) && Date.now() - party.shownAt >= 350) dismissParty();
     },
     tab(id, el) {
-      const lock = E.tabLock(state, id);
+      const lock = E.tabLock(state, id === 'lain' ? 'main' : id);
       if (lock) { attempt({ ok: false, reason: lock }, el); return; }
       if (sheet && sheet.kind === id) closeSheet(); else openSheet(id);
       play('tap');
@@ -2081,6 +2110,7 @@
     album(id) { play('tap'); openSheet('album', id || undefined); },
     slot(id) { play('tap'); sheet.slot = id; focusSegment(); },
     hias(id) { play('tap'); openSheet('hias', id); },
+    hiasDari(id) { play('tap'); openSheet('hias', id); sheet.fromMenu = true; render(); },
     decor(id, el) {
       const result = E.placeDecor(state, sheet.id, id);
       if (!attempt(result, el)) return;
