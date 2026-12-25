@@ -326,7 +326,7 @@
     const nap = spot && spot.floor === floor ? `<button class="nap" data-key="nap${spot.id}" data-act="nap" aria-label="${state.nap.warm ? 'Kucing ini sudah diselimuti' : 'Selimuti kucing yang ketiduran'}">${napArt(spot.id, state.nap.type, state.nap.warm)}</button>` : '';
     return `<div class="floor" data-key="f${floor}">
       <button class="fac" data-act="sheet" data-id="bangun" aria-label="Lantai ${floor}, ${info.name}${level ? ` Lv ${level}` : ''}">${facilityArt(herePic(floor), level || 1)}<span class="plate"><b>${floor}</b> ${info.name}</span></button>
-      ${rooms}<div class="hideout">${runaway}${nap}${E.petFloor(state) === floor && selected === null ? petHTML() : ''}</div></div>`;
+      ${rooms}<div class="visitors">${runaway}${nap}${E.petFloor(state) === floor && selected === null ? petHTML() : ''}</div></div>`;
   }
 
   /** Kucing milik pemain, sedang mampir di ruang sebelah kiri. */
@@ -760,7 +760,7 @@
     /** Semua yang tidak punya tab sendiri: yang dimainkan tiap hari di atas, koleksi di bawah. */
     lain() {
       const left = E.gamesPaid(state);
-      const games = E.GAMES.map((g) => `<button class="play-card play-${g.id}" data-key="${g.id}" data-act="game" data-id="${g.id}" aria-label="Main ${g.name}. ${g.how}"><span class="art">${art('gamecard', 'gamecard', g.id)}</span><b>${g.name}</b><small>${state.games.best[g.id] ? `Rekor ${fmt(state.games.best[g.id])}` : 'Belum dicoba'}</small></button>`);
+      const games = E.GAMES.map((g) => `<button class="play-card play-${g.id}" data-key="${g.id}" data-act="game" data-id="${g.id}" aria-label="Main ${g.name}. ${g.how}"><span class="art">${art('gamecard', 'gamecard', g.id)}</span><b>${g.name}</b><small>${state.games.best[g.id] ? `Rekor ${fmt(state.games.best[g.id])}` : 'Baru!'}</small></button>`);
       const finds = COLLECTION.filter(([id]) => !ALBUM[id].open || ALBUM[id].open()).map(([id, name]) => `<button class="find" data-key="${id}" data-act="koleksi" data-id="${id}"><span class="art">${ALBUM[id].art()}</span><b>${name}</b><small>${shortCount(id)}</small></button>`);
       return ['Menu', `<section class="menu-part games" data-key="games"><h3>Minigame<span class="prize${left ? '' : ' done'}">${left ? `${icon('coin')} ${left} kali berhadiah` : 'Hadiah habis, kejar rekor'}</span></h3><div class="play-row">${games.join('')}</div></section>`
         + branchCard()
@@ -776,7 +776,7 @@
         const pic = color ? `<i class="swatch" style="background:${color}"></i>` : catSVG(E.petType({ ...draft.look, [part]: id }), { still: true });
         return `<button class="tile${on ? ' on' : ''}" data-key="${part}${id}" data-act="petLook" data-id="${id}" aria-pressed="${on}">${pic}<b>${name}</b></button>`;
       });
-      return ['Kucingku', `<div class="pet-head"><div class="pet-pic">${catSVG(E.petType(draft.look), { mood: 'happy' })}</div><div class="pet-name"><label for="pet-name">Namanya</label><div class="field"><input id="pet-name" type="text" maxlength="${E.PET.letters}" value="${draft.name}" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="btn plain" data-act="petName" aria-label="Acak nama">${icon('hadiah')}</button></div><small>${state.pet ? `Sudah dielus ${fmt(state.pet.pats)} hari` : `Dielus sekali sehari, +${E.PET.hearts} hati`}</small></div></div>`
+      return ['Kucingku', `<div class="pet-head"><div class="pet-pic">${catSVG(E.petType(draft.look), { mood: 'happy' })}</div><div class="pet-name"><label for="pet-name">Namanya</label><div class="field"><input id="pet-name" type="text" maxlength="${E.PET.letters}" value="${draft.name}" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="btn plain" data-act="petName" aria-label="Acak nama">Acak</button></div><small>${state.pet ? `Sudah dielus ${fmt(state.pet.pats)} hari` : `Dielus sekali sehari, +${E.PET.hearts} hati`}</small></div></div>`
         + segment('petPart', E.PET_PARTS.map((id) => [id, E.PET_LOOK[id].name]), part)
         + `<div class="tiles looks">${options.join('')}</div><div class="actions"><button class="btn" data-act="adopt">${state.pet ? 'Simpan' : 'Bawa pulang'}</button></div>`, TO_MENU];
     },

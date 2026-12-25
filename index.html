@@ -185,8 +185,8 @@ b, strong { font-weight: 800; }
 .bubble .ico { position: relative; width: 26px; height: 26px; margin-bottom: 7px; }
 .gone { position: absolute; inset: 38% 0 auto; text-align: center; font-weight: 800; font-size: 13px; color: #fff; pointer-events: none; }
 .gone span { background: var(--sirup); padding: 5px 9px; border-radius: 6px; }
-.hideout { position: absolute; inset: 9px 0 0; pointer-events: none; }
-.hideout > * { pointer-events: auto; }
+.visitors { position: absolute; inset: 9px 0 0; pointer-events: none; }
+.visitors > * { pointer-events: auto; }
 .runaway { position: absolute; bottom: 0; width: 64px; height: 58px; overflow: hidden; z-index: 3; }
 .runaway .cat { position: absolute; left: 0; top: 4px; width: 64px; animation: peek 2.4s ease-in-out infinite; }
 
@@ -228,13 +228,16 @@ button.kid { pointer-events: auto; }
 .field .btn { flex: none; }
 .sign-pic { height: 118px; display: grid; place-items: end center; background: linear-gradient(#9fe0ea,#dff4ea); border-radius: 14px; overflow: hidden; margin-bottom: 12px; }
 .sign-pic .roof { width: min(100%, 360px); }
-.pet-head { display: grid; grid-template-columns: 118px 1fr; gap: 12px; align-items: center; margin-bottom: 10px; }
+.pet-head { display: grid; grid-template-columns: 112px minmax(0,1fr); gap: 12px; align-items: center; margin-bottom: 10px; }
 .pet-pic { display: grid; place-items: end center; height: 118px; border-radius: 16px; background: radial-gradient(circle at 50% 60%, #fff3bd, #ffd98a); }
 .pet-pic .cat { width: 104px; }
 .pet-name label { display: block; font-weight: 800; margin-bottom: 4px; }
 .pet-name small { display: block; margin-top: 6px; color: var(--tinta-lembut); font-size: 13px; }
-.pet-name .btn .ico { width: 24px; height: 24px; }
-.tiles.looks { grid-template-columns: repeat(4, minmax(0,1fr)); min-height: 178px; align-content: start; }
+.pet-name .btn { padding-inline: 10px; }
+.tiles.looks { grid-template-columns: repeat(4, minmax(0,1fr)); align-content: start; }
+.tiles.looks:has(> :last-child:nth-child(5)) { grid-template-columns: repeat(5, minmax(0,1fr)); gap: 5px; }
+@media (min-height: 721px) { .tiles.looks { min-height: 178px; } }
+@media (max-height: 720px) { .pet-pic { height: 96px; } .pet-pic .cat { width: 86px; } .looks .tile { min-height: 74px; padding: 4px 2px; font-size: 12px; } .looks .swatch { width: 32px; height: 32px; } }
 .looks .tile { min-height: 85px; justify-content: center; }
 .looks .tile.on { border-color: var(--tosca); background: var(--tosca-pucat); box-shadow: inset 0 0 0 1px var(--tosca); }
 .looks .cat { width: 50px; }
@@ -246,8 +249,11 @@ button.kid { pointer-events: auto; }
 .quick:active { background: var(--tosca-pucat); }
 .quick.ready { background: #fff0c4; border-color: #e5ab39; }
 .quick.empty { background: #eef1ed; border-color: #cbd9d4; }
-.quick .art { display: grid; place-items: center; width: 42px; height: 42px; }
-.quick .art > * { width: 40px; height: 40px; }
+.quick .art { display: grid; place-items: center; width: 100%; height: 44px; flex: none; }
+.quick .art > * { width: 42px; height: 42px; }
+.quick .art > .cat > svg { height: 100%; }
+.quick .art > .mini { width: 54px; height: 44px; border-radius: 8px; overflow: hidden; }
+.quick b { display: grid; place-items: center; flex: 1; }
 .menu-part .play-row { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; }
 .menu-part .play-card { font-size: 12px; }
 .play-umpet { --cover: #b9a2ec; --paper: #ece3ff; }
@@ -256,6 +262,15 @@ button.kid { pointer-events: auto; }
 .art > .kitten { display: block; width: 52px; height: 54px; margin: auto; }
 .find .art > .kitten { width: 32px; height: 34px; }
 #party .burst > .kitten { width: 128px; height: 134px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .share-pic { min-height: 0; }
+  .share-pic img { height: 44vh; }
+  .tiles.looks:has(> :nth-child(8)) { grid-template-columns: repeat(8, minmax(0,1fr)); gap: 5px; }
+  .pet-pic { height: 76px; } .pet-pic .cat { width: 70px; }
+  .sign-pic { height: 88px; margin-bottom: 8px; }
+  .menu-part .quick { min-height: 60px; padding: 3px 2px; }
+  .quick .art { height: 34px; } .quick .art > * { height: 34px; width: 34px; } .quick .art > .mini { height: 34px; width: 44px; }
+}
 /* Cabang Pantai: kartu di Menu dan halaman pindah hotel */
 .go-branch { position: relative; width: 100%; margin-top: 13px; grid-template-columns: 92px 1fr 22px; }
 .menu-part .go-branch .view { grid-row: span 2; width: 92px; height: 44px; border-radius: 10px; overflow: hidden; }
@@ -312,6 +327,7 @@ button.kid { pointer-events: auto; }
 #game[hidden] { display: none; }
 #game[data-game="menara"] { --cover: #ffcc63; --paper: #fff0bf; }
 #game[data-game="ikan"] { --cover: #67d5cb; --paper: #d6f8ee; }
+#game[data-game="umpet"] { --cover: #b9a2ec; --paper: #ece3ff; }
 #game[data-game="lift"] { --cover: #ffa69d; --paper: #ffe1d7; }
 .g-head { display: flex; align-items: center; gap: 8px; padding: 0 6px 6px 14px; }
 .g-title { position: relative; flex: 1; }
