@@ -108,9 +108,33 @@
       tale('Surat dari kantor hantu', 'Mereka bilang aku tidak berbakat dan boleh pulang. Masalahnya, aku tidak tahu pulang itu ke mana.'),
       tale('Pegawai tetap', 'Aku sudah berhenti magang. Sekarang tugasku menjaga supaya tidak ada yang takut malam-malam. Nilaiku sendiri: A.'),
     ],
+    pemainski: [
+      tale('Rem itu mitos', 'Guruku mengajari tiga hal: berdiri, meluncur, dan minta maaf. Bagian mengerem jatuh di hari libur.'),
+      tale('Juara tiga', 'Aku pernah juara tiga lomba ski. Pesertanya tiga, dan satu di antaranya pohon.'),
+      tale('Salju pertama', 'Waktu kecil aku kira salju itu langit yang rontok. Aku mengumpulkannya semalaman supaya bisa dikembalikan.'),
+      tale('Garis akhir', 'Semua lintasan yang kupilih sekarang berujung di depan hotelmu. Aku tetap belum bisa mengerem, tapi kamu selalu membuka pintu.'),
+    ],
+    pendaki: [
+      tale('Isi ransel', 'Ranselku isinya tuna, tuna cadangan, dan peta menuju tuna. Tendanya tertinggal, tapi itu bukan prioritas.'),
+      tale('Puncak yang salah', 'Aku menancapkan bendera di puncak dengan bangga. Ternyata itu atap warung. Pemiliknya baik, aku diberi teh.'),
+      tale('Surat dari atas', 'Di setiap puncak aku menulis surat untuk rumah. Tidak pernah kukirim, karena aku selalu pulang lebih dulu.'),
+      tale('Dua cangkir', 'Dulu aku mendaki membawa satu cangkir. Sekarang kubawa dua. Pemandangan bagus ternyata lebih hangat kalau ada kamu.'),
+    ],
+    pemandian: [
+      tale('Lima menit lagi', 'Aku bilang lima menit lagi pada hari Selasa. Sekarang hari Jumat, dan airnya masih hangat.'),
+      tale('Handuk di kepala', 'Handuk ini bukan gaya. Di bawahnya ada camilan, dan tolong jangan beri tahu yang lain.'),
+      tale('Kucing takut air', 'Dulu aku takut air seperti kucing lain. Lalu nenek menaruh kakiku di baskom hangat, dan takutnya larut.'),
+      tale('Tempat paling hangat', 'Aku sudah mencoba pemandian di tujuh gunung. Yang membuatku betah ternyata bukan airnya, tapi suaramu menyapa tiap pagi.'),
+    ],
+    selimut: [
+      tale('Kulit kedua', 'Orang bertanya apakah aku pernah melepas selimut ini. Pernah, sekali, waktu dicuci. Kami berdua menangis.'),
+      tale('Kaki rahasia', 'Ada yang bertaruh kakiku enam. Ada yang bilang roda. Aku tidak menjawab karena taruhannya sudah besar.'),
+      tale('Tambalan biru', 'Tambalan biru ini dari ibuku, yang hijau dari kakakku. Kalau dingin, aku seperti dipeluk satu keluarga.'),
+      tale('Muat berdua', 'Selimut ini belum pernah kubuka untuk siapa pun. Malam ini agak dingin. Sini, ujungnya masih muat satu lagi.'),
+    ],
   };
 
-  // Harta yang terdampar di Cabang Pantai (FINDS di engine.js).
+  // Harta tiap cabang (finds di BRANCHES, engine.js).
   const findLines = {
     kerang: 'Ditempelkan ke telinga, bunyinya bukan laut. Bunyinya gosip.',
     botol: 'Suratnya hanya satu kalimat: tolong kirim botol lagi.',
@@ -118,6 +142,12 @@
     bebek: 'Sudah menyeberangi tiga samudra, dan masih menolak bilang cari siapa.',
     sandal: 'Pasangannya mungkin di pulau lain, sedang mencari juga.',
     mutiara: 'Tiap dilihat dia menutup diri. Tunggu sebentar, nanti mengintip lagi.',
+    jamur: 'Topinya sudah dipakai sebelum musim dingin mulai. Perencana yang baik.',
+    pinus: 'Jatuh dari pohon, lalu mengaku sedang turun ski.',
+    sarung: 'Cuma sebelah. Yang satunya pasti sama dinginnya.',
+    kristal: 'Bentuknya tidak ada duanya. Dia sering mengingatkan soal itu.',
+    lonceng: 'Berbunyi sendiri tiap ada yang lapar. Jadi berbunyi terus.',
+    boneka: 'Hidungnya wortel. Sudah dua kali dicicipi tamu.',
   };
 
   const clues = {
@@ -268,6 +298,10 @@
     pelampung: 'Pelampungnya dipakai juga waktu minum.',
     turis: 'Memotret kakinya sendiri 14 kali.',
     penyelam: 'Menahan napas tiga detik, lalu minta tepuk tangan.',
+    pemainski: 'Meluncur dari bantal ke kasur. Mendarat di mangkuk.',
+    pendaki: 'Puncak pertamanya: anak tangga nomor dua.',
+    pemandian: 'Bebek mainannya ikut antre handuk.',
+    selimut: 'Yang terlihat cuma hidung. Sisanya masih rahasia.',
   };
   return { kidLines, dramas, dramaLine, napLines, neighborLines, giftLines, postcards, photoLines, tales, findLines, clues, reveals, reviews };
 });
