@@ -23,6 +23,7 @@ Diperbarui 23 Desember 2026.
    - Selesai: kucing ketiduran (`NAPS`, `tuckIn`) dan kucing tetangga Pak Kumis (`NEIGHBOR`, `greetNeighbor`). Keduanya hanya muncul di kolom fasilitas supaya tidak menutupi kamar; teksnya di `js/stories.js`
    - Selesai: pesta di hari tanpa tema (`FESTS`, `festOffer`, `throwFest`) dan drama antarlangganan (`DRAMAS`, `readDrama`, `endDrama`; ceritanya di `dramas` pada `js/stories.js`)
    - Selesai: minigame di tab Main (`GAMES`, `finishGame` di engine; aturan di `js/games.js`, layar di `js/play.js`). Tiga permainan pertama tiap hari dibayar
+   - Selesai: Cabang Pantai (`BEACH`, `visit`, `emptyJar`, `pickWave` di engine). Hotel yang dikunjungi selalu ada di `s.rooms`, `s.floors`, dst.; yang ditinggal dibekukan di `s.other`. Syarat "terbuka di lantai sekian" wajib memakai `grown(s)`, bukan `s.floors`. Di simpanan, Hotel Kota tetap di tempat lamanya dan cabangnya di `beach`
 6. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
 7. Nama hotel sendiri (tap papan nama)
 8. Kucingku sendiri: nama, bentuk, dan warna; langsung jadi langganan

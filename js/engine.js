@@ -55,6 +55,15 @@
     { id: 'astro', name: 'Astronot', hearts: 620, pay: 400, stay: 80, weight: 3, like: 'bintang', night: true, blurb: 'Pulang dari bulan, oleh-olehnya batu.' },
   ];
 
+  // Tamu Cabang Pantai: hanya datang di sana, dan tercatat di halaman Album yang terpisah dari CATS.
+  const BEACH_CATS = [
+    { id: 'selancar', name: 'Selancar', pay: 180, stay: 44, weight: 14, like: 'tikar', blurb: 'Ombaknya kecil, gayanya setinggi atap.' },
+    { id: 'pelampung', name: 'Pelampung', pay: 200, stay: 48, weight: 13, like: 'lampion', blurb: 'Takut air, tapi bahagia kalau kuahnya banyak.' },
+    { id: 'turis', name: 'Turis', pay: 260, stay: 54, weight: 12, like: 'lukisan', blurb: 'Sudah foto 80 kali, semuanya swafoto.' },
+    { id: 'penyelam', name: 'Penyelam', pay: 320, stay: 60, weight: 11, like: 'akuarium', blurb: 'Menyelam tiga detik, menagih tuna sejam.' },
+  ];
+  const ALL_CATS = CATS.concat(BEACH_CATS);
+
   // Waktu hotel dihitung dari s.t, jadi ikut berhenti saat dijeda dan tidak menambah isi simpanan.
   const DAY_LENGTH = 360; // detik bermain untuk satu hari
   const OPENING_HOUR = 7; // jam saat hotel pertama kali buka
@@ -221,7 +230,7 @@
     { id: 'seratus', name: 'Seratus Bantal', how: '100 tamu pulang', when: (s) => s.stats.served >= 100 },
     { id: 'begadang', name: 'Begadang', how: '10 tamu pulang dalam satu malam', when: (s) => s.today.night >= 10 },
     { id: 'raja', name: 'Kamar Raja', how: 'Satu kamar level tertinggi', when: (s) => maxRoomLevel(s) >= MAX_ROOM_LEVEL },
-    { id: 'puncak', name: 'Puncak Menara', how: 'Bangun semua lantai', when: (s) => s.floors >= MAX_FLOORS },
+    { id: 'puncak', name: 'Puncak Menara', how: 'Bangun semua lantai', when: (s) => grown(s) >= MAX_FLOORS },
     { id: 'dekor', name: 'Tukang Dekor', how: 'Punya 5 dekorasi', when: (s) => s.owned.length >= 5 },
     { id: 'kolektor', name: 'Kolektor Kumis', how: 'Album jenis lengkap', when: (s) => albumCount(s) >= CATS.length },
     { id: 'geng', name: 'Geng Setia', how: '3 langganan setingkat Sahabat', when: (s) => s.regulars.filter((r) => bondOf(r).level >= 3).length >= 3 },
@@ -237,7 +246,7 @@
     { id: 'rusak', rare: true, name: 'Bukan Salah Saya', how: '3 kamar rusak bersamaan', when: (s) => s.rooms.filter((r) => r.broken).length >= 3 },
     { id: 'comblang', rare: true, name: 'Mak Comblang', how: 'Penakut pulang bahagia di sebelah Barbar', when: (s) => s.today.pair > 0 },
     { id: 'tolak', rare: true, name: 'Hotel Pilih-Pilih', how: 'Menolak 10 tamu dalam sehari', when: (s) => s.today.rejected >= 10 },
-    { id: 'dompet', rare: true, name: 'Dompet Berdebu', how: 'Sisa paling banyak 10 koin di lantai 3 ke atas', when: (s) => s.floors >= 3 && s.coins <= 10 },
+    { id: 'dompet', rare: true, name: 'Dompet Berdebu', how: 'Sisa paling banyak 10 koin di lantai 3 ke atas', when: (s) => grown(s) >= 3 && s.coins <= 10 },
     { id: 'kembar', rare: true, name: 'Fotokopi', how: '4 kucing sejenis menginap bersamaan', when: (s) => CATS.some((c) => homes(s).filter((x) => x.type === c.id).length >= 4) },
     { id: 'ngambek', rare: true, name: 'Pintu Dibanting', how: 'Seekor tamu pulang ngambek', when: (s) => s.today.sad > 0 },
   ];
@@ -306,6 +315,22 @@
     { facility: 'klinik', name: 'Klinik Sultan', cost: 13500, hearts: 320 },
   ];
 
+  // Cabang Pantai: hotel kedua. Fasilitasnya memakai aturan yang sama, hanya nama dan ruangannya berbeda.
+  const BEACH = { from: 5, name: 'Cabang Pantai' }; // from = lantai Hotel Kota yang membukanya
+  const BEACH_FLOORS = [
+    null,
+    { facility: null, name: 'Lobi Pantai', cost: 0, hearts: 0 },
+    { facility: 'dapur', name: 'Warung Kelapa', cost: 9000, hearts: 0 },
+    { facility: 'mainan', name: 'Kolam Kecil', cost: 24000, hearts: 0 },
+  ];
+  const BEACH_FACTOR = [0, 4, 5, 6]; // pengali harga kamar per lantai
+  // Titipan ombak: harta yang terdampar di pasir. coins = kali bayaran rata-rata. Terlewat tidak apa-apa.
+  const WAVE = { first: 15, every: [60, 110], time: 45, coins: 0.7, hearts: 1 };
+  const FINDS = [
+    { id: 'kerang', name: 'Kerang Cerewet' }, { id: 'botol', name: 'Surat dalam Botol' }, { id: 'bintang', name: 'Bintang Kesiangan' },
+    { id: 'bebek', name: 'Bebek Pelaut' }, { id: 'sandal', name: 'Sandal Sebelah' }, { id: 'mutiara', name: 'Mutiara Pemalu' },
+  ];
+
   // slow = pengurangan laju turunnya kebutuhan, per level
   const FACILITIES = {
     dapur: { name: 'Dapur', need: 'makan', slow: [0, 0.25, 0.38, 0.5], cost: [0, 0, 500, 1800] },
@@ -350,7 +375,7 @@
     { text: 'Antar 2 tamu sampai pulang', stat: 'served', goal: 2, reward: 25, go: 'layani' },
     { text: 'Naikkan satu kamar ke Lv 2', value: (s) => maxRoomLevel(s), goal: 2, reward: 40, go: 'kamar' },
     { text: 'Kumpulkan 14 hati', value: (s) => s.hearts, goal: 14, reward: 60, go: 'layani' },
-    { text: 'Bangun lantai 2: Dapur', value: (s) => s.floors, goal: 2, reward: 100, go: 'lantai' },
+    { text: 'Bangun lantai 2: Dapur', value: (s) => grown(s), goal: 2, reward: 100, go: 'lantai' },
     { text: 'Rekrut Perawat di tab Staf', value: (s) => s.staff.perawat.level, goal: 1, reward: 80, go: 'perawat' },
     { text: 'Pulangkan 5 tamu dengan mood bahagia', stat: 'happy', goal: 5, reward: 150, go: 'layani' },
     { set: 2, text: 'Punya 1 kucing langganan', value: (s) => s.regulars.length, goal: 1, reward: 150, go: 'langganan' },
@@ -358,14 +383,14 @@
     { set: 2, text: 'Pasang 1 dekorasi di kamar', value: (s) => decorCount(s), goal: 1, reward: 200, go: 'hias' },
     { text: 'Rekrut Groomer di tab Staf', value: (s) => s.staff.groomer.level, goal: 1, reward: 200, go: 'groomer' },
     { text: 'Naikkan satu kamar ke Lv 3', value: (s) => maxRoomLevel(s), goal: 3, reward: 250, go: 'kamar' },
-    { text: 'Bangun lantai 3: Salon', value: (s) => s.floors, goal: 3, reward: 500, go: 'lantai' },
+    { text: 'Bangun lantai 3: Salon', value: (s) => grown(s), goal: 3, reward: 500, go: 'lantai' },
     { text: 'Terima 2 tamu Sultan', stat: 'sultan', goal: 2, reward: 500, go: 'sultan' },
     { text: 'Rekrut Teknisi di tab Staf', value: (s) => s.staff.teknisi.level, goal: 1, reward: 600, go: 'teknisi' },
     { text: 'Isi album dengan 5 jenis kucing', value: (s) => albumCount(s), goal: 5, reward: 900, go: 'album' },
     { set: 2, text: 'Punya 1 langganan Sahabat', value: (s) => topBond(s), goal: 3, reward: 1000, go: 'akrab' },
-    { text: 'Bangun lantai 4: Ruang Main', value: (s) => s.floors, goal: 4, reward: 1800, go: 'lantai' },
+    { text: 'Bangun lantai 4: Ruang Main', value: (s) => grown(s), goal: 4, reward: 1800, go: 'lantai' },
     { text: 'Layani 30 tamu lagi', stat: 'served', goal: 30, reward: 2000, go: 'layani' },
-    { text: 'Bangun lantai 5: Klinik Sultan', value: (s) => s.floors, goal: 5, reward: 4000, go: 'lantai' },
+    { text: 'Bangun lantai 5: Klinik Sultan', value: (s) => grown(s), goal: 5, reward: 4000, go: 'lantai' },
     { text: 'Punya satu kamar Ranjang Sultan (Lv 5)', value: (s) => maxRoomLevel(s), goal: 5, reward: 4000, go: 'kamar' },
     { text: 'Lengkapi album 8 jenis kucing', value: (s) => albumCount(s), goal: 8, reward: 10000, go: 'album' },
   ];
@@ -380,11 +405,18 @@
   const pick = (list, rng) => list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
   const between = (lo, hi, rng) => lo + (hi - lo) * rng();
   const secretType = (id) => SECRETS.find((c) => c.id === id);
-  const catType = (id) => CATS.find((c) => c.id === id) || secretType(id);
+  const catType = (id) => ALL_CATS.find((c) => c.id === id) || secretType(id);
   const catRank = (id) => CATS.findIndex((c) => c.id === id);
   const getRoom = (s, id) => s.rooms.find((r) => r.id === id);
   const albumCount = (s) => CATS.filter((c) => s.album[c.id] > 0).length;
-  const maxRoomLevel = (s) => Math.max(...s.rooms.map((r) => r.level));
+  const atBeach = (s) => s.place === 'pantai';
+  /** Lantai Hotel Kota, dipakai semua syarat "terbuka di lantai sekian". Cabang Pantai baru ada setelah kotanya penuh. */
+  const grown = (s) => (atBeach(s) ? s.other.floors : s.floors);
+  const floorList = (s) => (atBeach(s) ? BEACH_FLOORS : FLOORS);
+  const facilityName = (s, id) => (floorList(s).find((f) => f && f.facility === id) || FACILITIES[id]).name;
+  /** Kamar di kedua hotel. */
+  const allRooms = (s) => (s.other ? s.rooms.concat(s.other.rooms) : s.rooms);
+  const maxRoomLevel = (s) => Math.max(...allRooms(s).map((r) => r.level));
   const isHome = (room) => Boolean(room.cat && !room.cat.away);
   const getDecor = (id) => DECOR.find((d) => d.id === id) || null;
   const secretKnown = (s, id) => s.secrets[id] >= SECRET.visits;
@@ -396,7 +428,7 @@
   const friendOf = (s, name) => s.regulars.concat(secretFriends(s)).find((r) => r.name === name) || null;
   const regularOf = (s, guest) => friendOf(s, guest.name); // nama selalu unik
   const roomDecor = (room) => SLOT_IDS.map((slot) => room.decor[slot]).filter(Boolean);
-  const decorCount = (s) => s.rooms.reduce((n, r) => n + roomDecor(r).length, 0);
+  const decorCount = (s) => allRooms(s).reduce((n, r) => n + roomDecor(r).length, 0);
   const topBond = (s) => Math.max(0, ...s.regulars.concat(secretFriends(s)).map((r) => bondOf(r).level));
 
   /** RNG berbenih (mulberry32) untuk tes dan simulasi. */
@@ -418,7 +450,9 @@
 
   // ---------------------------------------------------------------- State
 
-  const makeRoom = (floor, pos) => ({
+  /** beach = kamar di Cabang Pantai: hanya memengaruhi harga dan gambarnya. */
+  const makeRoom = (floor, pos, beach = false) => ({
+    ...(beach ? { beach } : {}),
     id: floor + (pos === 0 ? 'A' : 'B'),
     floor,
     pos,
@@ -437,6 +471,12 @@
       lastSeen: now || 0,
       coins: START_COINS,
       hearts: 0,
+      place: 'kota', // hotel yang sedang dikunjungi: 'kota' atau 'pantai'
+      other: null, // hotel yang sedang ditinggal, dibekukan: { floors, rooms, facilities, queue, nextGuest }. null = cabang belum dibuka
+      jar: 0, // celengan hotel yang ditinggal
+      wave: null, // harta yang sedang terdampar: { id, left }
+      nextWave: WAVE.first,
+      finds: {}, // berapa kali tiap harta ditemukan
       floors: 1,
       rooms: [makeRoom(1, 0), makeRoom(1, 1)],
       facilities: { dapur: 0, salon: 0, mainan: 0, klinik: 0 },
@@ -489,7 +529,7 @@
       seen: { buku: true }, // pelajaran yang sudah dibaca; pemberitahuan buku hanya untuk simpanan lama
     };
     STAFF_IDS.forEach((id) => { s.staff[id] = { level: 0, resting: false, wageIn: WAGE_PERIOD, workIn: 0 }; });
-    CATS.forEach((c) => { s.album[c.id] = 0; });
+    ALL_CATS.forEach((c) => { s.album[c.id] = 0; });
     SECRETS.forEach((c) => { s.secrets[c.id] = 0; });
     STAT_KEYS.forEach((k) => { s.stats[k] = 0; });
     // Dua tamu pertama selalu kalem supaya pemain baru tidak kaget.
@@ -540,16 +580,16 @@
     const swap = i < 2 && (week ? order[0] === themeWeek(week - 1)[5] : !order[0]);
     return order[swap ? 1 - i : i];
   }
-  const themeId = (s) => (s.guide || s.floors < THEME_FLOOR ? null : themeOn(shiftDay(s)));
+  const themeId = (s) => (s.guide || grown(s) < THEME_FLOOR ? null : themeOn(shiftDay(s)));
   const seasonTurn = (day) => Math.floor((day - 1) / SEASON_DAYS);
   const seasonOn = (day) => SEASON_IDS[seasonTurn(day) % SEASON_IDS.length];
-  const seasonId = (s) => (s.guide || s.floors < THEME_FLOOR ? null : seasonOn(shiftDay(s)));
+  const seasonId = (s) => (s.guide || grown(s) < THEME_FLOOR ? null : seasonOn(shiftDay(s)));
 
   const festId = (s) => (s.fest.day === shiftDay(s) ? s.fest.id : null);
   /** Dua pesta yang ditawarkan hari ini, atau null. Urutannya tetap menurut hari, dan tiap pekan pasangannya berganti. */
   function festOffer(s) {
     const day = shiftDay(s);
-    if (s.guide || s.floors < FEST.floor || day < FEST.from || themeOn(day) || s.fest.day === day) return null;
+    if (s.guide || grown(s) < FEST.floor || day < FEST.from || themeOn(day) || s.fest.day === day) return null;
     const week = Math.floor(day / 6);
     const first = week % FEST_IDS.length;
     return [FEST_IDS[first], FEST_IDS[(first + 1 + Math.floor(week / FEST_IDS.length) % (FEST_IDS.length - 1)) % FEST_IDS.length]];
@@ -593,7 +633,7 @@
   /** Kucing misterius yang datang sekarang, atau null. */
   function secretDue(s) {
     const c = nextSecret(s);
-    if (!c || s.guide || s.floors < SECRET.floor || s.secretDay >= shiftDay(s) || !inHours(s, c)) return null;
+    if (!c || s.guide || grown(s) < SECRET.floor || s.secretDay >= shiftDay(s) || !inHours(s, c)) return null;
     return allCats(s).some((x) => x.type === c.id) ? null : c;
   }
 
@@ -611,7 +651,8 @@
     return goal ? { ...goal, need: goal.at - s.hearts } : null;
   }
 
-  const allCats = (s) => s.queue.concat(s.rooms.map((r) => r.cat).filter(Boolean));
+  /** Semua kucing di kedua hotel, termasuk yang menunggu di hotel yang sedang ditinggal. */
+  const allCats = (s) => s.queue.concat(s.other ? s.other.queue : [], allRooms(s).map((r) => r.cat).filter(Boolean));
 
   /** Nama yang belum dipakai tamu lain atau langganan. Jumlah nama selalu melebihi keduanya. */
   function freeNames(s) {
@@ -627,7 +668,7 @@
       const r = pick(friends, rng);
       return makeGuest(s, r.type, r.trait, r.name, patience());
     }
-    const types = unlockedCats(s);
+    const types = unlockedCats(s).concat(atBeach(s) ? BEACH_CATS : []);
     // Jenis yang belum pernah menginap diutamakan supaya hadiah hati cepat terasa.
     const night = isNight(s);
     const weights = types.map((c, i) => (c.weight + i * 2) * (s.album[c.id] ? 1 : 3) * (night && c.night ? NIGHT_PULL : 1));
@@ -861,7 +902,7 @@
   const careAllCount = (s) => s.rooms.filter((r) => urgentNeed(r.cat)).length;
 
   function careAllStatus(s) {
-    const unlocked = s.floors >= CARE_ALL_FLOOR;
+    const unlocked = grown(s) >= CARE_ALL_FLOOR;
     const count = careAllCount(s);
     return { unlocked, count, wait: Math.ceil(s.careWait), ready: unlocked && count >= CARE_ALL_MIN && s.careWait <= 0 };
   }
@@ -898,9 +939,9 @@
   // ---------------------------------------------------------------- Aksi: belanja
 
   const roomUpgradeCost = (room) =>
-    room.level >= MAX_ROOM_LEVEL ? null : Math.round(ROOM_LEVELS[room.level + 1].cost * ROOM_FLOOR_FACTOR[room.floor]);
+    room.level >= MAX_ROOM_LEVEL ? null : Math.round(ROOM_LEVELS[room.level + 1].cost * (room.beach ? BEACH_FACTOR : ROOM_FLOOR_FACTOR)[room.floor]);
 
-  const floorCost = (s) => (s.floors >= MAX_FLOORS ? null : FLOORS[s.floors + 1]);
+  const floorCost = (s) => floorList(s)[s.floors + 1] || null;
 
   const relative = (now, next) => Math.round(Math.abs(next / now - 1) * 100);
 
@@ -968,7 +1009,7 @@
     if (!paid.ok) return paid;
     s.floors++;
     s.tipAge = 0; // perayaan lantai sudah menjelaskan banyak, kartu berikutnya menunggu
-    s.rooms.push(makeRoom(s.floors, 0), makeRoom(s.floors, 1));
+    s.rooms.push(makeRoom(s.floors, 0, atBeach(s)), makeRoom(s.floors, 1, atBeach(s)));
     s.facilities[next.facility] = 1;
     return paid;
   }
@@ -985,7 +1026,7 @@
 
   function hireStaff(s, id) {
     if (!STAFF[id]) return fail('Staf tidak dikenal');
-    if (s.floors < STAFF[id].floor) return fail('Butuh lantai ' + STAFF[id].floor);
+    if (grown(s) < STAFF[id].floor) return fail('Butuh lantai ' + STAFF[id].floor);
     const cost = staffCost(s, id);
     if (cost === null) return fail('Staf sudah level tertinggi');
     const paid = spend(s, cost);
@@ -1002,7 +1043,7 @@
   const anyStaff = (s) => STAFF_IDS.some((id) => s.staff[id].level > 0);
 
   /** Yang sudah punya dekorasi tidak pernah terkunci lagi. */
-  const decorOpen = (s) => anyStaff(s) || s.owned.length > 0 || s.floors >= DECOR_FLOOR;
+  const decorOpen = (s) => anyStaff(s) || s.owned.length > 0 || grown(s) >= DECOR_FLOOR;
 
   /** Keadaan satu dekorasi untuk satu kamar: 'on' terpasang, 'owned' dimiliki, 'box' hanya dari kotak, 'locked' kurang hati, 'shop' dijual. */
   function decorStatus(s, room, id) {
@@ -1109,7 +1150,7 @@
 
   function regularChance(s, cat) {
     if (s.guide || s.regulars.length >= MAX_REGULARS) return 0;
-    if (!s.regulars.length) return s.floors >= REGULAR.floor && s.tipAge >= REGULAR.calm ? REGULAR.first : 0;
+    if (!s.regulars.length) return grown(s) >= REGULAR.floor && s.tipAge >= REGULAR.calm ? REGULAR.first : 0;
     return REGULAR.chance * (s.regulars.some((r) => r.type === cat.type) ? REGULAR.sameKind : 1);
   }
 
@@ -1151,11 +1192,12 @@
     return s.regulars.length < before ? { ok: true } : fail('Dia bukan langganan');
   }
 
-  /** Di mana langganan ini sekarang: { place: 'room' | 'lobby' | 'trip' | 'away', roomId? } */
+  /** Di mana langganan ini sekarang: { place: 'room' | 'lobby' | 'trip' | 'branch' | 'away', roomId? }. 'branch' = di hotel yang sedang ditinggal */
   function whereIs(s, name) {
     const room = s.rooms.find((r) => r.cat && r.cat.name === name);
     if (room) return { place: 'room', roomId: room.id };
     if (s.queue.some((g) => g.name === name)) return { place: 'lobby' };
+    if (s.other && s.other.queue.concat(s.other.rooms.map((r) => r.cat).filter(Boolean)).some((c) => c.name === name)) return { place: 'branch' };
     return { place: s.trip && s.trip.name === name ? 'trip' : 'away' };
   }
 
@@ -1319,6 +1361,7 @@
 
   /** "Ulangi panduan": panduan awal dari nol dan semua pelajaran muncul lagi. */
   function replayGuide(s) {
+    if (atBeach(s)) visit(s); // panduannya berlangsung di Hotel Kota
     startGuide(s);
     s.seen = { buku: true };
     s.tips = true;
@@ -1336,7 +1379,7 @@
       return { kind: 'sheet', sheet: 'bangun', row: top.id };
     }
     if (STAFF[go]) {
-      return s.floors >= STAFF[go].floor ? { kind: 'sheet', sheet: 'staf', row: go } : { kind: 'sheet', sheet: 'bangun', row: 'floor' };
+      return grown(s) >= STAFF[go].floor ? { kind: 'sheet', sheet: 'staf', row: go } : { kind: 'sheet', sheet: 'bangun', row: 'floor' };
     }
     if (go === 'sultan' || go === 'album') {
       const wanted = s.queue.find((g) => (go === 'sultan' ? g.trait === 'sultan' : !s.album[g.type]));
@@ -1348,7 +1391,7 @@
       return { kind: 'wait', roomId: null, text: 'Tunggu tamu Sultan datang ke lobi' };
     }
     if (go === 'hias') {
-      if (!decorOpen(s)) return s.floors >= STAFF.perawat.floor ? { kind: 'sheet', sheet: 'staf', row: 'perawat' } : { kind: 'sheet', sheet: 'bangun', row: 'floor' };
+      if (!decorOpen(s)) return grown(s) >= STAFF.perawat.floor ? { kind: 'sheet', sheet: 'staf', row: 'perawat' } : { kind: 'sheet', sheet: 'bangun', row: 'floor' };
       return { kind: 'room', roomId: roomToDecorate(s).id, text: 'Tap kamar ini, lalu Hias kamar' };
     }
     if (go === 'akrab' && s.regulars.length) {
@@ -1405,7 +1448,7 @@
     const effect = f.need ? 'Semua kucing jadi ' + word + ' ' + pct(f.slow[1]) + ' lebih lambat.' : 'Mood semua tamu +' + f.mood[1] + ' dan bayaran +' + pct(f.pay[1]) + '.';
     return {
       id, gap: TIP_GAP, title, text: effect + ' Tap ruangannya untuk menaikkan levelnya.',
-      when: (s) => s.facilities[id] >= 1,
+      when: (s) => !atBeach(s) && s.facilities[id] >= 1,
       target: () => ({ kind: 'fac', floor, text: FACILITIES[id].name + ' ada di sini' }),
     };
   }
@@ -1468,14 +1511,14 @@
     {
       id: 'lantai2', gap: TIP_GAP, title: 'Lantai 2 bisa dibangun',
       text: 'Hati dan koinmu sudah cukup. Lantai baru memberi 2 kamar, Dapur, dan membuka tab Staf.',
-      when: (s) => s.floors === 1 && s.hearts >= FLOORS[2].hearts && s.coins >= FLOORS[2].cost,
+      when: (s) => grown(s) === 1 && s.hearts >= FLOORS[2].hearts && s.coins >= FLOORS[2].cost,
       target: () => ({ kind: 'lot', text: 'Tap untuk membangun lantai 2' }),
     },
     facilityLesson('dapur', 'Dapur sudah buka'),
     {
       id: 'staf', gap: TIP_GAP, title: 'Saatnya punya staf',
       text: 'Perawat memberi makan otomatis. Biayanya ' + STAFF.perawat.cost + ' koin, lalu gaji ' + STAFF.perawat.wage + ' koin tiap menit.',
-      when: (s) => s.floors >= STAFF.perawat.floor && !totalWage(s),
+      when: (s) => grown(s) >= STAFF.perawat.floor && !totalWage(s),
       target: () => ({ kind: 'tab', tab: 'staf', text: 'Rekrut staf di sini' }),
     },
     {
@@ -1517,6 +1560,12 @@
       text: 'Jenis ini belum pernah menginap. Terima dia supaya masuk Album; makin banyak hati, makin banyak jenis yang datang.',
       when: (s) => albumCount(s) > 0 && Boolean(freeRoom(s)) && s.queue.some((g) => isNewKind(s, g)),
       target: (s) => ({ kind: 'guest', guestId: s.queue.find((g) => isNewKind(s, g)).id, text: 'Ini tamu jenis baru' }),
+    },
+    {
+      id: 'pantai', gap: TIP_GAP, title: 'Cabang Pantai dibuka!',
+      text: 'Menaramu sudah penuh, jadi sekarang ada hotel kedua di tepi laut. Buka gratis dari tab Menu.',
+      when: (s) => branchOpen(s) && !s.other,
+      target: () => ({ kind: 'tab', tab: 'lain', text: 'Cabang Pantai ada di sini' }),
     },
     // Bukan kartu: hanya penunjuk kecil untuk pemain lama bahwa bukunya sekarang ada.
     { id: 'buku', gap: 2, note: true, title: 'Buku Panduan', text: '', when: () => true, target: () => ({ kind: 'book', text: 'Baru: Buku Panduan. Semua penjelasan ada di sini' }) },
@@ -1607,7 +1656,7 @@
 
   /** Syarat tab yang belum berguna, atau null kalau sudah terbuka. */
   function tabLock(s, id) {
-    if (id === 'staf' && s.floors < STAFF.perawat.floor) return 'Staf buka setelah lantai ' + STAFF.perawat.floor + ' dibangun';
+    if (id === 'staf' && grown(s) < STAFF.perawat.floor) return 'Staf buka setelah lantai ' + STAFF.perawat.floor + ' dibangun';
     if (id === 'main' && s.guide) return 'Menu buka setelah panduan selesai';
     if (id === 'album' && !albumCount(s)) return 'Album buka setelah tamu pertama pulang';
     return null;
@@ -1620,7 +1669,7 @@
     const floor = floorCost(s);
     const build = (floor && s.hearts >= floor.hearts && s.coins >= floor.cost) || affordableUpgrade(s)
       || Object.keys(FACILITIES).some((id) => facilityCost(s, id) !== null && facilityCost(s, id) <= s.coins);
-    const hire = STAFF_IDS.some((id) => !s.staff[id].level && s.floors >= STAFF[id].floor && s.coins >= staffCost(s, id));
+    const hire = STAFF_IDS.some((id) => !s.staff[id].level && grown(s) >= STAFF[id].floor && s.coins >= staffCost(s, id));
     return [build && 'bangun', hire && 'staf'].filter(Boolean);
   }
 
@@ -1870,7 +1919,7 @@
     if (isNight(s)) s.today.night++;
     if (brave) s.today.pair++;
     if (face === 'sad') s.today.sad++;
-    if (!s.guide && s.floors >= 2 && rng() < REVIEW.chance) writeReview(s, cat, face, pick(words, rng));
+    if (!s.guide && grown(s) >= 2 && rng() < REVIEW.chance) writeReview(s, cat, face, pick(words, rng));
     if (face === 'happy') {
       s.stats.happy++;
       s.today.happy++;
@@ -1927,7 +1976,7 @@
       out.push({ type: 'mail', name });
       return;
     }
-    if (s.mail || s.guide || s.floors < TRIP.floor || today - s.tripDay < TRIP.every) return;
+    if (s.mail || s.guide || grown(s) < TRIP.floor || today - s.tripDay < TRIP.every) return;
     const ready = s.regulars.concat(secretFriends(s)).filter((r) => bondOf(r).level >= TRIP.bond && whereIs(s, r.name).place === 'away');
     if (!ready.length) return;
     const { name, type } = pick(ready, rng);
@@ -1938,7 +1987,7 @@
   /** Menjalankan cerita: adegan berikutnya siap setelah beberapa hari, dan menunggu sampai dibaca. */
   function tickDrama(s, rng, out) {
     const today = shiftDay(s);
-    if (s.guide || s.floors < DRAMA.floor) return;
+    if (s.guide || grown(s) < DRAMA.floor) return;
     if (s.drama) {
       if (s.drama.ready || today - s.drama.day < DRAMA.every) return;
       Object.assign(s.drama, { step: s.drama.step + 1, ready: true, day: today });
@@ -2002,7 +2051,7 @@
 
   /** Kamera muncul di kamar yang momennya belum difoto, lalu hilang sendiri. Tidak ada hukuman kalau terlewat. */
   function tickSnap(s, dt, rng, out) {
-    if (s.guide || s.floors < SNAP.floor) return;
+    if (s.guide || atBeach(s) || s.floors < SNAP.floor) return;
     if (s.snap) {
       const room = getRoom(s, s.snap.roomId);
       s.snap.left -= dt;
@@ -2032,7 +2081,7 @@
 
   /** Seekor kucing tertidur di tempat aneh, lalu bangun dan pergi sendiri kalau tidak dilihat. */
   function tickNap(s, dt, rng, out) {
-    if (s.guide || s.floors < NAP.floor) return;
+    if (s.guide || atBeach(s) || s.floors < NAP.floor) return;
     if (s.nap) {
       s.nap.left -= dt;
       if (s.nap.left <= 0) s.nap = null;
@@ -2066,7 +2115,7 @@
 
   function tickNeighbor(s, dt, out) {
     const n = s.neighbor;
-    if (s.guide || neighborHome(s)) return;
+    if (s.guide || atBeach(s) || neighborHome(s)) return;
     if (n.left > 0) { n.left = Math.max(0, n.left - dt); return; }
     const today = shiftDay(s);
     if (today < NEIGHBOR.from || n.day >= today || s.t % DAY_LENGTH < NEIGHBOR.at) return;
@@ -2101,7 +2150,7 @@
 
   /** Menempel stiker yang syaratnya baru terpenuhi. Yang pertama menunggu sampai tidak ada kabar besar lain. */
   function tickStickers(s, out) {
-    if (s.guide || s.floors < 2 || (!stickerCount(s) && s.tipAge < TIP_GAP)) return;
+    if (s.guide || grown(s) < 2 || (!stickerCount(s) && s.tipAge < TIP_GAP)) return;
     STICKERS.forEach((x) => {
       if (s.stickers[x.id] || !x.when(s)) return;
       s.stickers[x.id] = true;
@@ -2110,6 +2159,78 @@
       if (count === 1 || ornament) s.tipAge = 0;
       out.push({ type: 'sticker', id: x.id, count, ornament: ornament && ornament.id });
     });
+  }
+
+  // ---------------------------------------------------------------- Cabang Pantai
+
+  const branchOpen = (s) => !s.guide && grown(s) >= BEACH.from;
+  const HOTEL_KEYS = ['floors', 'rooms', 'facilities', 'queue', 'nextGuest'];
+  const hotelOf = (s) => Object.fromEntries(HOTEL_KEYS.map((k) => [k, s[k]]));
+  const newBranch = () => ({ floors: 1, rooms: [makeRoom(1, 0, true), makeRoom(1, 1, true)], facilities: { dapur: 0, salon: 0, mainan: 0, klinik: 0 }, queue: [], nextGuest: 1.5 });
+  const jarLimit = (s) => (s.other ? Math.floor(roomRate(s, s.other.rooms) * OFFLINE_CAP) : 0);
+  const fillJar = (s, seconds) => { if (s.other) s.jar = Math.min(jarLimit(s), s.jar + seconds * roomRate(s, s.other.rooms)); };
+
+  /** Mengambil isi celengan hotel yang sedang ditinggal. Sisa pecahannya tetap di dalam. */
+  function emptyJar(s) {
+    const coins = Math.floor(s.jar);
+    if (coins < 1) return fail('Celengannya masih kosong');
+    s.jar -= coins;
+    addCoins(s, coins);
+    return { ok: true, coins };
+  }
+
+  /**
+   * Pindah ke hotel satunya; kunjungan pertama sekaligus membuka cabangnya. Hotel yang ditinggal dibekukan,
+   * jadi tidak ada kucing yang kelaparan, dan isi celengannya langsung diterima saat datang.
+   */
+  function visit(s) {
+    if (!s.other && !branchOpen(s)) return fail('Cabang Pantai buka setelah Hotel Kota punya ' + BEACH.from + ' lantai');
+    if (s.guide) return fail('Selesaikan panduannya dulu');
+    const first = !s.other;
+    // Kejadian yang belum selesai bubar tanpa denda.
+    if (s.event) s.nextEvent = Math.max(s.nextEvent, FIRST_EVENT_AT);
+    s.event = null;
+    s.rooms.forEach((r) => { if (r.cat) r.cat.away = false; });
+    s.snap = null;
+    s.nap = null;
+    s.wave = null;
+    const jar = emptyJar(s);
+    s.jar = 0;
+    const next = s.other || newBranch();
+    s.other = hotelOf(s);
+    Object.assign(s, next);
+    s.place = atBeach(s) ? 'kota' : 'pantai';
+    if (first) s.nextWave = WAVE.first; // selebihnya tidak disetel ulang, supaya bolak-balik tidak memanggil ombak
+    s.tipAge = 0;
+    return { ok: true, place: s.place, first, coins: jar.ok ? jar.coins : 0 };
+  }
+
+  /** Harta terdampar di pasir, lalu terbawa ombak lagi kalau tidak diambil. */
+  function tickWave(s, dt, rng, out) {
+    if (!atBeach(s)) return;
+    if (s.wave) {
+      s.wave.left -= dt;
+      if (s.wave.left <= 0) s.wave = null;
+      return;
+    }
+    s.nextWave -= dt;
+    if (s.nextWave > 0) return;
+    const fresh = FINDS.filter((f) => !s.finds[f.id]);
+    s.wave = { id: pick(fresh.length ? fresh : FINDS, rng).id, left: WAVE.time };
+    s.nextWave = between(...WAVE.every, rng);
+    out.push({ type: 'wave', id: s.wave.id });
+  }
+
+  function pickWave(s) {
+    if (!s.wave) return fail('Sudah terbawa ombak lagi');
+    const { id } = s.wave;
+    const coins = Math.max(1, Math.round(eventUnit(s) * WAVE.coins));
+    const first = !s.finds[id];
+    s.finds[id] = (s.finds[id] || 0) + 1;
+    s.wave = null;
+    addCoins(s, coins);
+    s.hearts += WAVE.hearts;
+    return { ok: true, id, coins, hearts: WAVE.hearts, first, count: Object.keys(s.finds).length };
   }
 
   function tick(s, dt, rng) {
@@ -2129,6 +2250,8 @@
       tickSnap(s, step, rng, out);
       tickNap(s, step, rng, out);
       tickNeighbor(s, step, out);
+      tickWave(s, step, rng, out);
+      fillJar(s, step);
       syncGuide(s);
     }
     tickTrip(s, rng, out);
@@ -2140,10 +2263,11 @@
   // ---------------------------------------------------------------- Offline
 
   /** Koin per detik saat ditinggal. Kucing dan gaji dibekukan, jadi tidak mungkin rugi. */
-  function offlineRate(s) {
+  const offlineRate = (s) => roomRate(s, s.rooms);
+  function roomRate(s, rooms) {
     const types = unlockedCats(s);
     const perRoom = types.reduce((a, c) => a + c.pay / (c.stay + 8), 0) / types.length;
-    return s.rooms.reduce((a, r) => a + ROOM_LEVELS[r.level].pay, 0) * perRoom * OFFLINE_EFFICIENCY;
+    return rooms.reduce((a, r) => a + ROOM_LEVELS[r.level].pay, 0) * perRoom * OFFLINE_EFFICIENCY;
   }
 
   function applyOffline(s, now) {
@@ -2151,14 +2275,21 @@
     const seconds = Math.min(away, OFFLINE_CAP);
     const coins = Math.floor(seconds * offlineRate(s));
     s.lastSeen = now;
+    const before = Math.floor(s.jar);
+    fillJar(s, seconds);
     addCoins(s, coins);
-    return { away, seconds, coins, capped: away > OFFLINE_CAP };
+    return { away, seconds, coins, jar: Math.floor(s.jar) - before, capped: away > OFFLINE_CAP };
   }
 
   // ---------------------------------------------------------------- Simpan dan muat
 
   function toSave(s, now) {
     const copy = JSON.parse(JSON.stringify(s));
+    // Hotel Kota selalu ditulis di tempat yang sama seperti dulu, dan cabangnya di bagian sendiri.
+    const { other } = copy;
+    delete copy.other;
+    copy.beach = atBeach(s) ? hotelOf(copy) : other;
+    if (atBeach(s)) Object.assign(copy, other);
     copy.lastSeen = now;
     return copy;
   }
@@ -2237,7 +2368,7 @@
 
     const album = obj(data.album);
     const stats = obj(data.stats);
-    CATS.forEach((c) => { s.album[c.id] = int(album[c.id], 0, 1e9, 0); });
+    ALL_CATS.forEach((c) => { s.album[c.id] = int(album[c.id], 0, 1e9, 0); });
     STAT_KEYS.forEach((k) => { s.stats[k] = int(stats[k], 0, MAX_COINS, 0); });
 
     const facilities = obj(data.facilities);
@@ -2305,12 +2436,9 @@
     const box = obj(data.box);
     s.box = { day: Math.min(shiftDay(s), int(box.day, 0, 1e12, 0)), n: int(box.n, 0, 1e9, 0), dry: int(box.dry, 0, BOX.dry, 0) };
 
-    const savedRooms = Array.isArray(data.rooms) ? data.rooms.map(obj) : [];
-    s.rooms = [];
-    for (let f = 1; f <= s.floors; f++) {
-      for (let pos = 0; pos < 2; pos++) {
-        const room = makeRoom(f, pos);
-        const saved = obj(savedRooms.find((r) => r.id === room.id));
+    const readRooms = (list, floors, beach) => Array.from({ length: floors * 2 }, (_, i) => {
+        const room = makeRoom(Math.floor(i / 2) + 1, i % 2, beach);
+        const saved = obj((Array.isArray(list) ? list : []).map(obj).find((r) => r.id === room.id));
         room.level = int(saved.level, 1, MAX_ROOM_LEVEL, 1);
         room.broken = saved.broken === true;
         room.repair = int(saved.repair, 0, REPAIR_TAPS - 1, 0);
@@ -2321,16 +2449,33 @@
           if (d && d.slot === slot && s.owned.includes(d.id)) room.decor[slot] = d.id;
         });
         room.paint = s.paints.includes(saved.paint) ? saved.paint : null;
-        s.rooms.push(room);
-      }
-    }
-    s.queue = (Array.isArray(data.queue) ? data.queue : []).slice(0, MAX_QUEUE).map((raw2) => {
+        return room;
+    });
+    const readQueue = (list) => (Array.isArray(list) ? list : []).slice(0, MAX_QUEUE).map((raw2) => {
       const g = readGuest(raw2);
       if (!g) return null;
       g.maxPatience = num(raw2.maxPatience, 1, SECRET.patience, PATIENCE[0]);
       g.patience = num(raw2.patience, 1, g.maxPatience, g.maxPatience);
       return g;
     }).filter(Boolean);
+    s.rooms = readRooms(data.rooms, s.floors, false);
+    s.queue = readQueue(data.queue);
+    if (data.beach && typeof data.beach === 'object' && !Array.isArray(data.beach) && s.floors >= BEACH.from) {
+      const beach = data.beach;
+      const branch = newBranch();
+      branch.floors = int(beach.floors, 1, BEACH_FLOORS.length - 1, 1);
+      branch.rooms = readRooms(beach.rooms, branch.floors, true);
+      branch.queue = readQueue(beach.queue);
+      branch.nextGuest = num(beach.nextGuest, 0, 60, 1.5);
+      for (let f = 2; f <= branch.floors; f++) {
+        const id = BEACH_FLOORS[f].facility;
+        branch.facilities[id] = int(obj(beach.facilities)[id], 1, MAX_FACILITY_LEVEL, 1);
+      }
+      s.other = branch;
+    }
+    const finds = obj(data.finds);
+    FINDS.forEach((f) => { const n = Object.hasOwn(finds, f.id) ? int(finds[f.id], 0, 1e9, 0) : 0; if (n) s.finds[f.id] = n; });
+    s.nextWave = num(data.nextWave, 0, WAVE.every[1], WAVE.first);
 
     // Kucing misterius hanya ada satu, dan yang belum gilirannya tidak mungkin sedang di hotel.
     const here = new Set();
@@ -2342,8 +2487,9 @@
       c.name = secretKnown(s, c.type) ? secret.name : SECRET.name;
       return c;
     };
-    s.rooms.forEach((room) => { room.cat = realCat(room.cat); });
+    allRooms(s).forEach((room) => { room.cat = realCat(room.cat); });
     s.queue = s.queue.filter(realCat);
+    if (s.other) s.other.queue = s.other.queue.filter(realCat);
 
     // Kejadian yang belum selesai dilanjutkan hanya bila sederhana; sisanya dianggap bubar.
     const event = obj(data.event);
@@ -2353,7 +2499,7 @@
     // Id harus unik karena dipakai UI untuk mengenali kucing.
     const used = new Set();
     s.nextId = int(data.nextId, 1, 1e12, 1);
-    s.queue.concat(s.rooms.map((r) => r.cat).filter(Boolean)).forEach((c) => {
+    allCats(s).forEach((c) => {
       s.nextId = Math.max(s.nextId, c.id + 1);
       if (used.has(c.id)) c.id = s.nextId++;
       used.add(c.id);
@@ -2421,6 +2567,11 @@
       s.seen = knownLessons(s);
       if (s.guide) s.seen.buku = true;
     }
+    if (s.other && data.place === 'pantai' && !s.guide) {
+      const city = hotelOf(s);
+      Object.assign(s, s.other, { other: city, place: 'pantai' });
+    }
+    s.jar = num(data.jar, 0, jarLimit(s), 0);
     return s;
   }
 
@@ -2439,6 +2590,7 @@
   }
 
   return {
+    BEACH, BEACH_CATS, BEACH_FLOORS, ALL_CATS, WAVE, FINDS, atBeach, grown, floorList, facilityName, branchOpen, visit, emptyJar, jarLimit, pickWave,
     toCode, fromCode,
     VERSION, MAX_FLOORS, MAX_QUEUE, MAX_ROOM_LEVEL, MAX_FACILITY_LEVEL, MAX_STAFF_LEVEL, OFFLINE_CAP, URGENT,
     WAGE_PERIOD, REPAIR_TAPS, RIOT_TAPS, FIRST_EVENT_AT, SULTAN_LEVEL, NEEDS, CATS, TRAITS, TRAIT_IDS, ROOM_LEVELS,

@@ -60,6 +60,30 @@
       tale('Titik kecil', 'Dari atas sana aku mencari hotelmu. Kecil sekali, satu titik kuning. Aku melambai tiap malam, barangkali kamu lihat.'),
       tale('Pendaratan terakhir', 'Mereka menawariku terbang ke Mars. Kubilang nanti dulu. Aku sudah mendarat di tempat yang benar.'),
     ],
+    selancar: [
+      tale('Ombak pertama', 'Ombak pertamaku setinggi mata kaki. Aku jatuh, bangun, lalu bercerita ke semua orang bahwa itu badai.'),
+      tale('Papan pinjaman', 'Papan ini sebenarnya papan setrika ibuku. Beliau belum tahu. Kalau beliau menelepon, bilang aku sedang rapat.'),
+      tale('Lomba tahun lalu', 'Aku ikut lomba dan pulang paling akhir. Penontonnya sudah bubar, tapi satu anak kecil tetap bertepuk tangan.'),
+      tale('Tempat mendarat', 'Peselancar selalu mencari ombak berikutnya. Aku sudah berhenti mencari. Teras hotelmu ternyata tempat mendarat paling empuk.'),
+    ],
+    pelampung: [
+      tale('Tiga lapis aman', 'Aku pakai pelampung di pantai, di kamar mandi, dan saat minum. Tidak ada yang tahu kapan air berubah pikiran.'),
+      tale('Bak mandi nenek', 'Waktu kecil aku terpeleset ke bak mandi nenek. Dalamnya dua jengkal. Bagiku itu samudra, dan aku selamat.'),
+      tale('Satu jari kaki', 'Kemarin aku mencelupkan satu jari kaki ke laut. Cuma satu, cuma sebentar. Tapi itu jari yang paling berani.'),
+      tale('Kempis sedikit', 'Hari ini pelampungku kukempiskan sedikit. Bukan karena airnya jadi ramah, tapi karena kamu berdiri di sebelahku.'),
+    ],
+    turis: [
+      tale('Peta terbalik', 'Tiga hari aku mengikuti peta terbalik. Tempat yang kutemukan bagus semua, jadi petanya tidak pernah kubalik lagi.'),
+      tale('Album penuh', 'Fotoku ada delapan ribu dan semuanya wajahku. Pemandangannya ada di belakang, tertutup telinga kiri.'),
+      tale('Foto yang buram', 'Foto kesukaanku justru yang buram. Waktu itu ada yang membuatku tertawa, jadi kameranya ikut bergoyang.'),
+      tale('Foto berdua', 'Aku baru sadar tidak pernah memotret orang lain. Sini, berdiri di sebelahku. Kali ini telingaku kulipat.'),
+    ],
+    penyelam: [
+      tale('Rekor dunia', 'Aku pernah menyelam tiga detik penuh. Saksinya seekor kepiting, sayangnya dia menolak tanda tangan.'),
+      tale('Masker berembun', 'Maskerku selalu berembun, jadi aku belum pernah melihat apa pun di bawah sana. Tapi suasananya kudengar bagus.'),
+      tale('Yang kucari', 'Dulu ada lonceng kecil di kalungku, jatuh waktu naik perahu. Sejak itu aku belajar menyelam, tiga detik demi tiga detik.'),
+      tale('Bunyi lonceng', 'Loncengnya tidak pernah ketemu. Tapi bel meja resepsionismu bunyinya persis sama, jadi aku berhenti mencari.'),
+    ],
     kunang: [
       tale('Lampu yang malu', 'Kalau aku senang, buluku makin terang. Maaf ya, semalam lorongmu silau. Itu gara-gara sarapannya.'),
       tale('Teman anak kecil', 'Dulu ada anak yang takut gelap, jadi tiap malam aku duduk di jendelanya. Sekarang dia sudah besar dan berani. Aku bangga, tapi agak kesepian.'),
@@ -84,6 +108,16 @@
       tale('Surat dari kantor hantu', 'Mereka bilang aku tidak berbakat dan boleh pulang. Masalahnya, aku tidak tahu pulang itu ke mana.'),
       tale('Pegawai tetap', 'Aku sudah berhenti magang. Sekarang tugasku menjaga supaya tidak ada yang takut malam-malam. Nilaiku sendiri: A.'),
     ],
+  };
+
+  // Harta yang terdampar di Cabang Pantai (FINDS di engine.js).
+  const findLines = {
+    kerang: 'Ditempelkan ke telinga, bunyinya bukan laut. Bunyinya gosip.',
+    botol: 'Suratnya hanya satu kalimat: tolong kirim botol lagi.',
+    bintang: 'Seharusnya dia pulang ke langit subuh tadi. Alarmnya tidak bunyi.',
+    bebek: 'Sudah menyeberangi tiga samudra, dan masih menolak bilang cari siapa.',
+    sandal: 'Pasangannya mungkin di pulau lain, sedang mencari juga.',
+    mutiara: 'Tiap dilihat dia menutup diri. Tunggu sebentar, nanti mengintip lagi.',
   };
 
   const clues = {
@@ -220,5 +254,5 @@
   /** Teks drama dengan nama pemerannya. part: 1-3 = adegan, 'a' atau 'b' = penutup. */
   function dramaLine(text, a, b) { return text.replace(/\{a\}/g, a).replace(/\{b\}/g, b); }
 
-  return { dramas, dramaLine, napLines, neighborLines, giftLines, postcards, photoLines, tales, clues, reveals, reviews };
+  return { dramas, dramaLine, napLines, neighborLines, giftLines, postcards, photoLines, tales, findLines, clues, reveals, reviews };
 });
