@@ -4,6 +4,7 @@
  * Aturan ini berlaku mulai 3.0; nomor 1.0 sampai 1.9 semuanya update besar.
  */
 window.Kabar = [
+  {"versi":"4.0","nama":"Teman dan Bintang Jatuh","tanggal":"26 Des 2026","jenis":"besar","isi":["Teman untuk Kucingku dan tingkah berdua","Bintang jatuh yang mengabulkan permintaan","Cuci Kucing kini digosok, dibilas, dan dilap","Menara Kucing goyang kalau terlalu miring","Perbaikan: kucing cilik tidak lagi terbalik"]},
   {"versi":"3.0","nama":"Stempel dan Cuci Kucing","tanggal":"26 Des 2026","jenis":"besar","isi":["Stempel harian yang tidak hangus","Minigame Cuci Kucing","4 baju baru dari kartu stempel","Tutorial di semua minigame","Riwayat semua versi, ada di Menu"]},
   {"versi":"2.0","nama":"Mimpi dan Level","tanggal":"26 Des 2026","jenis":"besar","isi":["Level dan XP dengan hadiah tiap naik","12 baju untuk Kucingku","10 mimpi kucing untuk diintip","Pelangi di Hari Hujan, salju di gunung","Layar muat baru dan kabar pembaruan"]},
   {"versi":"1.9","nama":"Cabang Gunung","tanggal":"26 Des 2026","jenis":"besar","isi":["Hotel ketiga yang bersalju","4 tamu baru dan 6 harta salju","Lagu gunung siang dan malam"]},

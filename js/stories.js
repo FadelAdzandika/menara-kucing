@@ -316,5 +316,24 @@
     taman: 'Disiram tiap pagi, dipanen tiap jam makan.',
     kecil: 'Hotelnya muat di pelukan. Katanya, memang seharusnya begitu.',
   };
-  return { dreamLines, kidLines, dramas, dramaLine, napLines, neighborLines, giftLines, postcards, photoLines, tales, findLines, clues, reveals, reviews };
+  /** Tingkah Kucingku dan temannya (ANTICS). */
+  const anticLines = {
+    jilat: 'Gratis, tapi model rambutnya tidak bisa dipilih.',
+    kejar: 'Garis finisnya pindah-pindah. Dua-duanya merasa menang.',
+    tumpuk: 'Yang di bawah tidak protes. Mungkin sudah kesemutan.',
+    rebutan: 'Ikannya mainan. Rebutannya sungguhan.',
+    kardus: 'Kardusnya muat satu. Mereka tidak setuju.',
+  };
+  /** Rasi bintang dari permintaan yang terkabul (RASI). */
+  const rasiLines = {
+    ikan: 'Terlihat paling jelas saat perut lapar.',
+    kardus: 'Kosong di tengahnya. Justru itu yang bagus.',
+    bantal: 'Menatapnya sepuluh detik pasti menguap.',
+    tapak: 'Jejak kucing pertama yang jalan-jalan di langit.',
+    benang: 'Ujungnya belum pernah ditemukan.',
+    kumis: 'Bintang di ujungnya sering berkedut.',
+    tikus: 'Selalu bersembunyi di balik awan.',
+    mangkuk: 'Selalu penuh. Itu sebabnya letaknya di langit.',
+  };
+  return { anticLines, rasiLines, dreamLines, kidLines, dramas, dramaLine, napLines, neighborLines, giftLines, postcards, photoLines, tales, findLines, clues, reveals, reviews };
 });

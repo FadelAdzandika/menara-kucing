@@ -12,9 +12,22 @@
 
   // ---------------------------------------------------------------- Menara Kucing
 
-  const STACK = { lives: 3, layer: 38, reach: 54, neat: 9, mat: 80, swing: 96, slow: 1.7, faster: 0.055, fast: 3.4, hang: 160, gravity: 1500 };
+  const STACK = { lives: 3, layer: 38, reach: 54, neat: 9, mat: 80, swing: 96, slow: 1.7, faster: 0.055, fast: 3.4, hang: 160, gravity: 1500,
+    span: 6, calm: 14, wild: 58, sway: 26, beat: 3.1 }; // goyang: span = kucing teratas yang dihitung, calm sampai wild = miring dalam satuan lapangan, sway = simpangan puncaknya
   const menara = {
-    create: ({ types, rng }) => ({ id: 'menara', score: 0, lives: STACK.lives, over: false, t: rng() * 6, cats: [], drop: null, slips: [], cam: { x: 0, y: 0 }, next: pick(types, rng), n: 0, types, rng, news: [] }),
+    create: ({ types, rng }) => ({ id: 'menara', score: 0, lives: STACK.lives, over: false, t: rng() * 6, cats: [], drop: null, slips: [], cam: { x: 0, y: 0 }, next: pick(types, rng), n: 0, wobble: 0, beat: 0, types, rng, news: [] }),
+    /** Seberapa miring tumpukan teratas terhadap kucing yang menopangnya. */
+    lean(s) {
+      const part = s.cats.slice(-STACK.span);
+      return part.length < 3 ? 0 : part.slice(1).reduce((n, c) => n + c.x, 0) / (part.length - 1) - part[0].x;
+    },
+    /** Simpangan kucing ke-i karena goyang: penopangnya diam, puncaknya paling jauh. */
+    sway(s, i) {
+      const base = Math.max(0, s.cats.length - STACK.span);
+      return i <= base ? 0 : Math.sin(s.beat) * s.wobble * STACK.sway * ((i - base) / (STACK.span - 1)) ** 1.4;
+    },
+    /** Letak puncak menara sekarang, termasuk goyangnya. */
+    topX: (s) => (s.cats.length ? s.cats[s.cats.length - 1].x + menara.sway(s, s.cats.length - 1) : 0),
     hookX: (s) => s.cam.x + Math.sin(s.t) * STACK.swing,
     /** Tap menjatuhkan kucing yang berayun. */
     tap(s) {
@@ -26,6 +39,10 @@
       const top = s.cats[s.cats.length - 1];
       s.t += dt * Math.min(STACK.fast, STACK.slow + s.score * STACK.faster);
       const ease = 1 - Math.exp(-dt * 5);
+      const calm = s.wobble;
+      s.beat += dt * STACK.beat;
+      s.wobble += (clamp((Math.abs(menara.lean(s)) - STACK.calm) / (STACK.wild - STACK.calm), 0, 1) - s.wobble) * (1 - Math.exp(-dt * 3));
+      if (calm < 0.3 && s.wobble >= 0.3) s.news.push('goyang');
       s.cam.x += ((top ? top.x : 0) - s.cam.x) * ease;
       s.cam.y += (Math.max(0, s.score - 3) * STACK.layer - s.cam.y) * ease;
       s.slips.forEach((c) => { c.v += STACK.gravity * dt; c.h -= c.v * dt; c.x += c.side * 90 * dt; c.r += c.side * 200 * dt; });
@@ -37,7 +54,7 @@
       const floor = s.score * STACK.layer;
       if (d.h > floor) return;
       s.drop = null;
-      const off = d.x - (top ? top.x : 0);
+      const off = d.x - menara.topX(s);
       if (Math.abs(off) > (top ? STACK.reach : STACK.mat)) {
         s.lives--;
         s.slips.push({ ...d, h: floor, v: 0, r: 0, side: Math.sign(off) });
@@ -45,7 +62,7 @@
         return;
       }
       const neat = Boolean(top) && Math.abs(off) <= STACK.neat;
-      s.cats.push({ id: d.id, type: d.type, x: neat ? top.x : d.x, h: floor });
+      s.cats.push({ id: d.id, type: d.type, x: top ? top.x + (neat ? 0 : off) : d.x, h: floor });
       s.score++;
       s.news.push(neat ? 'pas' : 'hap');
     },
@@ -53,7 +70,11 @@
     scene(s) {
       const at = (x, h) => ({ x: FIELD.w / 2 + x - s.cam.x, y: FIELD.h - 26 - (h - s.cam.y) });
       const list = [{ id: 'kasur', art: ['toy', 'kasur'], w: 180, ...at(0, -14) }];
-      s.cats.slice(-10).forEach((c) => list.push({ id: 'c' + c.id, art: ['cat', c.type, 'ok', 'sleep'], w: 108, ...at(c.x, c.h) }));
+      const from = Math.max(0, s.cats.length - 10);
+      s.cats.slice(from).forEach((c, i) => {
+        const sway = menara.sway(s, from + i);
+        list.push({ id: 'c' + c.id, art: ['cat', c.type, 'ok', 'sleep'], w: 108, r: sway * 0.5, ...at(c.x + sway, c.h) });
+      });
       s.slips.forEach((c) => list.push({ id: 'c' + c.id, art: ['cat', c.type, 'meh', 'sit'], w: 92, r: c.r, ...at(c.x, c.h) }));
       if (s.drop) list.push({ id: 'c' + s.drop.id, art: ['cat', s.drop.type, 'ok', 'sleep'], w: 108, ...at(s.drop.x, s.drop.h) });
       else if (s.lives) list.push({ id: 'c' + s.n, art: ['cat', s.next, 'ok', 'sleep'], w: 108, r: Math.cos(s.t) * 7, ...at(menara.hookX(s), s.score * STACK.layer + STACK.hang) });
@@ -200,14 +221,17 @@
 
   // ---------------------------------------------------------------- Cuci Kucing
 
-  // Usap lumpur dua kali: jadi busa, lalu bersih. Tidak ada cara salah, yang dihitung hanya berapa kucing yang kinclong.
-  const WASH = { time: 30, reach: 30, rub: 40, first: 3, most: 7, pause: 0.75, enter: 0.25, shine: 0.45,
+  // Tiga tahap, alatnya berganti sendiri: gosok lumpur pakai spons, bilas busa pakai air, lap pakai handuk.
+  // Tidak ada cara salah, yang dihitung hanya berapa kucing yang kinclong.
+  const WASH = { time: 45, reach: 32, rub: 42, first: 3, most: 6, steps: 3, pause: 0.75, enter: 0.25, shine: 0.45,
     spots: [[108, 162], [192, 160], [150, 142], [98, 200], [202, 202], [150, 206], [118, 238], [182, 240], [150, 252]] };
+  const TOOLS = [null, 'handuk', 'semprot', 'spons']; // menurut tahapnya
   const soak = (s) => {
     const { rng } = s;
     s.type = pick(s.types, rng);
     s.spots = shuffled(WASH.spots, rng).slice(0, Math.min(WASH.most, WASH.first + Math.floor(s.score / 2)))
-      .map(([x, y]) => ({ x: x + (rng() - 0.5) * 10, y: y + (rng() - 0.5) * 8, r: (rng() - 0.5) * 40, dirt: 2, rubbed: 0, shine: 0 }));
+      .map(([x, y]) => ({ x: x + (rng() - 0.5) * 10, y: y + (rng() - 0.5) * 8, r: (rng() - 0.5) * 40, dirt: WASH.steps, rubbed: 0, shine: 0 }));
+    s.phase = WASH.steps;
     s.open = 0;
     s.enter = WASH.enter;
   };
@@ -231,7 +255,7 @@
         const px = from.x + (s.x - from.x) * i / parts;
         const py = from.y + (s.y - from.y) * i / parts;
         s.spots.forEach((d) => {
-          if (!d.dirt || Math.hypot(px - d.x, py - d.y) > WASH.reach) return;
+          if (d.dirt !== s.phase || Math.hypot(px - d.x, py - d.y) > WASH.reach) return;
           d.rubbed += way / parts;
           if (d.rubbed < WASH.rub) return;
           d.rubbed = 0;
@@ -240,7 +264,9 @@
           s.news.push(d.dirt ? 'busa' : 'bilas');
         });
       }
-      if (s.spots.some((d) => d.dirt)) return;
+      if (s.spots.some((d) => d.dirt >= s.phase)) return;
+      s.phase--;
+      if (s.phase) { s.news.push(s.phase === 2 ? 'air' : 'lap'); return; }
       s.score++;
       s.open = WASH.pause;
       s.news.push('bersih');
@@ -262,8 +288,8 @@
       const drop = -70 * s.enter / WASH.enter;
       const hop = s.open ? -Math.abs(Math.sin(s.open / WASH.pause * Math.PI * 2)) * 14 : 0;
       return [{ id: 'm' + s.n, art: ['cat', s.type, s.open ? 'happy' : 'meh', 'sit'], w: 210, x: FIELD.w / 2, y: 322 + drop + hop }]
-        .concat(s.spots.map((d, i) => ({ id: `n${s.n}-${i}`, art: ['toy', d.dirt === 2 ? 'lumpur' : d.dirt ? 'busa' : 'kilau'], w: 52, x: d.x, y: d.y + 22 + drop + hop, r: d.dirt ? d.r : 0, on: d.dirt || d.shine })).filter((d) => d.on))
-        .concat({ id: 'bak', art: ['toy', 'bak'], w: 260, x: FIELD.w / 2, y: 372, front: true }, { id: 'spons', art: ['toy', 'spons'], w: 58, x: s.x, y: s.y + 22, r: Math.sin((s.x + s.y) / 14) * 9, front: true });
+        .concat(s.spots.map((d, i) => ({ id: `n${s.n}-${i}`, art: ['toy', ['kilau', 'basah', 'busa', 'lumpur'][d.dirt]], w: 52, x: d.x, y: d.y + 22 + drop + hop, r: d.dirt ? d.r : 0, on: d.dirt || d.shine })).filter((d) => d.on))
+        .concat({ id: 'bak', art: ['toy', 'bak'], w: 260, x: FIELD.w / 2, y: 372, front: true }, { id: 'alat', art: ['toy', TOOLS[s.phase] || 'handuk'], w: s.phase === 3 ? 58 : 70, x: s.x, y: s.y + (s.phase === 2 ? 38 : 26), r: Math.sin((s.x + s.y) / 14) * (s.phase === 2 ? 3 : 9), front: true });
     },
   };
 
@@ -288,8 +314,7 @@
   };
   const DEMO = {
     menara(s, m) {
-      const top = s.cats[s.cats.length - 1];
-      if (!s.drop && m.wait <= 0 && Math.abs(menara.hookX(s) - (top ? top.x : 0)) < 5) { menara.tap(s); m.wait = 1; }
+      if (!s.drop && m.wait <= 0 && Math.abs(menara.hookX(s) - menara.topX(s)) < 5) { menara.tap(s); m.wait = 1; }
       return { x: 236, y: 250, down: pressing(m) };
     },
     ikan(s, m, dt) {
@@ -307,7 +332,7 @@
       return poke(s, m, dt, !s.open && i >= 0 && { x: 54 + (i % 3) * 96, y: HIDE.rows[Math.floor(i / 3)] - 40 }, () => umpet.choose(s, i));
     },
     cuci(s, m, dt) {
-      const d = s.spots.find((x) => x.dirt);
+      const d = s.spots.find((x) => x.dirt === s.phase);
       m.t = (m.t || 0) + dt;
       if (d && !s.enter) glide(m, d.x + Math.sin(m.t * 11) * 26, d.y, 330 * dt);
       cuci.rub(s, m.x, m.y);

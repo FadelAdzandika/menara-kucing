@@ -2749,3 +2749,67 @@ test('riwayat versi: urut, lengkap, dan bisa dibaca versi lama sebagai JSON', ()
   });
   assert.equal(list[list.length - 1].versi, '1.0');
 });
+
+// ---------------------------------------------------------------- Teman Kucingku, dan bintang jatuh
+
+test('teman: datang di levelnya, tingkahnya berganti dan terkumpul, hatinya sekali sehari', () => {
+  const s = hotel(3);
+  s.level = 1;
+  assert.equal(E.adoptPet(s, 'Moci', {}, 'pal').ok, false, 'Kucingku dulu');
+  E.adoptPet(s, 'Oyen', {});
+  assert.equal(E.adoptPet(s, 'Moci', {}, 'pal').ok, false, 'menunggu level');
+  assert.equal(E.anticNow(s), null);
+  s.level = E.PAL.level;
+  assert.equal(E.adoptPet(s, '  ', {}, 'pal').ok, false);
+  assert.ok(E.adoptPet(s, 'Moci', { warna: 'krem', baju: 'mahkota' }, 'pal').first);
+  assert.deepEqual([s.pal.name, s.pal.look.baju, s.pet.name], ['Moci', 'polos', 'Oyen']);
+  assert.equal(E.patPet(s).hearts, E.PET.hearts + E.PAL.hearts);
+  for (let i = 0; i < E.ANTICS.length; i++) {
+    s.t += E.PAL.act;
+    const r = E.patPet(s);
+    assert.ok(r.ok && r.hearts <= E.PET.hearts + E.PAL.hearts);
+  }
+  assert.equal(Object.keys(s.antics).length, E.ANTICS.length);
+  assert.deepEqual([reload(s).pal, reload(s).antics], [s.pal, s.antics]);
+});
+
+test('bintang jatuh: satu permintaan, terkabul besok, semua rasi terkumpul', () => {
+  const s = hotel(3);
+  const rng = E.makeRng(9);
+  const night = () => { while (!E.starReady(s)) s.t += 15; };
+  const kinds = Object.keys(E.WISHES);
+  let seen = 0;
+  for (let i = 0; i < E.RASI.length + 1; i++) {
+    night();
+    assert.ok(E.isNight(s));
+    assert.equal(E.makeWish(s, '__proto__').ok, false);
+    assert.ok(E.makeWish(s, kinds[i % 3]).ok);
+    assert.equal(E.starReady(s), false, 'satu permintaan tiap bintang');
+    assert.equal(E.grantWish(s, rng).ok, false, 'belum pagi');
+    assert.equal(reload(s).star.wish, kinds[i % 3]);
+    s.t += E.DAY_LENGTH;
+    const { coins, hearts } = s;
+    const r = E.grantWish(s, rng);
+    assert.ok(r.ok && s.coins === coins + r.coins && s.hearts === hearts + r.hearts && r.coins > 0 && r.hearts > 0);
+    assert.equal(E.wishReady(s), false);
+    if (r.rasi) seen++;
+  }
+  assert.deepEqual([seen, Object.keys(s.rasi).length], [E.RASI.length, E.RASI.length]);
+  assert.deepEqual(reload(s).rasi, s.rasi);
+});
+
+test('simpanan lama dan rusak: teman dan bintang tetap aman', () => {
+  const s = hotel(3);
+  E.adoptPet(s, 'Oyen', {});
+  const old = E.toSave(s, 0);
+  ['pal', 'antics', 'star', 'rasi'].forEach((k) => delete old[k]);
+  const r = E.restore(old, 0);
+  assert.deepEqual([r.pal, r.antics, r.rasi, r.star], [null, {}, {}, { day: 0, wish: null }]);
+  const odd = [null, -1, 1e308, 'x', '__proto__', [], {}, true, { id: 'tapak', day: 1e99 }, { name: '<b>', look: 7 }, [{ id: 'tapak' }, { id: 'x' }, 5, 6, 7], { tapak: 'a', ikan: -3, wish: 'constructor' }];
+  odd.forEach((x) => {
+    const b = E.restore({ ...E.toSave(s, 0), pal: x, antics: x, rasi: x, star: x }, 0);
+    assert.ok(E.xpOf(b) >= 0 && b.star.wish === null);
+    E.patPet(b);
+    assert.doesNotThrow(() => E.tick(b, 1, E.makeRng(1)));
+  });
+});
