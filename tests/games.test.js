@@ -158,6 +158,35 @@ test('cuci: digosok, dibilas, lalu dilap; alatnya berganti sendiri, mengangkat s
   assert.equal(run('cuci', 9, () => {}).s.score, 0, 'diam saja tidak dihukum dan tidak dapat nilai');
 });
 
+test('seluncur: jalur ikannya selalu bisa dilewati, menabrak tidak mengurangi nilai, dan selesai tepat waktu', () => {
+  const { SLIDE } = G;
+  let good = 0;
+  let idle = 0;
+  let crash = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    let falls = 0;
+    const aim = (s) => s.items.filter((f) => f.kind === 'ikan' && f.y > SLIDE.y).sort((a, b) => a.y - b.y)[0];
+    const play = run('seluncur', seed, (s, r) => { const f = aim(s); if (f) r.move(s, s.goal + Math.max(-6, Math.min(6, f.x - s.goal))); falls += s.fall === SLIDE.fall ? 1 : 0; assert.ok(s.items.length < 40 && s.marks.length < 12); });
+    assert.ok(Math.abs(play.seconds - SLIDE.time) < 0.1);
+    crash += falls / 30;
+    good += play.s.score / 30;
+    let before = 0;
+    idle += run('seluncur', seed, (s) => { assert.ok(s.score >= before); before = s.score; }).s.score / 30;
+  }
+  assert.ok(good > 90 && good < 200 && idle < good * 0.6 && idle > 5, `rajin ${good}, diam ${idle}`);
+  assert.ok(crash < 0.5, 'mengikuti ikan hampir tidak pernah menabrak: ' + crash);
+  const s = G.RULES.seluncur.create({ types: TYPES, rng: E.makeRng(1), rider: 'telon' });
+  assert.equal(s.type, 'telon');
+  [NaN, undefined, 1e9, -1e9].forEach((x) => G.RULES.seluncur.move(s, x));
+  assert.ok(s.goal >= 30 && s.goal <= G.FIELD.w - 30);
+  const meet = (kind) => { s.items = [{ id: 9999, kind, x: s.x, y: SLIDE.y + 1, w: 60 }]; s.news = []; G.RULES.seluncur.step(s, DT); return s.news; };
+  assert.deepEqual(meet('gundukan'), ['gubrak']);
+  assert.deepEqual(meet('gundukan'), [], 'tidak terguling dua kali berturut-turut');
+  s.fall = s.safe = 0;
+  assert.deepEqual(meet('lompatan'), ['lompat']);
+  assert.deepEqual(meet('gundukan'), [], 'melompat melewati gundukan');
+});
+
 test('tutorial: contoh main tiap permainan berhasil mencetak nilai, jarinya tidak keluar lapangan', () => {
   Object.keys(G.RULES).forEach((id) => {
     const d = G.demo(id, { types: TYPES, rng: E.makeRng(4) });
@@ -207,5 +236,5 @@ test('hadiah: tiga permainan pertama tiap hari dibayar, rekor selalu tersimpan',
   assert.ok(Number.isSafeInteger(bad.games.best.lift));
   const old = E.toSave(s, 0);
   delete old.games;
-  assert.deepEqual(E.restore(old, 0).games.best, { menara: 0, ikan: 0, lift: 0, umpet: 0, cuci: 0 });
+  assert.deepEqual(E.restore(old, 0).games.best, { menara: 0, ikan: 0, lift: 0, umpet: 0, cuci: 0, seluncur: 0 });
 });

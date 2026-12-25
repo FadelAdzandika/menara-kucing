@@ -419,6 +419,7 @@ button.kid { pointer-events: auto; }
 .quick b { display: grid; place-items: center; flex: 1; width: 100%; line-height: 1.2; overflow-wrap: anywhere; }
 .menu-part .play-row { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 5px; }
 .menu-part .play-card { font-size: 12px; }
+.play-seluncur { --cover: #a9d8ff; --paper: #e6f3ff; }
 .play-cuci { --cover: #8fd3f5; --paper: #dff3fd; }
 .play-umpet { --cover: #b9a2ec; --paper: #ece3ff; }
 .find[data-id=cilik] .art { background: #ffe2a3; }
@@ -492,6 +493,7 @@ button.kid { pointer-events: auto; }
 #game[hidden] { display: none; }
 #game[data-game="menara"] { --cover: #ffcc63; --paper: #fff0bf; }
 #game[data-game="ikan"] { --cover: #67d5cb; --paper: #d6f8ee; }
+#game[data-game="seluncur"] { --cover: #a9d8ff; --paper: #e6f3ff; }
 #game[data-game="cuci"] { --cover: #8fd3f5; --paper: #dff3fd; }
 #game[data-game="umpet"] { --cover: #b9a2ec; --paper: #ece3ff; }
 #game[data-game="lift"] { --cover: #ffa69d; --paper: #ffe1d7; }
@@ -517,6 +519,7 @@ button.kid { pointer-events: auto; }
 .g-front { z-index: 2; pointer-events: none; }
 .g-item .art-zzz { display: none; }
 #game:not([data-game=lift]) .g-items { overflow: hidden; }
+#game[data-game=seluncur] .g-tutor .g-items { overflow: visible; }
 .g-back { overflow: hidden; box-shadow: 0 0 0 3px var(--tinta); }
 .g-say { position: absolute; left: 50%; top: 50%; translate: 0 -50%; transform: translateX(-50%); opacity: 0; display: grid; place-items: center; width: 100%; min-height: 44px; text-align: center; font: 400 15px/1.15 var(--display); color: var(--kunyit); background: var(--tosca); pointer-events: none; }
 @media (min-width: 700px) and (max-height: 560px) {

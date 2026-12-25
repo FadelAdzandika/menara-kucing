@@ -293,6 +293,94 @@
     },
   };
 
+  // ---------------------------------------------------------------- Kucing Seluncur
+
+  // Kucingnya diam di ketinggian yang sama, lerengnya yang bergerak ke atas. Ikan berjajar di jalur yang selalu bisa dilewati.
+  // Menabrak gundukan tidak dihukum: kucingnya terguling sebentar lalu meluncur lagi.
+  const SLIDE = { time: 40, y: 134, speed: [165, 330], edge: 56, row: 58, group: 6, fish: 4, wander: [70, 170], clear: 74, detour: 84, reach: 30, near: 24, hit: 34, mound: [0.3, 0.62], fall: 0.9, safe: 0.8, air: 0.95, high: 44, kinds: { ikan: 1, emas: 3 } };
+  const LEAN = 7; // seberapa cepat kucing mengejar jari
+  const pave = (s, y) => {
+    const { rng } = s;
+    const n = s.row++;
+    const turn = n % SLIDE.group;
+    const lap = Math.floor(n / SLIDE.group);
+    const put = (kind, x, w) => s.items.push({ id: s.n++, kind, x, y, w });
+    const heat = 1 - s.left / SLIDE.time;
+    if (s.straight) s.straight--; else s.trail = clamp(s.trail + (rng() - 0.5) * (SLIDE.wander[0] + (SLIDE.wander[1] - SLIDE.wander[0]) * heat), SLIDE.edge, FIELD.w - SLIDE.edge);
+    if (turn < SLIDE.fish) put('ikan', s.trail, 44);
+    else if (turn === SLIDE.fish && lap % 3 !== 1) { // ikan emas selalu di luar jalur, untuk yang berani berbelok
+      const side = s.trail > FIELD.w / 2 ? -1 : 1;
+      put('emas', clamp(s.trail + side * (SLIDE.detour + rng() * 60), SLIDE.edge, FIELD.w - SLIDE.edge), 48);
+      return;
+    }
+    else if (turn === SLIDE.group - 1 && lap % 3 === 1) { put('lompatan', s.trail, 88); s.straight = SLIDE.fish; } // sesudah tanjakan ikannya lurus
+    if (n % 2) { put('pinus', 0, 58); put('pinus', FIELD.w, 58); }
+    if (n < 4 || rng() > SLIDE.mound[0] + (SLIDE.mound[1] - SLIDE.mound[0]) * heat) return;
+    const spots = [54, 86, 118, 150, 182, 214, 246].filter((x) => Math.abs(x - s.trail) >= SLIDE.clear);
+    put('gundukan', pick(spots, rng), 68);
+  };
+  const seluncur = {
+    create({ types, rng, rider }) {
+      const s = { id: 'seluncur', score: 0, left: SLIDE.time, over: false, x: FIELD.w / 2, goal: FIELD.w / 2, tilt: 0, v: SLIDE.speed[0], fall: 0, safe: 0, air: 0, gone: 0, row: 0, trail: FIELD.w / 2, straight: 3, items: [], marks: [], n: 0,
+        type: rider || pick(types, rng), rng, news: [] };
+      for (let y = 250; y < FIELD.h + 60; y += SLIDE.row) { pave(s, y); s.gone = y; }
+      s.gone = FIELD.h + 60 - s.gone; // jarak sejak baris terakhir
+      return s;
+    },
+    move(s, x) { if (Number.isFinite(x)) s.goal = clamp(x, SLIDE.edge - 8, FIELD.w - SLIDE.edge + 8); },
+    step(s, dt) {
+      if (s.over) return;
+      s.left = Math.max(0, s.left - dt);
+      if (!s.left) { s.over = true; return; }
+      const was = s.x;
+      if (!s.fall) s.x += (s.goal - s.x) * (1 - Math.exp(-dt * LEAN));
+      s.tilt += ((dt ? (s.x - was) / dt : 0) * 0.07 - s.tilt) * (1 - Math.exp(-dt * 10));
+      const pace = (SLIDE.speed[0] + (SLIDE.speed[1] - SLIDE.speed[0]) * (1 - s.left / SLIDE.time)) * (s.fall ? 0.3 : 1);
+      s.v += (pace - s.v) * (1 - Math.exp(-dt * 6));
+      s.fall = Math.max(0, s.fall - dt);
+      s.safe = Math.max(0, s.safe - dt);
+      s.air = Math.max(0, s.air - dt);
+      const way = s.v * dt;
+      s.gone += way;
+      while (s.gone >= SLIDE.row) { s.gone -= SLIDE.row; pave(s, FIELD.h + 60 - s.gone); }
+      s.marks.forEach((m) => { m.y -= way; });
+      s.marks = s.marks.filter((m) => m.y > 40);
+      const last = s.marks[s.marks.length - 1];
+      if (!s.air && !s.fall && (!last || last.y <= SLIDE.y - 16)) s.marks.push({ id: s.n++, x: s.x, y: last && last.y > SLIDE.y - 32 ? last.y + 16 : SLIDE.y });
+      s.items = s.items.filter((f) => {
+        const before = f.y;
+        f.y -= way;
+        const off = Math.abs(f.x - s.x);
+        const cross = before > SLIDE.y && f.y <= SLIDE.y;
+        if (SLIDE.kinds[f.kind]) {
+          if (s.fall || off > SLIDE.reach || Math.abs(f.y - SLIDE.y) > SLIDE.near) return f.y > 30;
+          s.score += SLIDE.kinds[f.kind];
+          s.news.push(f.kind);
+          return false;
+        }
+        if (cross && !s.air && !s.fall && off <= SLIDE.hit) {
+          if (f.kind === 'lompatan') { s.air = SLIDE.air; s.news.push('lompat'); }
+          else if (f.kind === 'gundukan' && !s.safe) { s.fall = SLIDE.fall; s.safe = SLIDE.fall + SLIDE.safe; s.news.push('gubrak'); }
+        }
+        return f.y > 30;
+      });
+    },
+    status: (s) => ({ kind: 'time', left: s.left, of: SLIDE.time }),
+    scene(s) {
+      const up = Math.sin(s.air / SLIDE.air * Math.PI) * SLIDE.high + Math.abs(Math.sin(s.fall / SLIDE.fall * Math.PI * 2)) * 12;
+      const y = SLIDE.y + 14 - up;
+      const r = s.fall ? (1 - s.fall / SLIDE.fall) * 360 : clamp(-s.tilt, -16, 16);
+      // Yang masih di bawah kucing tampil di depannya; setelah terlewati pindah ke belakang (id-nya ikut berganti).
+      const ahead = (f) => f.y > SLIDE.y + 6;
+      // Kucing dan kardusnya berputar bersama, porosnya di tengah badan (sprite sendiri berporos di kakinya).
+      const spin = (deep) => ({ x: s.x - Math.sin(r * Math.PI / 180) * deep, y: y - 45 + Math.cos(r * Math.PI / 180) * deep, r, front: true });
+      const cat = [{ id: 'k', art: ['cat', s.type, s.fall ? 'sad' : 'happy', 'sit'], w: 84, ...spin(27) }, { id: 'kardus', art: ['toy', 'luncur'], w: 100, ...spin(45) }];
+      return s.marks.map((m) => ({ id: 'j' + m.id, art: ['toy', 'jejak'], w: 60, x: m.x, y: m.y + 8 }))
+        .concat(cat, s.fall ? { id: 'salju', art: ['toy', 'cipratan'], w: 112, x: s.x, y: SLIDE.y + 24, front: true } : [],
+          s.items.map((f) => ({ id: (ahead(f) ? 'f' : 'b') + f.id, art: ['toy', f.kind], w: f.w, x: f.x, y: f.y + 16, front: ahead(f) })));
+    },
+  };
+
   // ---------------------------------------------------------------- Contoh main untuk tutorial
 
   /**
@@ -338,6 +426,12 @@
       cuci.rub(s, m.x, m.y);
       return { x: s.x + 6, y: s.y + 8, down: true };
     },
+    seluncur(s, m, dt) {
+      const goal = s.items.filter((f) => f.kind !== 'gundukan' && f.kind !== 'pinus' && f.y > SLIDE.y).sort((a, b) => a.y - b.y)[0];
+      glide(m, goal ? goal.x : s.x, 214, 260 * dt);
+      seluncur.move(s, m.x);
+      return { x: m.x, y: m.y, down: true };
+    },
   };
   /** Contoh main yang berulang sendiri. types dan rng sama seperti create. */
   function demo(id, options) {
@@ -353,6 +447,6 @@
     return { step: d.step, now: () => d.s, point: () => d.hand };
   }
 
-  const RULES = { menara, ikan, lift, umpet, cuci };
-  return { FIELD, RULES, STACK, FISH, LIFT, TELLS, HIDE, WASH, demo };
+  const RULES = { menara, ikan, lift, umpet, cuci, seluncur };
+  return { FIELD, RULES, STACK, FISH, LIFT, TELLS, HIDE, WASH, SLIDE, demo };
 });
