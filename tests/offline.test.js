@@ -27,3 +27,11 @@ test('semua berkas yang dipakai halaman ikut tersimpan, tanpa sumber luar', () =
   assert.ok(used.includes('js/ui.js') && used.includes('fonts/bungee.woff2'));
   used.forEach((u) => assert.ok(files.includes(u), u + ' tidak ada di FILES sw.js'));
 });
+
+test('riwayat versi: JSON murni, lengkap, dan terurut dari yang terbaru', () => {
+  const kabar = text('js/kabar.js');
+  const list = JSON.parse(kabar.slice(kabar.indexOf('= [') + 2, kabar.lastIndexOf(']') + 1));
+  list.forEach((k) => assert.ok(/^\d+\.\d+$/.test(k.versi) && k.nama && k.isi.length >= 1 && k.isi.length <= 5, k.versi));
+  const order = list.map((k) => k.versi.split('.').reduce((a, n) => a * 1000 + Number(n), 0));
+  assert.deepEqual(order, order.slice().sort((a, b) => b - a));
+});

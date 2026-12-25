@@ -7,7 +7,7 @@
   'use strict';
 
   const E = window.Engine;
-  const { tales, clues, reveals, reviews, photoLines, postcards, napLines, neighborLines, giftLines, dramas, dramaLine, findLines, kidLines } = window.Stories;
+  const { tales, clues, reveals, reviews, photoLines, postcards, napLines, neighborLines, giftLines, dramas, dramaLine, findLines, kidLines, dreamLines } = window.Stories;
   const SAVE_KEY = 'menara-meong-v1';
   const INK = '#25263c';
   const $ = (id) => document.getElementById(id);
@@ -130,6 +130,7 @@
     lot: (place) => Art.lot(place),
     sky: (place) => Art.sky(place) + Art.clouds(),
     street: (place) => Art.street(place),
+    dream: (id) => Art.dream(id), dreambubble: () => Art.dreamBubble(), rainbow: () => Art.rainbowBit(), badge: (tier) => Art.levelBadge(Number(tier)),
     find: (id) => Art.find(id), branch: (id, name) => Art.branch(id, name), kitten: (type, trick) => Art.kitten(type, trick), jar: (full) => Art.jar(Boolean(full)),
   };
   const prints = new Map(); // hasil urai per penanda, tinggal disalin
@@ -241,6 +242,7 @@
     return `<button class="btn${off ? ' off' : ''}" data-act="${act}" data-id="${id}"${off ? ' aria-disabled="true"' : ''}><span>${label}</span><small>${detail}</small></button>`;
   }
 
+  const SKY_NAME = { salju: 'Salju', pelangi: 'Pelangi' };
   function renderHud() {
     const { day, hour, minute, phase } = E.clock(state);
     const app = $('app');
@@ -250,14 +252,18 @@
     if ((app.dataset.musim || '') !== season) app.dataset.musim = season;
     const fest = E.festId(state);
     if ((app.dataset.pesta || '') !== (fest || '')) app.dataset.pesta = fest || '';
-    if ((app.dataset.tema || '') !== (theme || '')) app.dataset.tema = theme || '';
+    const weather = E.weatherId(state) || '';
+    if ((app.dataset.tema || '') !== weather) app.dataset.tema = weather;
     const clock = $('clock-text');
-    const time = `${fest ? E.FESTS[fest].short : theme ? E.THEMES[theme].short : `Hari ${day}`} · ${String(hour).padStart(2, '0')}.${String(minute).padStart(2, '0')}`;
+    const time = `${fest ? E.FESTS[fest].short : theme ? SKY_NAME[weather] || E.THEMES[theme].short : `Hari ${day}`} · ${String(hour).padStart(2, '0')}.${String(minute).padStart(2, '0')}`;
     if (clock.textContent !== time) clock.textContent = time;
     patch($('coins'), `${icon('coin')}<div><span class="sr">Koin</span><span class="num">${fmtShort(state.coins)}</span></div>`);
+    const rank = E.levelInfo(state);
+    patch($('level'), `${art('lv', 'badge', rank.tier)}<b>${rank.level}</b><i class="xp"><i style="width:${percent(rank.part)}"></i></i>`);
+    $('level').setAttribute('aria-label', `Level ${rank.level}, ${rank.title}`);
     const goal = E.nextGoal(state);
     const count = goal ? `${fmtShort(state.hearts)}<i>/${fmt(goal.at)}</i>` : fmtShort(state.hearts);
-    const hint = !goal ? 'Semua terbuka' : goal.kind === 'floor' ? `buka lantai ${goal.floor}` : goal.kind === 'branch' ? `buka ${PLACES[goal.branch].short.toLowerCase()}` : 'buka kucing baru';
+    const hint = !goal ? 'lengkap' : goal.kind === 'floor' ? `ke lantai ${goal.floor}` : goal.kind === 'branch' ? `ke ${PLACES[goal.branch].short.toLowerCase()}` : 'kucing baru';
     patch($('hearts'), `${icon('heart')}<div><span class="sr">Hati</span><span class="num">${count}</span><small>${hint}</small></div>`);
   }
 
@@ -293,6 +299,8 @@
   /** Alasan singkat sebuah kamar cocok atau tidak untuk tamu terpilih. */
   const rankNote = (rank) => (rank.issue ? rank.issue.text : rank.liked ? 'Kamar favorit' : rank.best ? 'Paling cocok' : '');
 
+  const dreaming = (room) => Boolean(state.dream && state.dream.roomId === room.id && E.isHome(room));
+
   function roomHTML(room) {
     const cat = room.cat;
     const placing = selected !== null;
@@ -308,7 +316,7 @@
     } else if (cat) {
       const face = E.moodFace(cat.mood);
       label += `, ${cat.name} ${MOOD_TEXT[face].toLowerCase()}`;
-      inside = `<div data-key="cat${cat.id}">${catSVG(cat.type, { mood: face, pose: catPose(cat), hat: (!E.isHidden(state, cat.type) && E.festId(state)) || '' })}</div>`;
+      inside = `<div data-key="cat${cat.id}">${catSVG(cat.type, { mood: face, pose: dreaming(room) && !E.urgentNeed(cat) ? 'sleep' : catPose(cat), hat: (!E.isHidden(state, cat.type) && E.festId(state)) || '' })}</div>`;
       over = `<div class="tag">${icon(face)}<span>${cat.name}</span></div><div class="stay"><i style="width:${percent(Math.round((1 - cat.left / cat.stay) * 25) / 25)}"></i></div>`;
     } else {
       label += room.broken ? ', rusak' : ', kosong';
@@ -317,17 +325,19 @@
       over = `<div class="vacant"><span>${word}</span></div>`;
     }
     const need = E.urgentNeed(cat);
+    const asleep = dreaming(room) && !need && !placing;
     let bubble = '';
     const loud = isSpot('balon') && spot.roomId === room.id ? ' top' : '';
     if (room.broken) bubble = `<button class="bubble${loud}" data-key="palu" data-act="repair" data-id="${room.id}" aria-label="Perbaiki kamar ${room.id}">${BUBBLE}${icon('palu')}</button>`;
     else if (need) bubble = `<button class="bubble${loud}" data-key="${need}" data-act="care" data-id="${room.id}" data-need="${need}" aria-label="${NEED_TEXT[need].act} ${cat.name}">${BUBBLE}${icon(need)}</button>`;
     const snap = state.snap && state.snap.roomId === room.id && !placing ? `<button class="snap" data-key="snap" data-act="snap" aria-label="Foto ${cat ? cat.name : 'momen'}">${icon('kamera')}</button>` : '';
     const kid = cat && !cat.away && cat.kid ? (cat.kid === 'baru' && !placing ? `<button class="kid new" data-key="kid" data-act="kid" data-id="${room.id}" aria-label="Ajak main anak ${cat.name}">${kittenArt(cat.type)}</button>` : `<span class="kid" data-key="kid${cat.kid}">${kittenArt(cat.type, cat.kid === 'baru' ? '' : cat.kid)}</span>`) : '';
+    const dream = asleep ? `<button class="dream" data-key="dream" data-act="dream" aria-label="Intip mimpi ${cat.name}">${art('puff', 'dreambubble')}</button>` : '';
     const mark = !placing ? '' : !rank ? ' dim' : rank.best ? ' target best' : rank.issue ? ' target warn' : ' target';
     return `<div class="room lv${room.level}${mark}${bubble ? ' art-busy' : ''}" id="room-${room.id}" data-key="${room.id}">
       ${roomArt(room.level, roomPic(room), look(room))}<div>${inside}</div>${frontArt(room.level, room.broken, shownLike(room))}
       <button class="room-tap" data-act="room" data-id="${room.id}" aria-label="${label}"></button>
-      <div>${over}${plate}</div><div>${kid}</div><div>${bubble}</div><div>${snap}</div></div>`;
+      <div>${over}${plate}</div><div>${kid}</div><div>${bubble}</div><div>${snap}${dream}</div></div>`;
   }
 
   function floorHTML(floor) {
@@ -389,9 +399,9 @@
     const prizes = E.ornaments(state).map((o) => o.id);
     const season = E.seasonId(state);
     const theme = E.themeId(state);
-    patch($('weather'), art('atmosphere', 'weather', theme));
+    patch($('weather'), art('atmosphere', 'weather', E.weatherId(state)));
     patch($('pavement'), theme && !branchHere() ? art('parade', 'pavement', theme) : '');
-    patch($('neighbor'), neighborHTML());
+    patch($('neighbor'), neighborHTML() + (E.rainbowReady(state) && selected === null ? `<button class="rainbow" data-key="pelangi" data-act="rainbow" aria-label="Tap pelangi">${art('bow', 'rainbow')}</button>` : ''));
     patch($('roof'), (prizes.length ? art('festival', 'festival', ...prizes) : '') +
       art('roof', 'roof', branchHere(), ownName(state.place)) + (E.festId(state) ? art('garland', 'garland', E.festId(state)) : '') + (season ? art('trim', 'trim', season) : '') +
       (state.guide ? '' : '<button class="sign" data-act="sheet" data-id="nama" aria-label="Ganti nama hotel"></button>'));
@@ -502,7 +512,7 @@
 
   /** Kartu pagi tiap tema: jenis kucing, mood, pose, dan kalimatnya. */
   const THEME_TEXT = {
-    hujan: ['kecap', 'meh', 'sit', () => `Tamu datang basah kuyup dan cepat kotor. Mereka bayar ${percent(E.THEMES.hujan.pay - 1)} lebih.`],
+    hujan: ['kecap', 'meh', 'sit', () => `Tamu datang basah kuyup dan cepat kotor. Mereka bayar ${percent(E.THEMES.hujan.pay - 1)} lebih. Sorenya ada pelangi.`],
     pasar: ['belang', 'happy', 'sit', () => 'Jalanan ramai! Tamu datang lebih cepat, siapkan kamar kosong.'],
     purnama: ['astro', 'happy', 'play', () => `Semua minta diajak main. Kucing malam bayar ${percent(E.THEMES.purnama.nightPay - 1)} lebih.`],
     malas: ['persia', 'happy', 'sleep', () => 'Semua mengantuk dan jarang minta apa-apa. Hari ini boleh santai.'],
@@ -535,6 +545,17 @@
   }
 
   /** Kartu panduan dan pelajaran memakai bingkai yang sama dengan perayaan, jadi tidak mungkin bertumpuk. */
+  const Kabar = window.Kabar;
+  const plain = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const freshList = (list) => `<ul class="fresh">${list.slice(0, 5).map((x) => `<li>${icon('centang')}<span>${plain(x)}</span></li>`).join('')}</ul>`;
+  /** Isi pembaruan terakhir. Ganti isinya dan naikkan NEWS di engine.js saat ada fitur baru. */
+  const WHATS_NEW = [
+    [() => `<span class="lv-big">${art('lv', 'badge', E.levelInfo(state).tier)}<b>${state.level}</b></span>`, 'Level dan XP', () => `Merawat tamu sekarang menaikkan levelmu. ${state.level > 1 ? `Kamu langsung di <b>Level ${state.level}</b>! ` : ''}Tap lencana di kiri atas untuk melihatnya.`],
+    [() => ['pita', 'jashujan', 'mahkota'].map((baju) => catSVG(E.petType({ ...petNow(), baju }), { mood: 'happy' })).join(''), 'Baju untuk Kucingku', () => 'Ada 12 baju yang terbuka lewat level. Pakaikan di Menu, bagian Kucingku.'],
+    [() => art('vision', 'dream', 'super'), 'Intip mimpi kucing', () => `Ada gelembung bulan di atas tamu yang tidur? Tap untuk mengintip. Ada ${E.DREAMS.length} mimpi untuk dikumpulkan.`],
+    [() => art('postcard', 'weather', 'pelangi'), 'Pelangi dan salju', () => 'Sore di Hari Hujan ada pelangi di depan hotel. Tap untuk hadiahnya. Di gunung, hujannya jadi salju.'],
+  ];
+
   const CARDS = {
     sambut: () => cardHTML('sambut', catSVG('oren', { mood: 'happy' }), 'Selamat datang, Bos!',
       `<p>Kamu pemilik hotel kucing. Terima tamu, rawat mereka, lalu bangun menara sampai ${E.MAX_FLOORS} lantai.</p>`,
@@ -560,9 +581,10 @@
       `<p>${reveals[id]}</p><p class="gain">Sekarang dia langganan istimewa: bayar +${percent(E.BONDS[0].pay)}</p>`,
       '<button class="btn" data-act="closeParty">Lanjut</button>'),
     morning({ theme, season }) {
-      const [type, mood, pose, text] = theme ? THEME_TEXT[theme] : SEASON_TEXT[season];
+      const snow = theme === 'hujan' && state.place === 'gunung';
+      const [type, mood, pose, text] = snow ? ['selimut', 'happy', 'sit', () => `Seharian turun salju! Tamu datang basah dan cepat kotor. Mereka bayar ${percent(E.THEMES.hujan.pay - 1)} lebih.`] : theme ? THEME_TEXT[theme] : SEASON_TEXT[season];
       const extra = season ? `<p class="gain">${theme ? `${E.SEASONS[season].name} dimulai! ` : ''}${SEASON_TEXT[season][3]()}</p>` : '';
-      return cardHTML(`morning${theme || season}`, art('postcard', 'postcard', theme || season) + catSVG(type, { mood, pose }), theme ? E.THEMES[theme].name : E.SEASONS[season].name, (theme ? `<p>${text()}</p>` : '') + extra,
+      return cardHTML(`morning${snow ? 'salju' : theme || season}`, (snow ? art('postcard', 'weather', 'salju') : art('postcard', 'postcard', theme || season)) + catSVG(type, { mood, pose }), snow ? 'Hari Bersalju' : theme ? E.THEMES[theme].name : E.SEASONS[season].name, (theme ? `<p>${text()}</p>` : '') + extra,
         '<button class="btn" data-act="closeParty">Buka hotel</button>');
     },
     postcard: ({ id, name, type, coins, hearts }) => cardHTML('postcard' + id, postcardHTML(id, type), `Kartu pos dari ${name}`,
@@ -597,6 +619,21 @@
       `<p>Dia jalan-jalan di menara, di ruang sebelah kiri. Elus tiap hari untuk +${E.PET.hearts} hati.</p>`, '<button class="btn" data-act="closeParty">Halo!</button>'),
     kid: ({ id, trick, count }) => cardHTML('kid' + id, kittenArt(id, trick), `${E.catType(id).name} cilik!`,
       `<p>${kidLines[id]}</p><p class="gain">Kucing cilik ${count} dari ${kidTypes().length} tersimpan di Album</p>`, '<button class="btn" data-act="closeParty">Gemas!</button>'),
+    dream: ({ id, name, count }) => cardHTML('dream' + id, art('vision', 'dream', id), E.DREAMS.find((d) => d.id === id).name,
+      `<p>${dreamLines[id]}</p><p class="gain">Mimpi ${name}. ${count} dari ${E.DREAMS.length} tersimpan di Album</p>`, '<button class="btn" data-act="closeParty">Sst, lanjut tidur</button>'),
+    level: ({ level, coins, wear, title }) => cardHTML('level' + level, `<span class="lv-big">${art('lv', 'badge', E.levelInfo(state).tier)}<b>${level}</b></span>${wear ? catSVG(E.petType({ ...petNow(), baju: wear }), { mood: 'happy' }) : ''}`, `Naik ke Level ${level}!`,
+      `${title ? `<p>Sekarang kamu <b>${title}</b>.</p>` : ''}${wear ? `<p>Baju baru untuk kucingmu: <b>${E.clothes(wear)[1]}</b>.</p>` : ''}<p class="gain">${icon('coin')} +${fmt(coins)}</p>`,
+      '<button class="btn" data-act="closeParty">Lanjut</button>' + (wear && E.petOpen(state) ? '<button class="btn plain" data-act="tryWear">Pakaikan</button>' : '')),
+    /** Perkenalan isi baru, satu halaman sekali tap. Bisa dilewati, dan bisa dibuka lagi dari Pengaturan. */
+    news({ step = 0 }) {
+      const [pic, title, text] = WHATS_NEW[step];
+      const last = step === WHATS_NEW.length - 1;
+      const dots = `<div class="dots" role="img" aria-label="Halaman ${step + 1} dari ${WHATS_NEW.length}">${WHATS_NEW.map((_, i) => `<i${i === step ? ' class="on"' : ''}></i>`).join('')}</div>`;
+      return cardHTML('news' + step, `<span class="new-tag">Versi ${Kabar[0].versi}</span>${pic()}`, title, `<p>${text()}</p>${dots}`,
+        last ? '<button class="btn" data-act="closeParty">Main sekarang</button>' : '<button class="btn" data-act="newsNext">Lanjut</button><button class="link" data-act="closeParty">Lewati</button>');
+    },
+    update: ({ kabar }) => cardHTML('update', catSVG('oren', { mood: 'happy' }), 'Ada versi baru!',
+      (kabar ? `<p class="ver">Versi ${plain(kabar.versi)}: ${plain(kabar.nama)}</p>${freshList(kabar.isi)}` : '') + '<p>Hotel dan kucingmu tetap aman.</p>', '<button class="btn" data-act="updateGame">Perbarui sekarang</button><button class="btn plain" data-act="closeParty">Nanti saja</button>'),
     branch: ({ place }) => cardHTML('cabang' + place, art('view', 'branch', place), PLACES[place].hello,
       '<p>Cara mainnya sama, tamunya baru. Hotelmu yang lain aman, dan koinnya menunggu di celengan.</p>', '<button class="btn" data-act="closeParty">Buka hotel</button>'),
     find: ({ id, count, place }) => cardHTML('harta' + id, art('loot', 'find', id), E.BRANCHES[place].finds.find((x) => x.id === id).name,
@@ -738,6 +775,7 @@
   function offlineRow() {
     const o = window.Offline;
     if (!o || !o.ready) return '';
+    if (o.fresh) return '<div class="row"><div class="body"><b>Ada versi baru</b><span>Progresmu tetap aman</span></div><button class="btn" data-act="updateGame">Perbarui</button></div>';
     return `<div class="row"><div class="body"><b>Siap tanpa internet</b><span>${o.installed ? 'Game tersimpan di perangkat ini' : 'Supaya mudah dibuka, pasang dari menu browser: Instal aplikasi atau Tambah ke Layar Utama. Di iPhone, bawa progresmu dengan Pindahkan.'}</span></div></div>`;
   }
 
@@ -786,13 +824,21 @@
         + `<section class="menu-part finds" data-key="finds"><h3>Koleksi</h3><div class="find-row">${finds.join('')}</div></section>`];
     },
 
+    level() {
+      const info = E.levelInfo(state);
+      const list = E.PET_LOOK.baju.list.filter((x) => x[3]).map(([id, name, , at]) => `<div class="tile wear${at > info.level ? ' locked' : ''}" data-key="${id}">${catSVG(E.petType({ ...petNow(), baju: id }), { still: true })}<b>${name}</b><small>${at > info.level ? `Level ${at}` : 'Punyamu'}</small></div>`);
+      return ['Level', `<div class="lv-head"><span class="lv-big">${art('lv', 'badge', info.tier)}<b>${info.level}</b></span><div><h3>${info.title}</h3><span class="bar"><i style="width:${percent(info.part)}"></i></span><small>${info.top ? 'Level tertinggi!' : `${fmt(info.have)} dari ${fmt(info.need)} XP ke Level ${info.level + 1}`}</small></div></div>
+        <p class="note">XP datang sendiri dari merawat tamu, memulangkan mereka bahagia, dan menemukan hal baru.</p><h3>Baju untuk kucingmu</h3><div class="tiles wears">${list.join('')}</div>`];
+    },
+
     kucingku() {
       const draft = petDraft();
       const part = sheet.slot || E.PET_PARTS[0];
-      const options = E.PET_LOOK[part].list.map(([id, name, color]) => {
+      const options = E.PET_LOOK[part].list.map(([id, name, color, at]) => {
+        const lock = at > state.level;
         const on = draft.look[part] === id;
         const pic = color ? `<i class="swatch" style="background:${color}"></i>` : catSVG(E.petType({ ...draft.look, [part]: id }), { still: true });
-        return `<button class="tile${on ? ' on' : ''}" data-key="${part}${id}" data-act="petLook" data-id="${id}" aria-pressed="${on}">${pic}<b>${name}</b></button>`;
+        return `<button class="tile${on ? ' on' : ''}${lock ? ' locked' : ''}" data-key="${part}${id}" data-act="petLook" data-id="${id}" aria-pressed="${on}"${lock ? ' aria-disabled="true"' : ''}>${pic}<b>${lock ? `${icon('kunci')} Lv ${at}` : name}</b></button>`;
       });
       return ['Kucingku', `<div class="pet-head"><div class="pet-pic">${catSVG(E.petType(draft.look), { mood: 'happy' })}</div><div class="pet-name"><label for="pet-name">Namanya</label><div class="field"><input id="pet-name" type="text" maxlength="${E.PET.letters}" value="${draft.name}" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="btn plain" data-act="petName" aria-label="Acak nama">Acak</button></div><small>${state.pet ? `Sudah dielus ${fmt(state.pet.pats)} hari` : `Dielus sekali sehari, +${E.PET.hearts} hati`}</small></div></div>`
         + segment('petPart', E.PET_PARTS.map((id) => [id, E.PET_LOOK[id].name]), part)
@@ -885,8 +931,12 @@
         <div class="row"><div class="body"><b>Efek suara</b><span>${state.mute ? 'Sedang mati' : 'Sedang menyala'}</span></div><button class="btn plain" data-act="mute">${state.mute ? 'Nyalakan efek' : 'Matikan efek'}</button></div>
         <div class="row"><div class="body"><b>Tips saat main</b><span>${state.tips ? 'Kartu singkat saat ada hal baru' : 'Sedang mati'}</span></div><button class="btn plain" data-act="tips">${state.tips ? 'Matikan tips' : 'Nyalakan tips'}</button></div>
         <div class="row"><div class="body"><b>Panduan awal</b><span>Mulai dari nol, semua tips juga muncul lagi. Hotelmu tetap aman.</span></div><button class="btn plain" data-act="replay">Ulangi panduan</button></div>
-        <h3>Simpanan</h3><div class="row"><div class="body"><b>${saveOk ? 'Tersimpan otomatis' : 'Tidak bisa menyimpan'}</b><span>${saveOk ? 'Di browser perangkat ini' : 'Browser memblokir penyimpanan. Salin kodenya sebelum keluar.'}</span></div><button class="btn plain" data-act="sheet" data-id="pindah">Pindahkan</button></div>${offlineRow()}
+        <h3>Simpanan</h3><div class="row"><div class="body"><b>${saveOk ? 'Tersimpan otomatis' : 'Tidak bisa menyimpan'}</b><span>${saveOk ? 'Di browser perangkat ini' : 'Browser memblokir penyimpanan. Salin kodenya sebelum keluar.'}</span></div><button class="btn plain" data-act="sheet" data-id="pindah">Pindahkan</button></div>${offlineRow()}<div class="row"><div class="body"><b>Versi ${Kabar[0].versi}</b><span>${Kabar[0].nama}</span></div><button class="btn plain" data-act="sheet" data-id="versi">Yang baru</button></div>
         <div class="actions"><button class="btn plain" data-act="sheet" data-id="reset">Mulai dari awal</button></div>`];
+    },
+
+    versi() {
+      return ['Yang baru', `<div class="actions"><button class="btn" data-act="news">Lihat perkenalannya</button></div>${Kabar.map((k) => `<h3>Versi ${k.versi}: ${k.nama}</h3>${freshList(k.isi)}`).join('')}`, { act: 'sheet', id: 'menu', label: 'Kembali ke Pengaturan' }];
     },
 
     pindah() {
@@ -968,6 +1018,8 @@
   const HOTEL_IDEAS = ['Istana Meong', 'Hotel Rebahan', 'Wisma Kumis', 'Graha Bulu', 'Puri Tapak', 'Hotel Bintang 9', 'Kos Kucing', 'Losmen Oyen', 'Villa Ngeong', 'Hotel Anti Mandi'];
   const other = (list, now) => { const rest = list.filter((x) => x !== now); return rest[Math.floor(Math.random() * rest.length)]; };
   /** Rancangan yang belum disimpan, hidup selama lembarnya terbuka. */
+  /** Tampilan Kucingku, atau contohnya kalau belum punya. */
+  const petNow = () => (state.pet ? state.pet.look : E.petLook({}));
   function petDraft() {
     if (!sheet.draft) sheet.draft = state.pet ? { name: state.pet.name, look: { ...state.pet.look } } : { name: other(PET_NAMES), look: E.petLook({}) };
     return sheet.draft;
@@ -1032,6 +1084,10 @@
     },
     pantai: branchAlbum('pantai'),
     gunung: branchAlbum('gunung'),
+    mimpi: {
+      title: 'Mimpi', art: () => art('puff', 'dreambubble'), open: () => E.grown(state) >= E.DREAM.floor,
+      count: () => `${E.dreamCount(state)} dari ${E.DREAMS.length}`, body: () => dreamList(),
+    },
     cilik: {
       title: 'Kucing cilik', art: () => kittenArt('oren'), open: () => E.grown(state) >= E.KID.floor,
       count: () => `${Object.keys(state.kids).length} dari ${kidTypes().length}`, body: () => kidList(),
@@ -1090,6 +1146,9 @@
 
   /** Anak tamu cabang baru dihitung setelah cabangnya terbuka. */
   const kidTypes = () => E.CATS.concat(branchCats());
+  const dreamList = () => `<p class="note">Kadang tamu yang tidur sedang bermimpi. Tap gelembungnya untuk mengintip.</p><div class="photos visions">${collectedFirst(E.DREAMS, (id) => state.dreams[id]).map((d) => (state.dreams[d.id]
+    ? `<figure data-key="${d.id}ok">${art('vision', 'dream', d.id)}<b>${d.name}</b><figcaption>${dreamLines[d.id]}</figcaption></figure>`
+    : `<figure class="shut" data-key="${d.id}"><span class="vision">?</span><b>???</b><figcaption>Belum diintip</figcaption></figure>`)).join('')}</div>`;
   const kidList = () => `<p class="note">Kadang tamu membawa anaknya. Tap si kecil di kamar untuk melihat tingkahnya.</p><div class="photos loots kids">${collectedFirst(kidTypes(), (id) => state.kids[id]).map((c) => (state.kids[c.id]
     ? `<figure data-key="${c.id}ok">${kittenArt(c.id, state.kids[c.id] > 1 ? E.TRICKS[(state.kids[c.id] - 1) % E.TRICKS.length] : '')}<b>${c.name} cilik</b><figcaption>${kidLines[c.id]}</figcaption></figure>`
     : `<figure class="shut" data-key="${c.id}"><span class="loot">?</span><b>???</b><figcaption>Belum ketemu</figcaption></figure>`)).join('')}</div>`;
@@ -1444,6 +1503,9 @@
       title: 'Hotel milikmu',
       art: () => petSVG(state.pet || { look: E.petLook({}) }, { still: true }),
       body: () => bookRow(petSVG(state.pet || { look: E.petLook({}) }, { still: true }), 'Kucingku', `Buat di tab Menu mulai lantai ${E.PET.floor}. Dia jalan-jalan di ruang sebelah kiri. Elus sekali sehari untuk +${E.PET.hearts} hati.`)
+        + bookRow(art('lv', 'badge', 2), 'Level', `Naik sendiri selama kamu merawat hotel. Hadiahnya koin, dan di beberapa level baju baru untuk Kucingku. Tap lencana di kiri atas.`)
+        + bookRow(art('puff', 'dreambubble'), 'Mimpi', `Tap gelembung di atas tamu yang tidur untuk mengintip mimpinya, +${E.DREAM.hearts} hati.`)
+        + bookRow(art('bow', 'rainbow'), 'Pelangi', `Muncul sore di Hari Hujan. Tap sekali untuk koin dan +${E.RAINBOW.hearts} hati. Di gunung, hujannya jadi salju.`)
         + bookRow(kittenArt('oren', 'guling'), 'Kucing cilik', `Mulai lantai ${E.KID.floor}, tamu kadang membawa anaknya. Tap si kecil untuk +${E.KID.hearts} hati dan isi Album.`)
         + bookRow(icon('palu'), 'Nama hotel', 'Tap papan nama di atap, lalu tulis namamu sendiri.')
         + bookRow(icon('pamer'), 'Kartu pamer', 'Gambar hotelmu yang siap dikirim ke teman. Ada di tab Menu.'),
@@ -2081,6 +2143,12 @@
       else if (e.type === 'snap') $('live').textContent = `Ada momen lucu di kamar ${e.roomId}. Tap kameranya.`;
       else if (e.type === 'drama') toast(`Ada kabar soal ${state.drama.a.name} dan ${state.drama.b.name}`, 'kabar');
       else if (e.type === 'nap') toast(`Ada yang ketiduran di ${E.FLOORS[e.floor].name}. Tap untuk menyelimuti.`, 'obrolan');
+      else if (e.type === 'dream') $('live').textContent = `Ada yang bermimpi di kamar ${e.roomId}. Tap gelembungnya.`;
+      else if (e.type === 'level') {
+        if (e.wear || e.title) celebrate({ ...e, kind: 'level' }, BILL_TIME);
+        else toast(`Naik ke Level ${e.level}! +${fmt(e.coins)} koin`, 'kabar');
+        pop($('level'));
+      }
       else if (e.type === 'wave') {
         const text = PLACES[state.place].seen;
         if (E.findCount(state, state.place) < 2) toast(text, 'obrolan'); else $('live').textContent = text; // setelah kenal, cukup terlihat di depan hotel
@@ -2332,7 +2400,11 @@
       save();
     },
     petPart(id) { play('tap'); keepName(); sheet.slot = id; focusSegment(); },
-    petLook(id) { play('tap'); keepName(); petDraft().look[sheet.slot || E.PET_PARTS[0]] = id; render(); pop($('sheet').querySelector('.pet-pic')); },
+    petLook(id, el) {
+      const slot = sheet.slot || E.PET_PARTS[0];
+      if (slot === 'baju' && !E.clothesOpen(state, id)) { attempt({ ok: false, reason: `Baju ${E.clothes(id)[1]} terbuka di Level ${E.clothes(id)[3]}` }, el); return; }
+      play('tap'); keepName(); petDraft().look[slot] = id; render(); pop($('sheet').querySelector('.pet-pic'));
+    },
     petName() { play('tap'); petDraft().name = other(PET_NAMES, $('pet-name').value); $('pet-name').value = petDraft().name; },
     adopt(id, el) {
       const result = E.adoptPet(state, $('pet-name').value, petDraft().look);
@@ -2397,6 +2469,25 @@
       else toast(result.coins ? `Isi celengan ${hotelName(id)}: +${fmt(result.coins)} koin` : `Sampai di ${hotelName(id)}`);
       save();
     },
+    dream(id, el) {
+      const result = E.peekDream(state);
+      if (!attempt(result, el)) return;
+      play('care');
+      floatFrom(el, `${icon('heart')}+${result.hearts}`);
+      celebrate({ kind: 'dream', id: result.id, name: result.name, count: result.count });
+      save();
+    },
+    rainbow(id, el) {
+      const result = E.catchRainbow(state);
+      if (!attempt(result, el)) return;
+      play('coin');
+      floatFrom(el, `${icon('coin')}+${fmt(result.coins)} ${icon('heart')}+${result.hearts}`);
+      render();
+      save();
+    },
+    /** Dari kartu naik level langsung ke lemari baju. */
+    tryWear() { hideParty(); openSheet('kucingku'); sheet.slot = 'baju'; render(); },
+    updateGame() { save(); location.reload(); },
     snap(id, el) {
       const result = E.takePhoto(state);
       if (!attempt(result, el)) return;
@@ -2453,9 +2544,14 @@
       closeSheet();
       if (target && !party) { pointAt(target); focusNext = selectorFor(target); }
     },
+    newsNext() { play('tap'); party.step = (party.step || 0) + 1; render(); $('party').querySelector('.btn').focus({ preventScroll: true }); },
+    news() { play('tap'); closeSheet(); celebrate({ kind: 'news' }); },
     closeParty() {
       // Tap yang terlanjur meluncur saat perayaan muncul tidak langsung menutupnya.
-      if (party && !E.guideCard(state) && Date.now() - party.shownAt >= 350) dismissParty();
+      if (party && !E.guideCard(state) && Date.now() - party.shownAt >= 350) {
+        if (party.kind === 'news') state.news = E.NEWS;
+        dismissParty();
+      }
     },
     tab(id, el) {
       const lock = E.tabLock(state, id === 'lain' ? 'main' : id);
@@ -2669,6 +2765,26 @@
     } else render();
   }
 
+  let hadBow = false;
+  let offered = false;
+  /** Versi baru sudah terpasang di belakang layar; tinggal dibuka ulang. Ditawarkan sekali, sisanya ada di Pengaturan. */
+  function offerUpdate() {
+    if (offered || !window.Offline || !window.Offline.fresh || state.guide || Play.active()) return;
+    offered = true;
+    // Simpanan offline sudah berisi versi baru, jadi catatannya bisa dibaca sebelum halaman dibuka ulang.
+    fetch('js/kabar.js').then((r) => r.text()).then((text) => JSON.parse(text.slice(text.indexOf('= [') + 2, text.lastIndexOf(']') + 1))[0])
+      .then((kabar) => (kabar && Array.isArray(kabar.isi) ? kabar : null)).catch(() => null)
+      .then((kabar) => { parties.unshift({ kind: 'update', at: 0, kabar }); });
+  }
+
+  /** Layar muat memudar setelah hotelnya siap, paling cepat sesudah sempat terbaca. */
+  function hideLoading() {
+    const cover = $('loading');
+    if (!cover) return;
+    cover.style.setProperty('--p', 1);
+    setTimeout(() => { cover.classList.add('done'); setTimeout(() => cover.remove(), 300); }, Math.max(150, 1100 - performance.now()));
+  }
+
   function loop() {
     if (document.hidden) return;
     playMusic();
@@ -2695,6 +2811,10 @@
     idleRooms();
     showEvents(events);
     announceKinds();
+    const bow = E.rainbowReady(state);
+    if (bow && !hadBow) toast('Hujannya reda. Ada pelangi di depan hotel!', 'kabar');
+    hadBow = bow;
+    offerUpdate();
     nextParty();
     if (now - lastSave > 5000) save();
   }
@@ -2708,7 +2828,8 @@
   function start(data) {
     if (state) return; // host boleh memanggil dua kali; permainan hanya dimulai sekali
     const hot = data && data.v ? E.restore(data, Date.now()) : null;
-    state = hot || E.restore(readSave(), Date.now()) || freshState();
+    const saved = readSave();
+    state = hot || E.restore(saved, Date.now()) || freshState();
     patch($('menu'), icon('menu'));
     patch($('help'), icon('buku'));
     dress($('stage'));
@@ -2726,6 +2847,9 @@
     window.addEventListener('resize', () => { pointerKey = ''; }); // sasaran yang terdorong keluar layar digulir lagi
     setInterval(loop, 200);
     trackPointer();
+    hideLoading();
+    if (state.guide) state.news = E.NEWS; // pemain baru: semuanya memang baru
+    else if (state.news < E.NEWS) celebrate({ kind: 'news' });
   }
 
   const host = window.claude && window.claude.hot;

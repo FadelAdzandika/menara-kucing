@@ -214,6 +214,79 @@ b, strong { font-weight: 800; }
 .kid { position: absolute; right: 1px; bottom: 5px; width: 46px; height: 48px; z-index: 2; pointer-events: none; }
 button.kid { pointer-events: auto; }
 .kid .kitten { display: block; width: 44px; height: 46px; margin: auto; }
+#level { position: relative; flex: none; width: 40px; height: 46px; color: var(--tinta); }
+#level .lv { position: absolute; left: 0; top: 0; width: 40px; height: 40px; }
+#level b { position: absolute; left: 0; right: 0; top: 11px; text-align: center; font: 14px/18px Bungee, sans-serif; }
+#level .xp { position: absolute; left: 3px; right: 3px; bottom: 0; height: 6px; background: #0d3f45; border-radius: 3px; overflow: hidden; }
+#level .xp i { display: block; height: 100%; background: var(--kuning, #ffc94a); }
+.lv-big { position: relative; display: inline-block; flex: none; width: 92px; height: 92px; }
+.lv-big .lv { display: block; width: 100%; height: 100%; }
+.lv-big b { position: absolute; inset: 0; display: grid; place-items: center; font: 32px Bungee, sans-serif; color: var(--tinta); }
+.lv-head { display: flex; align-items: center; gap: 14px; }
+.lv-head > div { flex: 1; min-width: 0; }
+.lv-head h3 { margin: 0 0 6px; }
+.lv-head .bar { display: block; }
+.lv-head small { display: block; margin-top: 4px; font-size: 13px; }
+#party [data-key^="news"] .burst { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; }
+#party [data-key="news1"] .burst > .cat { width: 88px; }
+#party [data-key="news3"] .burst { background: linear-gradient(#7cc8ef,#d9f1ff); overflow: hidden; }
+#party [data-key="news3"] .burst .postcard { position: absolute; inset: 34px 0 0; }
+.new-tag { position: absolute; left: 12px; top: 28px; z-index: 1; padding: 3px 10px; background: var(--sirup); color: #fff; font-size: 12px; font-weight: 800; border-radius: 20px; }
+.fresh { margin: 0 20px 12px; padding: 0; list-style: none; text-align: left; font-size: 14px; font-weight: 700; }
+.fresh li { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.fresh .ico { width: 16px; height: 16px; flex: none; color: var(--daun); }
+#party .ver { padding: 2px 20px 8px; font-weight: 800; color: #125749; }
+.sheet-body .fresh { margin: 0 0 4px; }
+.dots { display: flex; justify-content: center; gap: 7px; padding-bottom: 12px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: #b9cfd0; }
+.dots i.on { width: 20px; border-radius: 4px; background: var(--daun); }
+.tiles.wears { grid-template-columns: repeat(auto-fill, minmax(92px,1fr)); }
+.photos.visions { grid-template-columns: repeat(auto-fill, minmax(140px,1fr)); }
+.hud .meter small { overflow: hidden; white-space: nowrap; }
+@media (max-width: 380px) { .hud { gap: 3px; padding-inline: 4px; } .hud #level { width: 38px; } .hud .meter small { font-size: 11px; } .hud .balance { padding-inline: 5px; min-width: 0; } .hud .meter:not(.balance) { gap: 3px; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  #party :is([data-key^="level"],[data-key="update"],[data-key^="dream"],[data-key^="news"],[data-key^="morning"]) .burst { height: 100px; padding-top: 12px; }
+  #party :is([data-key^="level"],[data-key="update"]) .burst > .cat { width: 70px; }
+  #party [data-key^="level"] .lv-big { width: 70px; height: 70px; }
+  #party [data-key="news1"] .burst > .cat { width: 66px; }
+  #party [data-key^="news"] .lv-big { width: 70px; height: 70px; }
+  #party [data-key^="news"] p { padding-block: 4px 8px; }
+  #party [data-key^="news"] .dots { padding-bottom: 8px; }
+  #party .card:is([data-key="update"],[data-key^="news"]) { max-width: 460px; }
+  #party [data-key="update"] p:not(.ver) { display: none; }
+  #party [data-key="update"] .burst { height: 62px; padding-top: 14px; margin-bottom: 6px; }
+  #party [data-key="update"] .burst > .cat { width: 48px; }
+  #party .fresh { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; margin: 0 12px 8px; font-size: 12px; }
+  #party :is([data-key^="dream"],[data-key^="news"]) .burst > .vision { width: 108px; }
+  #party :is([data-key^="level"],[data-key="update"]) p { padding-block: 2px 6px; }
+  #party :is([data-key^="level"],[data-key="update"]) .choices { display: flex; gap: 8px; padding-inline: 12px; }
+  #party .card:is([data-key^="level"],[data-key="update"]) .choices .btn { flex: 1; min-width: 0; margin: 0; padding-inline: 4px; }
+}
+.tile.locked .cat { filter: brightness(0) opacity(.22); }
+.tile.locked b .ico { width: 13px; height: 13px; display: inline-block; vertical-align: -2px; }
+.dream { position: absolute; right: 0; top: 18px; width: 52px; height: 48px; z-index: 2; }
+.dream .puff { display: block; width: 100%; height: 100%; }
+.chapter .puff { width: 44px; height: 40px; }
+.vision { display: block; width: 100%; aspect-ratio: 4/3; border-radius: 12px; overflow: hidden; }
+.shut .vision { display: grid; place-items: center; border: 2px dashed #b3a8d8; background: #ece8fa; color: #7466a8; font: 32px Bungee, sans-serif; }
+#party .burst > .vision { width: 210px; border: 2px solid var(--tinta); }
+.rainbow { position: absolute; left: 42%; bottom: 0; width: 56px; height: 50px; }
+.rainbow .bow { display: block; width: 100%; height: 100%; }
+#app:is([data-tempat="pantai"],[data-tempat="gunung"]) .rainbow { bottom: 22px; }
+@media (prefers-reduced-motion: no-preference) {
+  .dream .puff, .rainbow .bow { animation: tide 1.6s ease-in-out infinite alternate; }
+}
+/* Salju */
+@media (prefers-reduced-motion: no-preference) {
+  .art-snow0, .art-snow1 { animation: meongSnow 4s linear infinite; }
+  .art-snow1 { animation-delay: -2.4s; animation-duration: 5.6s; }
+}
+@keyframes meongSnow {
+  0% { opacity: 0; transform: translate(0,-4px); }
+  22% { opacity: .95; transform: translate(4px,6px); }
+  76% { opacity: .95; transform: translate(-6px,30px); }
+  100% { opacity: 0; transform: translate(-3px,41px); }
+}
 .kid.new::before { content: ""; position: absolute; inset: 4px 2px 0; border-radius: 50%; background: radial-gradient(circle, #fff6c4 35%, #fff6c400 70%); }
 .kid.new .kitten { position: relative; }
 @media (prefers-reduced-motion: no-preference) {
@@ -895,6 +968,9 @@ div.issue { display: flex; align-items: center; gap: 10px; }
 [data-tema="hujan"][data-waktu="malam"] #stage { --sky: #192542; --haze: #394368; --cloud: #617599; }
 [data-tema="hujan"] .art-day, [data-tema="purnama"] .art-sun, [data-tema="purnama"] .art-sky > .art-lit { display: none; }
 [data-tema="purnama"]:not([data-waktu="malam"]) .art-weather-sky { opacity: .76; }
+[data-tema="salju"] #stage { --sky: #9fbfdc; --haze: #e3eef8; --cloud: #f4f9ff; }
+[data-tema="salju"][data-waktu="sore"] #stage { --sky: #a48bb0; --haze: #e8cfd0; }
+[data-tema="salju"][data-waktu="malam"] #stage { --sky: #1c2a4c; --haze: #43507a; --cloud: #7587ad; }
 [data-tema="malas"] .art-clouds { animation-duration: 62s; }
 [data-waktu=malam] .art-nap-sky path { stroke: #fff5c2; }
 .art-fireworks { display: none; }
@@ -910,6 +986,7 @@ div.issue { display: flex; align-items: center; gap: 10px; }
 @keyframes shower { 0% { opacity: 0; } 40%,70% { opacity: .8; } 100% { transform: translate(-12px,36px); opacity: 0; } }
 
 #party [data-key^="morning"] .burst { position: relative; overflow: hidden; background: linear-gradient(#84dacf,#fff2ad); }
+#party [data-key="morningsalju"] .burst { background: linear-gradient(#8fb4d8,#eef6ff); }
 #party [data-key="morninghujan"] .burst { background: linear-gradient(#526b98,#a3d9e5); }
 #party :is([data-key="morningpurnama"],[data-key="morningtahunbaru"]) .burst { background: linear-gradient(#192657,#7260a9); }
 #party [data-key="morningpasar"] .burst { background: linear-gradient(#7cdeeb,#ffde8c); }
@@ -1205,9 +1282,72 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 </style>
 </head>
 <body>
+<div id="loading" role="status" aria-label="Menyiapkan hotel"><style>
+#loading{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#248983,#12575b 74%);color:#fff6df;transition:opacity 250ms;text-align:center;font:700 15px/1.45 "Plus Jakarta Sans",sans-serif}
+#loading.done{opacity:0;pointer-events:none}
+#loading .load-title{font:400 min(13vw,6.8vh,56px)/1 Bungee,sans-serif;letter-spacing:.025em;color:#fff6df;text-shadow:0 4px #25263c;-webkit-text-stroke:4px #25263c;paint-order:stroke fill}
+#loading .load-title span{color:#ffca47;display:block;font-size:1.18em}
+#loading svg{display:block;width:min(78vw,43vh,310px);height:auto;margin:1vh 0 0}
+#loading .tail{transform-origin:194px 157px;animation:meong-tail 1.7s ease-in-out infinite alternate}
+@keyframes meong-tail{to{transform:rotate(16deg)}}
+#loading .fish{position:relative;width:min(61vw,240px);margin:0 0 0 14px}
+#loading .fish:before{content:"";position:absolute;left:-18px;top:-2px;width:29px;height:32px;background:#ffca47;clip-path:polygon(0 0,100% 50%,0 100%,14% 50%)}
+#loading .bar{position:relative;box-sizing:border-box;border:3px solid #25263c;border-radius:50px 70% 70% 50px/100%;height:28px;margin:0;background:#fff6df;overflow:hidden}
+#loading .bar>i{display:block;height:100%;width:calc(var(--p,0)*100%);background:linear-gradient(#ffdc68 35%,#ffb938 36%);transition:width .2s}
+#loading .bar:after{content:"";position:absolute;top:7px;right:15px;width:7px;height:7px;border-radius:50%;background:#25263c}
+#loading #loading-tip{margin:2.5vh 0 0;max-width:min(84vw,365px);min-height:3em}
+@media (orientation:landscape) and (max-height:520px){
+#loading .load-title{font-size:8.5vh}
+#loading .load-title span{display:inline;margin-left:.22em;font-size:1em}
+#loading svg{width:63vh}
+#loading #loading-tip{font-size:clamp(12px,3.6vh,16px);max-width:86vw}
+}
+@media(prefers-reduced-motion:reduce){#loading .tail{animation:none}#loading,#loading .bar>i{transition:none}}
+</style>
+<div class="load-title">MENARA <span>MEONG</span></div>
+<svg viewBox="0 0 280 192" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+<path fill="#104e56" d="M8 170v-55h15V56l-5-6 9-8V15l21 13h23l20-13v27l10 8-5 6v114Z"/>
+<path fill="#42a89d" d="M38 67h13v15H38zm29 0h13v15H67zm-29 31h13v15H38zm29 0h13v15H67z"/>
+<path fill="#ffca47" d="M48 42l6-2 5 3 6-3 5 2-11 9Z"/>
+<path fill="#fff6df" d="M189 4q1 13 13 14-12 1-13 14-1-13-13-14 12-1 13-14M243 40l3 9 9 3-9 3-3 9-3-9-9-3 9-3M19 87l3 7 7 3-7 3-3 7-3-7-7-3 7-3"/>
+<ellipse cx="141" cy="170" rx="129" ry="11" fill="#104e56"/>
+<g stroke="#25263c" stroke-width="5" fill="#ffad45">
+<g class="tail" fill="none"><path d="M188 151Q256 171 242 103" stroke-width="31"/><path d="M188 151Q256 171 242 103" stroke="#ffad45" stroke-width="21"/><path d="M235 111l16-2m-15 16 15 2m-22 11 12 9" stroke="#dc6525" stroke-width="6"/></g>
+<rect x="74" y="98" width="129" height="69" rx="34"/>
+<path fill="#fff6df" d="M98 160q42-86 85 0"/>
+<path fill="#eb5260" d="M94 124q46 14 91 0l-2 16q-44 13-86 0Z"/>
+<circle cx="139" cy="146" r="12" fill="#ffca47"/><path d="M135 148h8m-4 1v6" stroke-width="3"/>
+<path d="M74 80Q65 48 74 25Q91 24 115 45Q136 39 162 43Q182 20 203 19Q213 43 206 75C242 121 204 135 139 135S37 116 74 80Z"/>
+<g stroke="none">
+<path fill="#ff8580" d="M81 67l-1-32 24 17zm93-18 24-20-1 34Z"/>
+<path fill="#dc6525" d="M114 48q9 39 12-2l6-1q8 52 13 0l7 1q2 35 12 0-25-5-50 2M64 94l27 5-25 5m146-12-26 6 27 5"/>
+<path fill="#fff6df" d="M77 119q24 2 39-10 23-16 46 0 17 12 40 10-18 14-63 14t-62-14"/>
+<path fill="#ff8973" d="M82 106a11 5 0 1 0 22 0 11 5 0 1 0-22 0M174 106a11 5 0 1 0 22 0 11 5 0 1 0-22 0"/>
+</g>
+<path d="M94 92q12-17 24 0m42 0q12-17 24 0M77 104l-29-6m31 15-29 6m152-15 29-6m-31 15 29 6" fill="none"/>
+<path d="M124 109q15 4 30 0-15 36-30 0Z" fill="#ff8085" stroke-width="3"/>
+<path d="M132 101q7-5 14 0-7 10-14 0" fill="#9b4544" stroke="none"/>
+<g fill="#fff6df"><rect x="79" y="148" width="40" height="25" rx="12"/><rect x="161" y="148" width="40" height="25" rx="12"/></g>
+<path d="M94 165v6m10-6v6m72-6v6m10-6v6" stroke-width="3"/>
+</g></svg>
+<div class="fish"><div class="bar"><i></i></div></div>
+<p id="loading-tip"></p></div>
+<script>
+  // Layar muat tampil sebelum berkas lain dibaca. ui.js menutupnya; kalau gagal dimuat, layar ini pergi sendiri.
+  function muat(p) { document.getElementById('loading').style.setProperty('--p', p); }
+  document.getElementById('loading-tip').textContent = [
+    'Tamu yang bahagia membayar lebih banyak.', 'Gelembung bulan berarti ada yang sedang bermimpi. Intip, yuk.',
+    'Kucing di hotel yang ditinggal tetap aman dan kenyang.', 'Naik level kadang memberi baju baru untuk Kucingku.',
+    'Sedang membangunkan resepsionis. Dia kucing, jadi agak lama.', 'Terlewat sesuatu? Tenang, nanti ada lagi.',
+    'Hari Hujan? Tunggu sorenya, ada pelangi.', 'Menghitung kardus kosong. Semuanya terisi kucing.',
+  ][Math.floor(Math.random() * 8)];
+  setTimeout(function () { var el = document.getElementById('loading'); if (el) el.remove(); }, 8000);
+  muat(0.15);
+</script>
 <div id="app">
   <h1 class="sr">Menara Meong</h1>
   <header class="hud" id="hud">
+    <button id="level" data-act="sheet" data-id="level"></button>
     <div class="meter balance">
       <div id="coins"></div>
       <small id="clock" aria-live="off">
@@ -1256,13 +1396,16 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
   <div id="party" role="dialog" aria-modal="true" aria-labelledby="party-title" data-act="closeParty" hidden></div>
   <div id="fx" aria-hidden="true"></div>
 </div>
-<noscript>Game ini butuh JavaScript supaya kucingnya bisa bergerak.</noscript>
+<noscript><style>#loading { display: none !important; }</style>Game ini butuh JavaScript supaya kucingnya bisa bergerak.</noscript>
 <script src="js/engine.js"></script>
 <script src="js/stories.js"></script>
 <script src="js/art.js"></script>
+<script>muat(0.55)</script>
+<script src="js/kabar.js"></script>
 <script src="js/music.js"></script>
 <script src="js/games.js"></script>
 <script src="js/play.js"></script>
+<script>muat(0.75)</script>
 <script src="js/ui.js"></script>
 <script src="js/offline.js"></script>
 </body>
