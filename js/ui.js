@@ -233,7 +233,7 @@
     patch($('coins'), `${icon('coin')}<div><span class="sr">Koin</span><span class="num">${fmtShort(state.coins)}</span></div>`);
     const goal = E.nextGoal(state);
     const count = goal ? `${fmtShort(state.hearts)}<i>/${fmt(goal.at)}</i>` : fmtShort(state.hearts);
-    const hint = !goal ? 'Semua terbuka' : goal.kind === 'floor' ? `buka lantai ${goal.floor}` : 'buka kucing baru';
+    const hint = !goal ? 'Semua terbuka' : goal.kind === 'floor' ? `buka lantai ${goal.floor}` : goal.kind === 'branch' ? 'buka pantai' : 'buka kucing baru';
     patch($('hearts'), `${icon('heart')}<div><span class="sr">Hati</span><span class="num">${count}</span><small>${hint}</small></div>`);
   }
 
@@ -437,7 +437,7 @@
     return patch($('banner'), `<div class="event ${e.kind}${isSpot('kejadian') ? ' top' : ''}" data-key="${e.kind}">${inside}${time}</div>`);
   }
 
-  const branchNew = () => E.branchOpen(state) && !state.other;
+  const branchNew = () => E.branchReady(state);
   const TABS = [['bangun', 'Bangun'], ['staf', 'Staf'], ['album', 'Album'], ['misi', 'Misi'], ['lain', 'Menu']];
   const MENU_PAGES = ['kamarhias', 'cabang']; // halaman yang dibuka dari tab Menu, jadi tabnya tetap menyala
   const activeTab = () => sheet && (MENU_PAGES.includes(sheet.kind) ? 'lain' : sheet.kind);
@@ -754,10 +754,10 @@
         const on = beach === here;
         const jar = Math.floor(state.jar);
         const left = on || !state.other ? '' : `<button class="jar-btn${jar ? '' : ' empty'}" data-act="jar"${jar ? '' : ' aria-disabled="true"'}>${art('jar', 'jar', jar ? 1 : '')}<span><b>${fmt(jar)} koin</b><small>${jar ? 'Tap untuk ambil' : 'Celengan kosong'}</small></span></button>`;
-        const text = on ? '<p class="here">Kamu di sini</p>' : state.other ? '' : '<p>Hotel kedua di tepi laut. Tamunya baru, koin dan hatinya jadi satu.</p>';
-        return `<section class="branch${on ? ' on' : ''}" data-key="${beach ? 'pantai' : 'kota'}">${art('view', 'branch', beach ? 'pantai' : 'kota')}<h3>${hotelName(beach)}</h3><div class="foot">${text}${left}${on ? '' : `<button class="btn" data-act="visit">${state.other ? 'Kunjungi' : 'Buka gratis'}</button>`}</div></section>`;
+        const text = on ? '<p class="here">Kamu di sini</p>' : state.other ? '' : `<ul class="needs">${E.branchNeeds(state).map((n) => `<li${n.ok ? ' class="ok"' : ''}>${icon(n.ok ? 'centang' : 'kunci')}<span>${n.id === 'floors' ? 'Lantai Hotel Kota' : 'Hati terkumpul'}</span><b>${fmt(n.have)}/${fmt(n.need)}</b></li>`).join('')}</ul>`;
+        return `<section class="branch${on ? ' on' : ''}" data-key="${beach ? 'pantai' : 'kota'}">${art('view', 'branch', beach ? 'pantai' : 'kota')}<h3>${hotelName(beach)}</h3><div class="foot">${text}${left}${on ? '' : state.other ? '<button class="btn" data-act="visit">Kunjungi</button>' : buyButton('visit', '', 'Buka cabang', E.BEACH.cost, E.branchOpen(state) ? '' : 'Lengkapi syaratnya dulu')}</div></section>`;
       };
-      return ['Pindah hotel', `<p class="note">Hotel yang ditinggal berhenti sebentar. Kucingnya aman, dan celengannya terus terisi.</p>${row(false)}${row(true)}`, TO_MENU];
+      return ['Pindah hotel', `<p class="note">${state.other ? 'Hotel yang ditinggal berhenti sebentar. Kucingnya aman, dan celengannya terus terisi.' : `Hotel kedua di tepi laut dengan tamu baru. Biayanya ${fmt(E.BEACH.cost)} koin, dibayar sekali.`}</p>${row(false)}${row(true)}`, TO_MENU];
     },
 
     kamarhias() {
@@ -812,7 +812,7 @@
 
     menu() {
       return ['Pengaturan', `<div class="row"><div class="body"><b>Buku Panduan</b><span>Semua penjelasan, dari dasar sampai fitur lanjutan</span></div><button class="btn" data-act="book">Buka buku</button></div>
-        <div class="row"><div class="body"><b>Musik</b><span>${state.music ? 'Lagunya ikut pagi, siang, sore, dan malam' : 'Sedang mati'}</span></div><button class="btn plain" data-act="music">${state.music ? 'Matikan musik' : 'Nyalakan musik'}</button></div>
+        <div class="row"><div class="body"><b>Musik</b><span>${state.music ? 'Lagunya ikut waktu dan tempat' : 'Sedang mati'}</span></div><button class="btn plain" data-act="music">${state.music ? 'Matikan musik' : 'Nyalakan musik'}</button></div>
         <div class="row"><div class="body"><b>Efek suara</b><span>${state.mute ? 'Sedang mati' : 'Sedang menyala'}</span></div><button class="btn plain" data-act="mute">${state.mute ? 'Nyalakan efek' : 'Matikan efek'}</button></div>
         <div class="row"><div class="body"><b>Tips saat main</b><span>${state.tips ? 'Kartu singkat saat ada hal baru' : 'Sedang mati'}</span></div><button class="btn plain" data-act="tips">${state.tips ? 'Matikan tips' : 'Nyalakan tips'}</button></div>
         <div class="row"><div class="body"><b>Panduan awal</b><span>Mulai dari nol, semua tips juga muncul lagi. Hotelmu tetap aman.</span></div><button class="btn plain" data-act="replay">Ulangi panduan</button></div>
@@ -857,12 +857,19 @@
     return ALBUM[id].count().replace(/^(\d+) dari (\d+).*$/, '$1/$2');
   }
   const hotelName = (beach) => (beach ? E.BEACH.name : 'Hotel Kota');
+  const BRANCH_TEASE = 3; // mulai lantai ini cabangnya terlihat sebagai tujuan, lengkap dengan syaratnya
+  /** Yang masih kurang untuk membuka cabang, paling awal dulu. */
+  function branchNext() {
+    const miss = E.branchNeeds(state).find((n) => !n.ok);
+    if (miss) return miss.id === 'floors' ? `Butuh ${miss.need} lantai` : `Kurang ${fmt(miss.need - miss.have)} hati`;
+    return state.coins < E.BEACH.cost ? `Kurang ${fmt(E.BEACH.cost - state.coins)} koin` : 'Siap dibuka!';
+  }
   function branchCard() {
-    if (!state.other && !E.branchOpen(state)) return '';
+    if (!state.other && E.grown(state) < BRANCH_TEASE) return '';
     const to = !E.atBeach(state);
     const jar = Math.floor(state.jar);
-    const text = !state.other ? 'Baru! Buka gratis' : jar ? `Celengan ${fmt(jar)} koin` : 'Pindah hotel';
-    return `<section class="menu-part" data-key="cabang"><button class="big-card go-branch${state.other ? '' : ' ready'}" data-act="sheet" data-id="cabang">${art('view', 'branch', to ? 'pantai' : 'kota')}<b>${hotelName(to)}</b><small>${text}</small>${icon('kanan')}</button></section>`;
+    const text = !state.other ? branchNext() : jar ? `Celengan ${fmt(jar)} koin` : 'Pindah hotel';
+    return `<section class="menu-part" data-key="cabang"><button class="big-card go-branch${branchNew() ? ' ready' : ''}" data-act="sheet" data-id="cabang">${art('view', 'branch', to ? 'pantai' : 'kota')}<b>${hotelName(to)}</b><small>${text}</small>${icon('kanan')}</button></section>`;
   }
   function boxCard() {
     const ready = E.boxReady(state);
@@ -1280,7 +1287,8 @@
     pantai: {
       title: 'Cabang Pantai',
       art: () => art('jar', 'jar', 1),
-      body: () => `<p>Hotel kedua di tepi laut. Terbuka gratis setelah Hotel Kota punya ${E.BEACH.from} lantai.</p>`
+      body: () => `<p>Hotel kedua di tepi laut. Dibayar sekali, lalu milikmu selamanya.</p>`
+        + bookRow(icon('kunci'), 'Syarat membuka', `Hotel Kota ${E.BEACH.from} lantai dan ${fmt(E.BEACH.hearts)} hati. Hatinya tidak dipotong.`, price(E.BEACH.cost))
         + bookRow(icon('lain'), 'Pindah hotel', 'Buka tab Menu, lalu tap kartu hotelnya. Bisa kapan saja.')
         + bookRow(art('jar', 'jar', 1), 'Celengan', `Hotel yang ditinggal terus menabung, paling banyak setara ${E.OFFLINE_CAP / 3600} jam. Ambil di halaman yang sama, atau otomatis saat kamu datang.`)
         + bookRow(art('loot', 'find', 'kerang'), 'Titipan ombak', `Harta terdampar di pasir selama ${E.WAVE.time} detik. Tap untuk mengambil. Terlewat? Nanti ada lagi.`)
@@ -1859,7 +1867,9 @@
   function tune() {
     if (Play.active()) return 'pesta';
     const fest = E.festId(state);
-    return fest ? (fest === 'piyama' ? 'malam' : 'pesta') : E.clock(state).phase;
+    if (fest) return fest === 'piyama' ? 'malam' : 'pesta';
+    const { phase } = E.clock(state);
+    return E.atBeach(state) ? (phase === 'malam' ? 'pantaimalam' : 'pantai') : phase;
   }
   /** Dipanggil tiap putaran. Musik mengecil saat ada kartu atau lembar yang dibaca. */
   function playMusic() {
@@ -2156,6 +2166,7 @@
       const result = E.visit(state);
       if (!attempt(result, el)) return;
       play('build');
+      if (band) band.update(null); // lagu hotel lama memudar, lagu hotel ini langsung mulai
       selected = null;
       tip = null;
       closeSheet();

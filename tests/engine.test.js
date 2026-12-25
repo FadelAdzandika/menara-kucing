@@ -2205,16 +2205,38 @@ function seaside(extra = {}) {
 test('pantai: terbuka setelah lima lantai, dan kunjungan pertama membuka hotelnya', () => {
   const small = hotel(4);
   assert.equal(E.branchOpen(small), false);
+  const before = small.coins;
   assert.match(E.visit(small).reason, /5 lantai/);
+  assert.equal(small.coins, before, 'yang ditolak tidak membayar');
   assert.equal(small.place, 'kota');
   const s = hotel(5);
   const coins = s.coins;
   const r = E.visit(s);
   assert.deepEqual([r.ok, r.first, r.place, r.coins], [true, true, 'pantai', 0]);
-  assert.equal(s.coins, coins, 'membuka cabang gratis');
+  assert.equal(s.coins, coins - E.BEACH.cost, 'dibayar koin');
+  assert.equal(s.hearts, 5000, 'hati tidak dipotong');
   assert.deepEqual([s.floors, s.rooms.length, s.rooms[0].beach], [1, 2, true]);
   assert.equal(E.visit(s).first, false);
   assert.deepEqual([s.place, s.floors, s.rooms.length, s.rooms[0].beach], ['kota', 5, 10, undefined]);
+});
+
+test('pantai: syarat dan bayaran diperiksa, dan hanya dibayar sekali', () => {
+  const s = hotel(5, { hearts: E.BEACH.hearts - 1 });
+  assert.deepEqual(E.branchNeeds(s).map((n) => n.ok), [true, false]);
+  assert.equal(E.nextGoal(s).kind, 'branch');
+  assert.match(E.visit(s).reason, /1 hati/);
+  s.hearts++;
+  s.coins = E.BEACH.cost - 1;
+  assert.deepEqual([E.branchOpen(s), E.branchReady(s)], [true, false]);
+  assert.match(E.visit(s).reason, /1 koin/);
+  assert.deepEqual([s.place, s.other, s.coins], ['kota', null, E.BEACH.cost - 1]);
+  s.coins++;
+  assert.equal(E.branchReady(s), true);
+  assert.ok(E.visit(s).first);
+  assert.equal(s.coins, 0);
+  assert.ok(E.visit(s).ok && E.visit(s).ok, 'pindah berikutnya gratis');
+  assert.equal(E.branchReady(s), false);
+  assert.ok(reload(Object.assign(s, { hearts: 0 })).other, 'cabang yang sudah dibuka tidak terkunci lagi');
 });
 
 test('pantai: hotel yang ditinggal dibekukan dan kembali persis seperti semula', () => {

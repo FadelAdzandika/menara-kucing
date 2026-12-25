@@ -17,13 +17,13 @@ Diperbarui 23 Desember 2026.
    - Tema dan musim dihitung dari hari, jadi tidak disimpan. Hari untuk keduanya berganti jam 7 pagi (`shiftDay`)
    - Album sekarang daftar isi. Bagian baru cukup ditambah di `ALBUM` pada `js/ui.js`
 4. Selesai: kartu pos. Langganan akrab liburan sendiri dan pemain cukup tap amplopnya (`TRIP`, `POSTCARDS`)
-5. Selesai: musik latar (`js/music.js`), empat lagu orisinal mengikuti waktu hari. Not ditulis sebagai angka di `SONGS`; saklarnya terpisah dari efek suara
+5. Selesai: musik latar (`js/music.js`), empat lagu orisinal mengikuti waktu hari, ditambah lagu pesta dan dua lagu Cabang Pantai (`pantai`, `pantaimalam`: `uke` = petikan ukulele, `surf` = ombak pelan). Lagunya dipilih `tune()` di ui.js. Not ditulis sebagai angka di `SONGS`; saklarnya terpisah dari efek suara
    - Selesai: animasi kucing (`idleRooms`, `reactCat`, `leaveRoom` di `js/ui.js`, gerak berulang di CSS). Hanya transform dan opacity; kelas `art-still` tetap diam
    - Selesai: tamu di lobi lebih sabar (`PATIENCE`, `FULL_PATIENCE` di `js/engine.js`)
    - Selesai: kucing ketiduran (`NAPS`, `tuckIn`) dan kucing tetangga Pak Kumis (`NEIGHBOR`, `greetNeighbor`). Keduanya hanya muncul di kolom fasilitas supaya tidak menutupi kamar; teksnya di `js/stories.js`
    - Selesai: pesta di hari tanpa tema (`FESTS`, `festOffer`, `throwFest`) dan drama antarlangganan (`DRAMAS`, `readDrama`, `endDrama`; ceritanya di `dramas` pada `js/stories.js`)
    - Selesai: minigame di tab Main (`GAMES`, `finishGame` di engine; aturan di `js/games.js`, layar di `js/play.js`). Tiga permainan pertama tiap hari dibayar
-   - Selesai: Cabang Pantai (`BEACH`, `visit`, `emptyJar`, `pickWave` di engine). Hotel yang dikunjungi selalu ada di `s.rooms`, `s.floors`, dst.; yang ditinggal dibekukan di `s.other`. Syarat "terbuka di lantai sekian" wajib memakai `grown(s)`, bukan `s.floors`. Di simpanan, Hotel Kota tetap di tempat lamanya dan cabangnya di `beach`
+   - Selesai: Cabang Pantai (`BEACH`, `visit`, `emptyJar`, `pickWave` di engine). Membukanya butuh 5 lantai Hotel Kota dan 400 hati (tidak dipotong), lalu dibayar 20.000 koin sekali (`branchNeeds`, `branchOpen`, `branchReady`); cabang yang sudah terbuka di simpanan lama tidak membayar lagi. Hotel yang dikunjungi selalu ada di `s.rooms`, `s.floors`, dst.; yang ditinggal dibekukan di `s.other`. Syarat "terbuka di lantai sekian" wajib memakai `grown(s)`, bukan `s.floors`. Di simpanan, Hotel Kota tetap di tempat lamanya dan cabangnya di `beach`
 6. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
 7. Nama hotel sendiri (tap papan nama)
 8. Kucingku sendiri: nama, bentuk, dan warna; langsung jadi langganan
