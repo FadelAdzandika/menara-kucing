@@ -53,6 +53,19 @@
     Z: { chords: [1, 4, 5, 1], tune: ['5 . . 3 . 1 . .', "6 . . 1' . 6 . .", '5 . . 4 . 2 . .', '1 . . . . . . .'] },
     B: { chords: [6, 4, 2, 5], tune: ["1' . . 6 . 3 . .", '6 . . 4 . . . .', '4 . 3 . 2 . 4 .', '5 . . . 2 . . .'] },
   };
+  // Lagu Cabang Gunung: iringannya denting kotak musik (bell).
+  SONGS.gunung = {
+    key: 62, beat: 0.29, comp: [1, 2, 4, 5], shaker: false, seventh: false, bell: true,
+    A: { chords: [1, 6, 4, 5], tune: ['5 . 3 5 . 1', "6 . 5 3 . .", "4 . 6 1' . 6", '5 . . 2 . .'] },
+    Z: { chords: [1, 4, 5, 1], tune: ['5 . 3 5 . 1', "6 . 1' 6 . 4", '3 . 2 4 . 7,', '1 . . . . .'] },
+    B: { chords: [4, 1, 2, 5], tune: ["1' . 6 4 . 6", '5 . 1 3 . .', '2 . 4 6 . 4', '5 . 7 5 . .'] },
+  };
+  SONGS.gunungmalam = {
+    key: 57, beat: 0.42, comp: [2, 4], shaker: false, seventh: true, bell: true,
+    A: { chords: [1, 3, 4, 1], tune: ['3 . . 5 . .', '7 . . 5 . .', '6 . 4 . . .', '3 . . . . .'] },
+    Z: { chords: [6, 4, 5, 1], tune: ["1' . . 6 . .", '4 . . 6 . .', '5 . 2 . . .', '1 . . . . .'] },
+    B: { chords: [4, 3, 2, 5], tune: ["6 . . 1' . .", '5 . . . 3 .', '4 . . 2 . .', '5 . . . . .'] },
+  };
   const FORM = ['A', 'Z', 'B', 'Z', '-']; // '-' = iringan saja, supaya telinga sempat istirahat
   const BARS = FORM.length * 4;
 
@@ -82,7 +95,7 @@
     if (tokens.length === 8) notes.push({ voice: 'bass', at: 4 * song.beat, hz: hertz(low + (root === 7 ? 6 : 7)), len: song.beat * 3 });
     const chord = song.seventh ? [2, 4, 6] : [0, 2, 4];
     song.comp.forEach((i) => chord.forEach((step, k) => {
-      notes.push({ voice: song.uke ? 'uke' : 'chord', at: i * song.beat + (song.uke ? k * 0.018 : 0), // senar dipetik bergantian
+      notes.push({ voice: song.uke ? 'uke' : song.bell ? 'bell' : 'chord', at: i * song.beat + (song.uke ? k * 0.018 : 0), // senar dipetik bergantian
         hz: hertz(pitch(song.key, root + step) - (root > 4 ? 12 : 0)), len: song.beat * 1.8 });
     }));
     if (song.shaker) for (let i = 0; i < tokens.length; i++) notes.push({ voice: i % 4 === 2 ? 'tock' : 'tick', at: i * song.beat, hz: 0, len: 0.05 });
@@ -90,7 +103,7 @@
     return { length: tokens.length * song.beat, notes };
   }
 
-  const LEVEL = { tune: 0.065, bass: 0.075, chord: 0.018, uke: 0.03, surf: 0.022, tick: 0.007, tock: 0.016 };
+  const LEVEL = { tune: 0.065, bass: 0.075, chord: 0.018, uke: 0.03, bell: 0.016, surf: 0.022, tick: 0.007, tock: 0.016 };
   const AHEAD = 0.7; // detik yang dijadwalkan di muka; panggilan update tiap 0,2 detik
 
   /** Pemutar di atas satu AudioContext. Panggil update(mood, volume) berkala; mood null = berhenti pelan-pelan. */
@@ -146,7 +159,10 @@
       const t = start + at;
       if (voice === 'surf') wave(t, len);
       else if (voice === 'uke') tone('triangle', hz, t, 0.42, LEVEL.uke, 0.005);
-      else if (voice === 'tick' || voice === 'tock') {
+      else if (voice === 'bell') { // kotak musik: satu oktaf di atas, padam pelan
+        tone('sine', hz * 2, t, 0.8, LEVEL.bell, 0.004);
+        tone('sine', hz * 4, t, 0.18, LEVEL.bell * 0.3, 0.003);
+      } else if (voice === 'tick' || voice === 'tock') {
         const hiss = ctx.createBufferSource();
         hiss.buffer = noise;
         sound(hiss, t, len, LEVEL[voice], 0.004);
