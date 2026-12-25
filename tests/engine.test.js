@@ -1319,7 +1319,9 @@ test('langganan datang lagi dengan identitas yang sama dan tidak pernah dobel', 
 
 test('nama cukup walau hotel, lobi, dan langganan penuh', () => {
   assert.equal(new Set(E.CAT_NAMES).size, E.CAT_NAMES.length);
-  assert.ok(E.CAT_NAMES.length > 2 * E.MAX_FLOORS + E.MAX_QUEUE + E.MAX_REGULARS + 5);
+  // Semua hotel penuh, semua antrean penuh, dan semua langganan sedang di luar: masih harus ada nama tersisa.
+  const floors = E.MAX_FLOORS + Object.values(E.BRANCHES).reduce((n, b) => n + b.floors.length, 0);
+  assert.ok(E.CAT_NAMES.length > 2 * floors + E.MAX_QUEUE * (1 + Object.keys(E.BRANCHES).length) + E.MAX_REGULARS);
 });
 
 // ---------------------------------------------------------------- Dekorasi kamar

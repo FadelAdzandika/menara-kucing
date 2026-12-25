@@ -416,7 +416,7 @@ button.kid { pointer-events: auto; }
 .quick .art > * { width: 42px; height: 42px; }
 .quick .art > .cat > svg { height: 100%; }
 .quick .art > .mini { width: 54px; height: 44px; border-radius: 8px; overflow: hidden; }
-.quick b { display: grid; place-items: center; flex: 1; }
+.quick b { display: grid; place-items: center; flex: 1; width: 100%; line-height: 1.2; overflow-wrap: anywhere; }
 .menu-part .play-row { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 5px; }
 .menu-part .play-card { font-size: 12px; }
 .play-cuci { --cover: #8fd3f5; --paper: #dff3fd; }
@@ -760,6 +760,7 @@ button.kid { pointer-events: auto; }
 .seg { position: sticky; top: 0; z-index: 2; display: flex; background: var(--mati); border: 2px solid var(--tinta); border-radius: 9px; margin: 0 0 10px; }
 .seg button { flex: 1; min-height: 44px; font-weight: 700; font-size: 14px; border-radius: 6px; }
 .seg button[aria-pressed="true"] { background: var(--tinta); color: #fff; }
+.seg [data-act="petWho"] { min-width: 0; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seg .ico { width: 15px; height: 15px; margin-left: 5px; }
 .tapak, .big[data-key="tapak"] { color: var(--sirup); }
 .paws .tapak { color: inherit; }

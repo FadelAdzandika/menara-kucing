@@ -162,7 +162,7 @@
     end.innerHTML = now.end(now.s.score);
     end.hidden = false;
     now.done = true;
-    now.shownAt = Date.now();
+    now.shownAt = performance.now();
     end.querySelector('button').focus({ preventScroll: true });
   }
 
@@ -195,7 +195,7 @@
     if (!el) return;
     event.stopPropagation();
     // Tap terakhir permainan tidak langsung menekan tombol yang baru muncul.
-    if (now.done && el.dataset.g !== 'close' && Date.now() - now.shownAt < 400) return;
+    if (now.done && el.dataset.g !== 'close' && performance.now() - now.shownAt < 400) return;
     if (el.dataset.g === 'go') { go(); return; }
     now.sound('tap');
     if (el.dataset.g === 'how') { teach(); now.box.querySelector('[data-g="go"]').focus({ preventScroll: true }); return; }
