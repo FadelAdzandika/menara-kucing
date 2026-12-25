@@ -226,18 +226,25 @@ b, strong { font-weight: 800; }
 .drama.shut .ico { grid-row: span 2; width: 34px; height: 34px; }
 /* ---------- Minigame ---------- */
 .record { font-weight: 700; color: var(--daun); }
-#game { position: absolute; inset: 0; z-index: 29; display: flex; flex-direction: column; background: var(--tosca); color: #fff; padding: 8px 0 env(safe-area-inset-bottom); }
+#game { position: absolute; inset: 0; z-index: 29; display: flex; flex-direction: column; background: var(--tosca); color: #fff; padding: max(8px, env(safe-area-inset-top)) 0 env(safe-area-inset-bottom); }
 #game[hidden] { display: none; }
-.g-head { display: flex; align-items: center; gap: 10px; padding: 0 8px 6px 16px; }
-.g-head b { flex: 1; font: 400 17px/1.1 var(--display); }
-.g-head .icon-btn { color: #fff; }
-.g-score { font: 400 28px/1 var(--display); color: var(--kunyit); }
+#game[data-game="menara"] { --cover: #ffcc63; --paper: #fff0bf; }
+#game[data-game="ikan"] { --cover: #67d5cb; --paper: #d6f8ee; }
+#game[data-game="lift"] { --cover: #ffa69d; --paper: #ffe1d7; }
+.g-head { display: flex; align-items: center; gap: 8px; padding: 0 6px 6px 14px; }
+.g-title { position: relative; flex: 1; }
+.g-title b { display: block; font: 400 16px/1.2 var(--display); text-wrap: balance; }
+.g-head .icon-btn { color: #fff; flex: none; }
+.g-head .icon-btn:focus-visible { outline-color: var(--kunyit); outline-offset: -3px; }
+.g-score { font: 400 25px/1 var(--display); color: var(--kunyit); }
+.g-round { font-weight: 800; background: #0d4447; border-radius: 16px; padding: 4px 9px; }
+.g-lives:empty { display: none; }
 .g-bar { height: 8px; background: #0d4447; }
 .g-bar i { display: block; height: 100%; background: var(--kunyit); transform-origin: left; }
 .g-lives { display: flex; }
 .g-lives .ico { width: 22px; height: 22px; }
 .g-bar[hidden] { display: none; }
-.g-area { position: relative; touch-action: none; flex: 1; min-height: 0; overflow: hidden; }
+.g-area { position: relative; touch-action: none; flex: 1; min-height: 0; overflow: hidden; background: radial-gradient(circle,#ffffff24 1.5px,transparent 2px) center/16px 16px, #10494e; }
 .g-field { position: absolute; left: 50%; top: 50%; width: 300px; height: 380px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; outline-offset: -4px; }
 .g-back, .g-items { position: absolute; inset: 0; }
 .g-back svg, .g-item svg { display: block; width: 100%; height: auto; overflow: visible; pointer-events: none; }
@@ -245,16 +252,61 @@ b, strong { font-weight: 800; }
 .g-item { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 100%; }
 .g-front { z-index: 2; pointer-events: none; }
 .g-item .art-zzz { display: none; }
-.g-say { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); opacity: 0; font: 400 20px/1.1 var(--display); color: #fff; background: var(--tinta); padding: 7px 14px; border-radius: 10px; white-space: nowrap; pointer-events: none; z-index: 3; }
+#game:not([data-game=lift]) .g-items { overflow: hidden; }
+.g-back { overflow: hidden; box-shadow: 0 0 0 3px var(--tinta); }
+.g-say { position: absolute; left: 50%; top: 50%; translate: 0 -50%; transform: translateX(-50%); opacity: 0; display: grid; place-items: center; width: 100%; min-height: 44px; text-align: center; font: 400 15px/1.15 var(--display); color: var(--kunyit); background: var(--tosca); pointer-events: none; }
+@media (min-width: 700px) and (max-height: 560px) {
+  .g-say { left: 65%; width: max-content; background: transparent; }
+}
 .g-hint { text-align: center; font-weight: 700; padding: 10px 16px 14px; }
-.g-end { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(13,40,52,.62); padding: 20px; z-index: 4; }
-.g-end[hidden] { display: none; }
-.g-end .card { display: grid; justify-items: center; gap: 8px; width: 100%; max-width: 290px; padding: 32px 18px 22px; background: repeating-linear-gradient(90deg,var(--sirup) 0 22px,#fff 22px 44px) top center / 100% 12px no-repeat, var(--kertas-dingin); color: var(--tinta); border: 3px solid var(--tinta); border-radius: 14px; box-shadow: 0 5px var(--tinta); text-align: center; }
+#game.waiting .g-hint, .g-area:has(.g-end:not([hidden])) + .g-hint { visibility: hidden; }
+.g-start, .g-end { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(13,40,52,.58); padding: 12px; z-index: 3; }
+.g-start { cursor: pointer; }
+.g-start[hidden], .g-round[hidden], .g-end[hidden] { display: none; }
+.g-ready, .g-end .card { display: grid; justify-items: center; width: 100%; max-width: 302px; color: var(--tinta); border: 3px solid var(--tinta); border-radius: 18px; box-shadow: 0 5px var(--tinta); text-align: center; overflow: hidden; }
+.g-ready { gap: 18px; padding-bottom: 22px; background: var(--paper); }
+.g-ready .art { width: 100%; padding: 16px; background: radial-gradient(circle,#ffffff66 2px,transparent 2.5px) center/16px 16px,var(--cover); border-bottom: 2px solid var(--tinta); }
+.g-ready svg { width: 108px; height: 108px; }
+.g-ready b { font-size: 18px; max-width: 230px; text-wrap: balance; }
+.g-ready .g-go { width: 80%; flex-direction: row; gap: 10px; font-size: 16px; border: 2px solid var(--tinta); }
+.g-go::before { content: ""; border-left: 10px solid; border-block: 6px solid transparent; }
+.g-start:active .g-go { transform: translateY(2px); }
+.g-field:focus-visible + .g-start .g-go { outline: 3px solid var(--tosca); outline-offset: 3px; }
+#game.waiting[data-game="lift"] .g-items { visibility: hidden; }
+.g-points { display: grid; justify-items: end; }
+.g-best { font-size: 13px; font-weight: 700; }
+.g-end { z-index: 4; }
+.g-end .card { gap: 14px; padding: 24px 18px 18px; background: repeating-linear-gradient(90deg,var(--cover) 0 22px,#fff 22px 44px) top center / 100% 12px no-repeat, var(--kertas-dingin); }
+.g-cheer { position: relative; isolation: isolate; width: 92px; height: 92px; }
+.g-cheer svg { width: 100%; height: 100%; }
+.g-cheer::before { content: ""; position: absolute; inset: 4px; background: var(--paper); border-radius: 50%; z-index: -1; }
+.g-end .record .g-cheer::before { inset: -12px; background: repeating-conic-gradient(#ffcf56 0deg 12deg,#fff0bf 12deg 24deg); }
+.g-end .record .g-cheer::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 10px; border-radius: 2px; transform: rotate(25deg); box-shadow: -72px 4px var(--sirup), -52px 50px var(--kunyit), 52px -54px var(--kunyit), 66px -18px var(--tosca-muda), 72px 3px var(--sirup), -70px 32px var(--tosca-muda); }
+.g-result { display: grid; gap: 8px; justify-items: center; text-wrap: balance; }
 .g-end h2 { font: 400 22px/1.15 var(--display); }
-.g-end .total { font: 400 44px/1 var(--display); color: var(--sirup); }
+.g-end .total { font: 400 42px/1 var(--display); color: var(--sirup-tua); }
 .g-end .total small { font: 700 15px var(--isi); color: var(--tinta-lembut); }
-.g-end .gain { font-weight: 800; color: #125749; }
-.g-end .btn { min-width: 180px; }
+.g-end .gain { padding: 7px 14px; border-radius: 12px; background: var(--tosca-pucat); font-weight: 800; color: #125749; }
+.g-end .gain .ico + .ico { margin-left: 12px; }
+.g-left { color: var(--tinta-lembut); font-weight: 700; font-size: 13px; }
+.g-choices { display: grid; gap: 8px; width: 100%; }
+@media (max-height: 560px) {
+  #game { padding-top: env(safe-area-inset-top); }
+  .g-head { padding-bottom: 0; }
+  .g-score { font-size: 21px; }
+  .g-hint { display: none; }
+  .g-bar { height: 5px; }
+  .g-end .card { grid-template-columns: 20% 1fr 26%; align-items: center; max-width: 456px; gap: 8px; padding: 28px 12px 18px; }
+  .g-cheer { width: 64px; height: 64px; }
+  .g-end .record .g-cheer::after { display: none; }
+  .g-result { font-size: 13px; }
+  .g-end h2 { font-size: 18px; }
+  .g-end .total { font-size: 32px; }
+  .g-end .gain, .g-choices .btn { padding-inline: 6px; }
+  .g-ready { gap: 12px; padding-bottom: 14px; }
+  .g-ready .art { padding: 8px; }
+  .g-ready svg { width: 76px; height: 76px; }
+}
 .street { display: block; height: 26px; margin: 0 -10px; }
 
 /* ---------- Kejadian, toast, efek ---------- */

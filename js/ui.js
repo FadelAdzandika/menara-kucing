@@ -2023,16 +2023,18 @@
       showToast();
       const known = E.CATS.filter((c) => state.album[c.id] > 0).map((c) => c.id);
       Play.start({
-        box: $('game'), id, title: game.name, icon, sound: play,
+        box: $('game'), id, title: game.name, icon, sound: play, best: () => state.games.best[id] && fmt(state.games.best[id]),
         types: known.length >= 3 ? known : E.CATS.slice(0, 3).map((c) => c.id),
         paint: (kind, ...args) => (kind === 'cat' ? Art.cat(args[0], { mood: args[1], pose: args[2], still: true }) : Art[kind](...args)),
         end(score) {
           const r = E.finishGame(state, id, score);
           save();
           play(r.record ? 'build' : 'coin');
-          return `<div class="card"><h2>${r.record ? 'Rekor baru!' : 'Selesai!'}</h2><p class="total">${fmt(score)} <small>${game.unit}</small></p><p>${r.record ? 'Nilai terbaikmu sejauh ini.' : `Rekormu ${fmt(r.best)} ${game.unit}`}</p>
-            <p class="gain">${r.coins ? `${icon('coin')} +${fmt(r.coins)} ${icon('heart')} +${r.hearts}` : 'Hadiah hari ini sudah habis, rekornya tetap dihitung'}</p>
-            <button class="btn" data-g="again">Main lagi</button><button class="btn plain" data-g="close">Selesai</button></div>`;
+          const left = E.gamesPaid(state);
+          const fan = known[Math.floor(Math.random() * known.length)] || 'oren';
+          return `<div class="card${r.record ? ' record' : ''}"><div class="g-cheer" aria-hidden="true">${Art.cat(fan, { mood: r.record ? 'happy' : 'ok', still: true })}</div><div class="g-result"><h2>${r.record ? 'Rekor baru!' : 'Selesai!'}</h2><p class="total">${fmt(score)} <small>${game.unit}</small></p><p>${r.record ? 'Nilai terbaikmu sejauh ini.' : `Rekormu ${fmt(r.best)} ${game.unit}`}</p>
+            <p class="gain">${r.coins ? `${icon('coin')} +${fmt(r.coins)} ${icon('heart')} +${r.hearts}` : 'Hadiah hari ini sudah habis, rekornya tetap dihitung'}</p>${r.coins ? `<p class="g-left">${left ? `Masih ${left} kali berhadiah hari ini` : 'Itu hadiah terakhir hari ini'}</p>` : ''}</div>
+            <div class="g-choices"><button class="btn" data-g="again">Main lagi</button><button class="btn plain" data-g="close">Selesai</button></div></div>`;
         },
         close() { lastFrame = Date.now(); syncInert(); render(); focusOn(`#sheet [data-act="game"][data-id="${id}"]`); },
       });
