@@ -398,7 +398,7 @@ test('simpan lalu muat menghasilkan state yang sama', () => {
   s.nextGuest = 5;
   s.nextEvent = 50;
   const raw = JSON.stringify(E.toSave(s, NOW));
-  assert.deepEqual(JSON.parse(JSON.stringify(E.restore(raw, NOW))), JSON.parse(raw));
+  assert.deepEqual(E.toSave(E.restore(raw, NOW), NOW), JSON.parse(raw));
 });
 
 test('save rusak tidak melempar error', () => {
@@ -888,6 +888,7 @@ const SCENES = {
   foto: () => { const s = pupil(2); s.snap = { id: 'mager', roomId: '1A', catId: checkIn(s, '1A').cat.id, left: 9 }; return [s]; },
   suka: () => { const s = pupil(3); E.placeDecor(s, '1A', 'tikar'); checkIn(s, '1A'); return [s]; },
   jenis: () => { const s = pupil(); s.album.oren = 1; s.queue = [guestOf('mager', 'belang')]; return [s]; },
+  pantai: () => [pupil(5)],
   buku: () => [pupil(1, { seen: {} })],
 };
 E.TRAIT_IDS.forEach((trait) => {
@@ -969,7 +970,7 @@ test('simpanan lama: hal yang sudah dikenal tidak diajarkan, hanya diberi tahu a
   const s = E.restore(old, NOW);
   assert.equal(s.guide, null);
   assert.equal(s.tips, true);
-  assert.deepEqual(E.LESSONS.filter((l) => !s.seen[l.id]).map((l) => l.id), ['hias', 'langganan', 'misterius', 'foto', 'suka', 'buku'], 'fitur baru tetap dikenalkan');
+  assert.deepEqual(E.LESSONS.filter((l) => !s.seen[l.id]).map((l) => l.id), ['hias', 'langganan', 'misterius', 'foto', 'suka', 'pantai', 'buku'], 'fitur baru tetap dikenalkan');
   E.tick(s, 3, calm);
   assert.deepEqual([lessonId(s), E.nextLesson(s).note], ['buku', true]);
   assert.equal(E.learn(s, 'buku').kind, 'book');
@@ -1386,7 +1387,7 @@ test('simpan lalu muat menjaga langganan dan dekorasi', () => {
   const s = hotel(3, { regulars: [friend('Mochi', { visits: 5 })], nextGuest: 5, nextEvent: 50 });
   assert.ok(E.placeDecor(s, '1B', 'lampion').ok);
   const raw = JSON.stringify(E.toSave(s, NOW));
-  assert.deepEqual(JSON.parse(JSON.stringify(E.restore(raw, NOW))), JSON.parse(raw));
+  assert.deepEqual(E.toSave(E.restore(raw, NOW), NOW), JSON.parse(raw));
 });
 
 test('simpanan lama: misi yang sedang berjalan tetap sama walau ada misi sisipan', () => {
@@ -1660,7 +1661,7 @@ test('cerita: tidak diulang kalau langganan sejenis sudah menceritakannya', () =
 });
 
 test('cerita: lengkap untuk semua kucing, pendek, dan judulnya tidak kembar', () => {
-  const all = E.CATS.concat(E.SECRETS).map((c) => c.id);
+  const all = E.ALL_CATS.concat(E.SECRETS).map((c) => c.id);
   assert.deepEqual(Object.keys(Stories.tales).sort(), all.slice().sort());
   const titles = [];
   all.forEach((id) => {
@@ -2188,4 +2189,220 @@ test('kotak dan cat: simpanan lama dan rusak tetap terbuka', () => {
     x.t += E.DAY_LENGTH;
     assert.ok(E.openBox(x, () => 0.5).ok);
   });
+});
+
+// ---------------------------------------------------------------- Cabang Pantai
+
+/** Hotel lima lantai yang sudah berpindah ke Cabang Pantai. */
+function seaside(extra = {}) {
+  const s = hotel(5, extra);
+  assert.ok(E.visit(s).ok);
+  s.nextGuest = 1e9;
+  s.nextWave = 1e9;
+  return s;
+}
+
+test('pantai: terbuka setelah lima lantai, dan kunjungan pertama membuka hotelnya', () => {
+  const small = hotel(4);
+  assert.equal(E.branchOpen(small), false);
+  assert.match(E.visit(small).reason, /5 lantai/);
+  assert.equal(small.place, 'kota');
+  const s = hotel(5);
+  const coins = s.coins;
+  const r = E.visit(s);
+  assert.deepEqual([r.ok, r.first, r.place, r.coins], [true, true, 'pantai', 0]);
+  assert.equal(s.coins, coins, 'membuka cabang gratis');
+  assert.deepEqual([s.floors, s.rooms.length, s.rooms[0].beach], [1, 2, true]);
+  assert.equal(E.visit(s).first, false);
+  assert.deepEqual([s.place, s.floors, s.rooms.length, s.rooms[0].beach], ['kota', 5, 10, undefined]);
+});
+
+test('pantai: hotel yang ditinggal dibekukan dan kembali persis seperti semula', () => {
+  const s = hotel(5);
+  const room = checkIn(s, '3A', 'sultan', 'siam');
+  E.placeDecor(s, '2B', 'tikar');
+  s.rooms[4].broken = true;
+  s.queue = [{ id: s.nextId++, type: 'oren', trait: 'mager', name: 'Bakso', patience: 40, maxPatience: 90 }];
+  const before = JSON.stringify([s.rooms, s.queue, s.facilities, s.floors]);
+  E.visit(s);
+  const events = E.tick(s, 400, calm);
+  assert.ok(!events.some((e) => e.type === 'checkout' && e.cat === room.cat));
+  E.visit(s);
+  assert.equal(JSON.stringify([s.rooms, s.queue, s.facilities, s.floors]), before);
+});
+
+test('pantai: tiga lantai, lalu tidak bisa dibangun lagi', () => {
+  const s = seaside();
+  assert.equal(E.floorCost(s).name, 'Warung Kelapa');
+  assert.ok(E.buildFloor(s).ok);
+  assert.equal(E.facilityName(s, 'dapur'), 'Warung Kelapa');
+  assert.ok(E.buildFloor(s).ok);
+  assert.equal(s.facilities.mainan, 1);
+  assert.equal(E.floorCost(s), null);
+  assert.equal(E.buildFloor(s).ok, false);
+  assert.ok(s.rooms.every((r) => r.beach) && s.rooms.length === 6);
+  const cost = E.roomUpgradeCost(s.rooms[0]);
+  assert.ok(cost > 0 && E.upgradeRoom(s, '1A').cost === cost);
+  E.visit(s);
+  assert.equal(E.getRoom(s, '1A').level, 1, 'kamar kota tidak ikut naik');
+  assert.equal(E.facilityName(s, 'dapur'), 'Dapur');
+});
+
+test('pantai: yang sudah terbuka di kota tetap terbuka, misi dan staf ikut', () => {
+  const s = hotel(5);
+  E.hireStaff(s, 'perawat');
+  E.getRoom(s, '1A').level = 5;
+  s.mission = E.MISSIONS.findIndex((m) => m.text.includes('lantai 5'));
+  E.visit(s);
+  assert.equal(E.currentMission(s).done, true);
+  assert.equal(E.careAllStatus(s).unlocked, true);
+  assert.equal(E.tabLock(s, 'staf'), null);
+  assert.equal(E.hireStaff(s, 'teknisi').ok, true);
+  assert.equal(E.themeId({ ...s, t: 0 }), E.themeId({ ...s, place: 'kota', floors: 5, t: 0 }));
+  s.mission = E.MISSIONS.findIndex((m) => m.text.includes('Ranjang Sultan'));
+  assert.equal(E.currentMission(s).done, true, 'kamar terbaik di kota tetap dihitung');
+});
+
+test('pantai: celengan terisi, ada batasnya, dan diterima saat diambil atau saat datang', () => {
+  const s = hotel(5);
+  assert.equal(E.emptyJar(s).ok, false);
+  E.visit(s);
+  E.tick(s, 100, calm);
+  const full = Math.floor(s.jar);
+  assert.ok(full > 0);
+  let coins = s.coins;
+  assert.equal(E.emptyJar(s).coins, full);
+  assert.equal(s.coins, coins + full);
+  assert.equal(E.emptyJar(s).ok, false);
+  E.applyOffline(s, NOW + 1e9);
+  assert.equal(Math.ceil(s.jar), E.jarLimit(s));
+  E.tick(s, 100, calm);
+  assert.ok(s.jar <= E.jarLimit(s));
+  coins = s.coins;
+  const back = E.visit(s);
+  assert.ok(back.coins > 0 && s.coins === coins + back.coins && s.jar === 0);
+});
+
+test('pantai: tamu pantai hanya datang di sana, dan masuk album sendiri', () => {
+  const beach = E.BEACH_CATS.map((c) => c.id);
+  const visitors = (s) => {
+    const rng = E.makeRng(5);
+    const types = new Set();
+    for (let i = 0; i < 300; i++) { s.queue = []; s.nextGuest = 0; E.tick(s, 0.25, rng); s.queue.forEach((g) => types.add(g.type)); }
+    return types;
+  };
+  assert.ok(!beach.some((id) => visitors(hotel(5)).has(id)));
+  const seen = visitors(seaside());
+  assert.ok(beach.every((id) => seen.has(id)));
+  assert.ok(E.CATS.some((c) => seen.has(c.id)), 'tamu kota juga berlibur');
+  const s = seaside();
+  const count = E.albumCount(s);
+  checkIn(s, '1A', 'mager', 'turis');
+  assert.ok(E.tick(s, 60, calm).some((e) => e.type === 'checkout' && e.firstVisit));
+  assert.equal(s.album.turis, 1);
+  assert.equal(E.albumCount(s), count, 'album delapan jenis tidak berubah');
+  E.BEACH_CATS.forEach((c) => assert.ok(E.getDecor(c.like) && !E.getDecor(c.like).box, c.id));
+});
+
+test('pantai: nama tidak kembar di kedua hotel dan langganan tidak ada di dua tempat', () => {
+  const s = hotel(5, { regulars: [friend('Mochi')] });
+  checkIn(s, '1A');
+  E.visit(s);
+  assert.equal(E.whereIs(s, 'Mochi').place, 'branch');
+  const rng = E.makeRng(9);
+  for (let i = 0; i < 400; i++) { s.queue = []; s.nextGuest = 0; E.tick(s, 0.25, rng); assert.ok(!s.queue.some((g) => g.name === 'Mochi')); }
+});
+
+test('pantai: titipan ombak datang bergantian, boleh terlewat, dan tidak pernah merugikan', () => {
+  const s = seaside();
+  assert.equal(E.pickWave(s).ok, false);
+  const rng = E.makeRng(3);
+  const got = new Set();
+  for (let i = 0; i < E.FINDS.length; i++) {
+    s.nextWave = 0;
+    assert.ok(E.tick(s, 0.25, rng).some((e) => e.type === 'wave'));
+    const { coins, hearts } = s;
+    const r = E.pickWave(s);
+    assert.ok(r.ok && r.first && s.coins === coins + r.coins && s.hearts === hearts + r.hearts);
+    got.add(r.id);
+  }
+  assert.equal(got.size, E.FINDS.length, 'yang belum punya didahulukan');
+  s.nextWave = 0;
+  E.tick(s, 0.25, rng);
+  const kept = [s.coins, s.hearts];
+  E.tick(s, E.WAVE.time + 1, calm);
+  assert.equal(s.wave, null);
+  assert.deepEqual([s.coins, s.hearts], kept);
+  s.nextWave = 0;
+  E.visit(s);
+  assert.ok(!E.tick(s, 5, calm).some((e) => e.type === 'wave'), 'tidak ada ombak di kota');
+});
+
+test('pantai: bolak-balik pindah hotel tidak memanggil ombak lebih sering', () => {
+  const s = seaside();
+  s.nextWave = 60;
+  for (let i = 0; i < 20; i++) { E.visit(s); E.visit(s); }
+  assert.equal(s.nextWave, 60);
+});
+
+test('pantai: pindah saat ada kejadian tidak meninggalkan kucing hilang', () => {
+  const s = hotel(5);
+  const room = checkIn(s, '1A');
+  E.startEvent(s, 'kabur', E.makeRng(1), []);
+  assert.equal(room.cat.away, true);
+  E.visit(s);
+  assert.equal(s.event, null);
+  E.visit(s);
+  assert.equal(E.getRoom(s, '1A').cat.away, false);
+});
+
+test('pantai: simpan lalu muat dari kedua hotel, dan Hotel Kota tetap di tempat lamanya', () => {
+  const s = seaside();
+  E.buildFloor(s);
+  checkIn(s, '2A', 'mager', 'penyelam');
+  s.nextGuest = 5;
+  s.nextWave = 20;
+  s.nextEvent = 50;
+  s.other.nextGuest = 5;
+  s.finds = { kerang: 2 };
+  E.tick(s, 1, calm);
+  const saved = JSON.parse(JSON.stringify(E.toSave(s, NOW)));
+  assert.deepEqual([saved.floors, saved.rooms.length, saved.beach.floors, saved.place], [5, 10, 2, 'pantai']);
+  const back = reload(s);
+  assert.deepEqual([back.place, back.floors, back.other.floors, back.rooms[2].cat.type], ['pantai', 2, 5, 'penyelam']);
+  assert.deepEqual(E.toSave(back, NOW), saved);
+  E.visit(s);
+  assert.deepEqual(E.toSave(reload(s), NOW), JSON.parse(JSON.stringify(E.toSave(s, NOW))));
+  assert.ok(E.fromCode(E.toCode(s, NOW), NOW).other, 'ikut dalam kode pindahan');
+});
+
+test('pantai: simpanan lama tanpa cabang tetap terbuka, dan simpanan aneh tidak merusak kota', () => {
+  const old = JSON.parse(JSON.stringify(E.toSave(hotel(5), NOW)));
+  ['beach', 'place', 'jar', 'wave', 'nextWave', 'finds'].forEach((k) => delete old[k]);
+  E.BEACH_CATS.forEach((c) => delete old.album[c.id]);
+  const s = E.restore(old, NOW);
+  assert.deepEqual([s.floors, s.rooms.length, s.place, s.other, s.jar], [5, 10, 'kota', null, 0]);
+  assert.equal(E.branchOpen(s), true);
+  [7, 'x', [], {}, { floors: 99, rooms: [null, { id: '1A', cat: 5 }], queue: [3], facilities: null }].forEach((beach) => {
+    const odd = E.restore({ ...old, beach, place: 'pantai', jar: 1e300, finds: { kerang: 'x', naga: 4 } }, NOW);
+    assert.ok(odd);
+    assert.equal(E.grown(odd), 5);
+    assert.ok(odd.jar <= E.jarLimit(odd));
+    assert.deepEqual(odd.finds, {});
+    E.tick(odd, 30, E.makeRng(2));
+    if (odd.other) E.visit(odd);
+    assert.equal(odd.rooms.length, 10);
+  });
+  assert.equal(E.restore({ ...old, floors: 2, beach: { floors: 1 }, place: 'pantai' }, NOW).place, 'kota');
+});
+
+test('pantai: mengulang panduan membawa pemain kembali ke Hotel Kota', () => {
+  const s = seaside();
+  E.replayGuide(s);
+  assert.deepEqual([s.place, s.guide, s.rooms.length], ['kota', E.GUIDE_STEPS[0], 10]);
+  assert.equal(E.visit(s).ok, false, 'tidak bisa pindah di tengah panduan');
+});
+
+test('pantai: teks harta lengkap', () => {
+  assert.deepEqual(Object.keys(Stories.findLines).sort(), E.FINDS.map((f) => f.id).sort());
 });
