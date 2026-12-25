@@ -252,6 +252,7 @@
     'Mochi', 'Cimol', 'Bakso', 'Tahu', 'Tempe', 'Onde', 'Klepon', 'Cilok', 'Gembul', 'Ucok', 'Jaka', 'Sari',
     'Bolu', 'Kopi', 'Susu', 'Pempek', 'Rendang', 'Siomay', 'Lemper', 'Nastar', 'Dodol', 'Kerak', 'Bejo', 'Ningsih',
     'Ubi', 'Keju', 'Gemoy', 'Cireng', 'Bakwan', 'Serabi', 'Kencur', 'Timun', 'Molen', 'Donat', 'Combro', 'Wajik', 'Pisang', 'Markisa',
+    'Getuk', 'Lupis', 'Cenil', 'Risol', 'Perkedel', 'Lumpia', 'Martabak', 'Rengginang',
   ];
 
   // Langganan: tamu yang identitasnya tetap dan datang lagi. visits = jumlah pulang bahagia sejak kenal.
@@ -2780,7 +2781,7 @@
       const r = obj(raw2);
       const g = readGuest({ ...r, trait: 'mager' });
       if (!g || !REVIEW_TOPICS.includes(r.about)) return null;
-      return { type: g.type, name: g.name, stars: int(r.stars, 1, 5, 5), about: r.about, line: int(r.line, 0, 1e9, 0), day: int(r.day, 1, 1e9, 1) };
+      return { type: g.type, name: secretType(g.type) && r.name === secretType(g.type).name ? r.name : g.name, stars: int(r.stars, 1, 5, 5), about: r.about, line: int(r.line, 0, 1e9, 0), day: int(r.day, 1, 1e9, 1) };
     }).filter(Boolean).slice(0, REVIEW.keep);
     const rated = obj(data.rating);
     s.rating.count = int(rated.count, 0, 1e9, 0);

@@ -29,6 +29,10 @@
   let focusNext = null; // selector yang difokuskan setelah render
   let lastFrame = 0;
   let lastSave = 0;
+  let written = null; // simpanan terakhir yang dibaca atau ditulis tab ini
+  let asleep = false; // hotelnya sedang dimainkan di tab lain
+  /** Jeda pendek memakai jam yang tidak pernah mundur; jam perangkat bisa diubah saat game terbuka. */
+  const clock = () => performance.now();
 
   // ================================================================ Format
 
@@ -677,6 +681,7 @@
         : wear && E.petOpen(state) ? '<button class="btn" data-act="tryWear">Pakaikan</button><button class="btn plain" data-act="closeParty">Nanti saja</button>' : '<button class="btn" data-act="closeParty">Oke</button>';
       return cardHTML('stamp', wear ? catSVG(E.petType({ ...petNow(), baju: wear }), { mood: 'happy' }) : art('capper', 'stamper'), got && got.full ? 'Kartu penuh!' : 'Stempel harian', `<div class="caps">${slots}</div>${text}`, buttons);
     },
+    tab: () => cardHTML('tab', catSVG('oren', { pose: 'sleep' }), 'Hotelmu terbuka di tab lain', '<p>Supaya progresmu tidak tertimpa, hotel di tab ini istirahat dulu.</p>', '<button class="btn" data-act="playHere">Main di sini</button>'),
     update: ({ kabar }) => cardHTML('update', catSVG('oren', { mood: 'happy' }), 'Ada versi baru!',
       (kabar ? `<p class="ver">Versi ${plain(kabar.versi)}: ${plain(kabar.nama)}</p>${freshList(kabar.isi)}` : '') + '<p>Hotel dan kucingmu tetap aman.</p>', '<button class="btn" data-act="updateGame">Perbarui sekarang</button><button class="btn plain" data-act="closeParty">Nanti saja</button>'),
     branch: ({ place }) => cardHTML('cabang' + place, art('view', 'branch', place), PLACES[place].hello,
@@ -1658,7 +1663,7 @@
 
   /** Perayaan tampil satu per satu, dan menunggu sampai tidak ada lembar yang terbuka. */
   function celebrate(item, wait = 0) {
-    parties.push({ ...item, at: Date.now() + wait });
+    parties.push({ ...item, at: clock() + wait });
     nextParty();
   }
 
@@ -1666,9 +1671,9 @@
     if (party || sheet || Play.active()) return;
     const card = E.guideCard(state);
     // Perayaan tidak memotong pemain yang sedang memilih kamar.
-    const next = card ? { kind: card } : (selected === null && parties.length && parties[0].at <= Date.now() && parties.shift()) || nextStamp() || nextMorning() || nextLesson();
+    const next = card ? { kind: card } : (selected === null && parties.length && !(parties[0].at > clock()) && parties.shift()) || nextStamp() || nextMorning() || nextLesson();
     if (!next) return;
-    party = Object.assign(next, { shownAt: Date.now() });
+    party = Object.assign(next, { shownAt: clock() });
     $('party').hidden = false;
     $('fx').textContent = ''; // angka melayang tidak menutupi kartu
     try { render(); } catch (e) { // kartu yang gagal digambar dilewati, jangan sampai tinggal layar gelap yang menahan semua tombol
@@ -1726,8 +1731,10 @@
 
   function dismissParty() {
     const { kind, roomId, lesson, ctx, done } = party;
+    if (kind === 'tab') return;
     hideParty();
-    if (kind === 'fest' && !done) E.throwFest(state, null); // ditutup dengan Escape: hari ini tanpa pesta
+    if (kind === 'news') { state.news = E.NEWS; save(); }
+    if (kind === 'fest' && !done) { E.throwFest(state, null); save(); } // ditutup dengan Escape: hari ini tanpa pesta
     if (lesson) {
       const target = E.learn(state, lesson.id, ctx);
       if (lesson.id === 'offline') backFromAway = false;
@@ -1846,7 +1853,7 @@
   /** Yang harus ditunjuk sekarang: petunjuk dari baris misi lebih dulu, lalu panduan. */
   function pointerTarget() {
     if (party) return null;
-    if (tip && (Date.now() > tip.until || reading())) tip = null;
+    if (tip && (clock() > tip.until || reading())) tip = null;
     if (tip) return { ...tip.target, sel: selectorFor(tip.target), once: true };
     const t = E.guideTarget(state, selected);
     if (!t) return null;
@@ -1948,7 +1955,7 @@
     $('guide').hidden = !el;
     if (info && infoKey !== state.guide) {
       infoKey = state.guide;
-      infoAt = Date.now();
+      infoAt = clock();
       $('tip').querySelector('.next').focus({ preventScroll: true });
     }
     setStyle($('toasts'), 'top', Math.round(toastTop) + 'px');
@@ -1974,7 +1981,7 @@
       const body = $('sheet').querySelector('.sheet-body');
       if (row) body.scrollTop += row.getBoundingClientRect().top - body.getBoundingClientRect().top - 40;
     }
-    tip = { target, until: Date.now() + (target.kind === 'sheet' ? 2500 : 6000) };
+    tip = { target, until: clock() + (target.kind === 'sheet' ? 2500 : 6000) };
     pointerKey = '';
   }
 
@@ -2278,6 +2285,7 @@
   /** Menjalankan aksi engine: kalau ditolak, jelaskan alasannya. */
   function attempt(result, el) {
     if (!result.ok) { toast(result.reason); shake(el); play('no'); }
+    else lastSave = -Infinity; // yang baru dibeli atau diambil disimpan di putaran berikutnya
     return result.ok;
   }
 
@@ -2413,7 +2421,7 @@
       save();
     },
     fest(id, el) {
-      if (!party || Date.now() - party.shownAt < 350 || !attempt(E.throwFest(state, id), el)) return;
+      if (!party || clock() - party.shownAt < 350 || !attempt(E.throwFest(state, id), el)) return;
       play('build');
       party.done = true;
       dismissParty();
@@ -2428,7 +2436,7 @@
       save();
     },
     dramaEnd(id, el) {
-      if (!party || Date.now() - party.shownAt < 350) return;
+      if (!party || clock() - party.shownAt < 350) return;
       const result = E.endDrama(state, Number(id));
       if (!attempt(result, el)) return;
       play('buy');
@@ -2499,7 +2507,7 @@
     },
     star() { play('tap'); parties.unshift({ kind: 'star', at: 0 }); nextParty(); },
     wish(id, el) {
-      if (!party || Date.now() - party.shownAt < 350 || !attempt(E.makeWish(state, id), el)) return;
+      if (!party || clock() - party.shownAt < 350 || !attempt(E.makeWish(state, id), el)) return;
       play('build');
       party.done = true;
       dismissParty();
@@ -2604,6 +2612,7 @@
     /** Dari kartu naik level langsung ke lemari baju. */
     tryWear() { hideParty(); openSheet('kucingku'); sheet.slot = 'baju'; render(); },
     updateGame() { save(); location.reload(); },
+    playHere() { location.reload(); },
     snap(id, el) {
       const result = E.takePhoto(state);
       if (!attempt(result, el)) return;
@@ -2621,7 +2630,7 @@
     },
     guideNext() {
       // Tap ganda tidak melompati kartu atau sorotan yang baru muncul.
-      if (Date.now() - (party ? party.shownAt : infoAt) < 350) return;
+      if (clock() - (party ? party.shownAt : infoAt) < 350) return;
       const done = state.guide === 'tutup';
       E.guideNext(state);
       play('tap');
@@ -2662,11 +2671,11 @@
     },
     stampCard() { play('tap'); stampShown = today(); closeSheet(); parties.unshift({ kind: 'stamp', at: 0 }); nextParty(); },
     stampDay(id, el) {
-      if (!party || Date.now() - party.shownAt < 350) return;
+      if (!party || clock() - party.shownAt < 350) return;
       const result = E.stampDaily(state, today());
       if (!attempt(result, el)) return;
       party.got = result;
-      party.shownAt = Date.now(); // tap ganda tidak langsung menutup hadiahnya
+      party.shownAt = clock(); // tap ganda tidak langsung menutup hadiahnya
       play(result.full ? 'build' : 'coin');
       render();
       $('party').querySelector('.btn').focus({ preventScroll: true });
@@ -2674,10 +2683,10 @@
     },
     newsNext() { play('tap'); party.step = (party.step || 0) + 1; render(); $('party').querySelector('.btn').focus({ preventScroll: true }); },
     news() { play('tap'); closeSheet(); celebrate({ kind: 'news' }); },
-    closeParty() {
+    closeParty(id, el) {
+      if (party && party.kind === 'fest' && !party.done && el === $('party')) return; // tap meleset tidak membatalkan pesta
       // Tap yang terlanjur meluncur saat perayaan muncul tidak langsung menutupnya.
-      if (party && !E.guideCard(state) && Date.now() - party.shownAt >= 350) {
-        if (party.kind === 'news') state.news = E.NEWS;
+      if (party && !E.guideCard(state) && clock() - party.shownAt >= 350) {
         dismissParty();
       }
     },
@@ -2705,7 +2714,7 @@
     },
     /** Dari kartu kotak langsung ke pilihan kamar, dengan bagian barangnya sudah terbuka. */
     tryGift(slot) {
-      if (!party || Date.now() - party.shownAt < 350) return;
+      if (!party || clock() - party.shownAt < 350) return;
       const want = { slot, key: slot === 'cat' ? `paint${party.id}` : party.id };
       play('tap');
       hideParty(); // kabar lain menunggu sampai lembarnya ditutup
@@ -2868,9 +2877,32 @@
   }
 
   function save() {
-    lastSave = Date.now();
-    state.lastSeen = lastSave;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(E.toSave(state, lastSave))); saveOk = true; } catch (e) { saveOk = false; /* tetap bisa main, Pengaturan memberi tahu */ }
+    if (asleep) return;
+    if (takenOver()) { fallAsleep(); return; }
+    const now = Date.now();
+    lastSave = clock();
+    state.lastSeen = now;
+    const text = JSON.stringify(E.toSave(state, now));
+    try { localStorage.setItem(SAVE_KEY, text); written = text; saveOk = true; } catch (e) { saveOk = false; /* tetap bisa main, Pengaturan memberi tahu */ }
+  }
+
+  /** Tab lain sudah menulis simpanan yang lebih baru. Tab ini tidak boleh menimpanya. */
+  function takenOver() {
+    const now = readSave();
+    return written !== null && now !== null && now !== written;
+  }
+  function fallAsleep() {
+    asleep = true;
+    sleepAudio();
+  }
+  function showAsleep() {
+    if (Play.active() || (party && party.kind === 'tab')) return;
+    if (sheet) closeSheet();
+    party = { kind: 'tab', shownAt: clock() };
+    $('party').hidden = false;
+    render();
+    syncInert();
+    $('party').querySelector('.btn').focus({ preventScroll: true });
   }
 
   function readSave() {
@@ -2925,6 +2957,7 @@
 
   function loop() {
     if (document.hidden) return;
+    if (asleep) { showAsleep(); return; }
     playMusic();
     const now = Date.now();
     const dt = (now - lastFrame) / 1000;
@@ -2934,7 +2967,7 @@
     if (dt <= 0) return;
     // Saat dijeda waktu dibuang, tidak dikejar. Simpanan tetap diperbarui supaya jeda tidak dihitung offline.
     if (paused()) {
-      if (now - lastSave > 5000) save();
+      if (clock() - lastSave > 5000) save();
       return;
     }
     const chosen = selected;
@@ -2957,7 +2990,7 @@
     hadStar = star;
     offerUpdate();
     nextParty();
-    if (now - lastSave > 5000) save();
+    if (clock() - lastSave > 5000) save();
   }
 
   function freshState() {
@@ -2970,6 +3003,7 @@
     if (state) return; // host boleh memanggil dua kali; permainan hanya dimulai sekali
     const hot = data && data.v ? E.restore(data, Date.now()) : null;
     const saved = readSave();
+    written = saved;
     state = hot || E.restore(saved, Date.now()) || freshState();
     patch($('menu'), icon('menu'));
     patch($('help'), icon('buku'));
@@ -2986,7 +3020,8 @@
     $('app').addEventListener('click', onClick);
     $('sheet').addEventListener('input', onInput);
     document.addEventListener('keydown', onKey);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sleepAudio(); } else { if (audio) wakeAudio(); comeBack(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sleepAudio(); } else if (asleep || takenOver()) { asleep = true; location.reload(); } else { if (audio) wakeAudio(); comeBack(); } });
+    window.addEventListener('storage', (event) => { if (event.key === SAVE_KEY && !document.hidden && !asleep && takenOver()) fallAsleep(); });
     window.addEventListener('pagehide', save);
     window.addEventListener('resize', () => { pointerKey = ''; }); // sasaran yang terdorong keluar layar digulir lagi
     setInterval(loop, 200);
