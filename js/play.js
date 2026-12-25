@@ -2,9 +2,9 @@
 (function () {
   'use strict';
   const { FIELD, RULES } = window.Games;
-  const HINT = { menara: 'Tap untuk menjatuhkan kucing', ikan: 'Geser mangkuk ke kiri dan kanan', lift: 'Satu mukanya beda. Tap pelakunya!' };
-  const SAY = { pas: 'Pas!', luput: 'Meleset!', emas: '+3', ikan: '+1', sandal: 'Sandal Pak Kumis!', kena: 'Ketahuan!', salah: 'Bukan aku!', telat: 'Telat!' };
-  const SOUND = { pas: 'buy', hap: 'tap', luput: 'no', ikan: 'tap', emas: 'coin', sandal: 'no', kena: 'coin', salah: 'no', telat: 'no' };
+  const HINT = { menara: 'Tap untuk menjatuhkan kucing', ikan: 'Geser mangkuk ke kiri dan kanan', lift: 'Satu mukanya beda. Tap pelakunya!', umpet: 'Ada ekor atau telinga? Tap!' };
+  const SAY = { pas: 'Pas!', luput: 'Meleset!', emas: '+3', ikan: '+1', sandal: 'Sandal Pak Kumis!', kena: 'Ketahuan!', salah: 'Bukan aku!', telat: 'Telat!', ketemu: 'Ketemu!', kosong: 'Kosong!' };
+  const SOUND = { pas: 'buy', hap: 'tap', luput: 'no', ikan: 'tap', emas: 'coin', sandal: 'no', kena: 'coin', salah: 'no', telat: 'no', ketemu: 'coin', kosong: 'tap' };
   let now = null; // permainan yang sedang tampil
 
   /**
@@ -83,7 +83,7 @@
         node.className = 'g-item ' + it.art[0] + (it.front ? ' g-front' : '');
         node.style.width = it.w + 'px';
         node.style.marginLeft = -it.w / 2 + 'px';
-        if (it.tap !== undefined) { node.dataset.pick = it.tap; node.setAttribute('aria-label', `Kucing ${it.tap + 1}`); }
+        if (it.tap !== undefined) { node.dataset.pick = it.tap; node.setAttribute('aria-label', `${it.art[0] === 'cat' ? 'Kucing' : 'Tempat'} ${it.tap + 1}`); }
         items.appendChild(node);
         nodes.set(it.id, node);
       }

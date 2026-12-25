@@ -24,10 +24,8 @@ Diperbarui 23 Desember 2026.
    - Selesai: pesta di hari tanpa tema (`FESTS`, `festOffer`, `throwFest`) dan drama antarlangganan (`DRAMAS`, `readDrama`, `endDrama`; ceritanya di `dramas` pada `js/stories.js`)
    - Selesai: minigame di tab Main (`GAMES`, `finishGame` di engine; aturan di `js/games.js`, layar di `js/play.js`). Tiga permainan pertama tiap hari dibayar
    - Selesai: Cabang Pantai (`BEACH`, `visit`, `emptyJar`, `pickWave` di engine). Membukanya butuh 5 lantai Hotel Kota dan 400 hati (tidak dipotong), lalu dibayar 20.000 koin sekali (`branchNeeds`, `branchOpen`, `branchReady`); cabang yang sudah terbuka di simpanan lama tidak membayar lagi. Hotel yang dikunjungi selalu ada di `s.rooms`, `s.floors`, dst.; yang ditinggal dibekukan di `s.other`. Syarat "terbuka di lantai sekian" wajib memakai `grown(s)`, bukan `s.floors`. Di simpanan, Hotel Kota tetap di tempat lamanya dan cabangnya di `beach`
+   - Selesai: nama hotel (`renameHotel`, tap papan atap), kucingku (`PET`, `PET_LOOK`, `adoptPet`, `petFloor`; jenisnya untuk digambar `milik-bentuk-warna-corak-kalung`), kucing cilik (`KID`, `playKid`, `cat.kid`), minigame Petak Umpet (`HIDE`), dan kartu pamer (`drawShare` di ui.js, gambarnya `Art.showcard`). Nama dari pemain selalu lewat `cleanName`
 6. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
-7. Nama hotel sendiri (tap papan nama)
-8. Kucingku sendiri: nama, bentuk, dan warna; langsung jadi langganan
-9. Kartu pamer: satu gambar untuk dibagikan
 
 ## Main tanpa internet
 Selesai: `sw.js` menyimpan seluruh game di perangkat setelah dibuka sekali lewat alamat web. Font sudah ada di `fonts/`.

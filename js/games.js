@@ -153,6 +153,51 @@
     }).concat(s.open ? [{ id: 'bau' + s.round, art: ['toy', 'bau'], w: 92, ...lift.place(s.cats.length, s.culprit), front: true }] : []),
   };
 
-  const RULES = { menara, ikan, lift };
-  return { FIELD, RULES, STACK, FISH, LIFT, TELLS };
+  // ---------------------------------------------------------------- Petak Umpet
+
+  // Tiap babak beberapa kucing mengintip dari sembilan benda. Salah tap tidak dihukum: bendanya cuma kosong.
+  const HIDE = { time: 30, kinds: ['kardus', 'pot', 'koper', 'keranjang', 'tirai', 'tong'], rows: [140, 250, 365], most: 3, pause: 0.7, zonk: 0.6 };
+  const shuffled = (list, rng) => list.map((x) => [rng(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const conceal = (s) => {
+    const { rng } = s;
+    const cats = shuffled([0, 1, 2, 3, 4, 5, 6, 7, 8], rng).slice(0, Math.min(HIDE.most, 1 + Math.floor(s.round / 2)));
+    const kinds = shuffled(HIDE.kinds.concat(HIDE.kinds), rng);
+    s.spots = kinds.slice(0, 9).map((kind, i) => ({ kind, type: cats.includes(i) ? pick(s.types, rng) : '', found: false, zonk: 0 }));
+    s.open = 0;
+  };
+  const umpet = {
+    create({ types, rng }) {
+      const s = { id: 'umpet', score: 0, round: 0, left: HIDE.time, over: false, types, rng, news: [] };
+      conceal(s);
+      return s;
+    },
+    choose(s, i) {
+      const spot = s.spots[i];
+      if (s.over || s.open || !spot || spot.found || spot.zonk) return;
+      if (!spot.type) { spot.zonk = HIDE.zonk; s.news.push('kosong'); return; }
+      spot.found = true;
+      s.score++;
+      s.news.push('ketemu');
+      if (s.spots.every((x) => !x.type || x.found)) s.open = HIDE.pause;
+    },
+    step(s, dt) {
+      if (s.over) return;
+      s.left = Math.max(0, s.left - dt);
+      if (!s.left) { s.over = true; return; }
+      s.spots.forEach((x) => { x.zonk = Math.max(0, x.zonk - dt); });
+      if (!s.open) return;
+      s.open -= dt;
+      if (s.open > 0) return;
+      s.round++;
+      conceal(s);
+    },
+    status: (s) => ({ kind: 'time', left: s.left, of: HIDE.time }),
+    scene: (s) => s.spots.map((x, i) => ({
+      id: `u${s.round}-${i}`, art: ['hideout', x.kind, x.found ? 'ketemu' : x.zonk ? 'zonk' : x.type ? 'intip' : 'kosong'].concat(x.type || []), w: 90, tap: i,
+      x: 54 + (i % 3) * 96, y: HIDE.rows[Math.floor(i / 3)],
+    })),
+  };
+
+  const RULES = { menara, ikan, lift, umpet };
+  return { FIELD, RULES, STACK, FISH, LIFT, TELLS, HIDE };
 });

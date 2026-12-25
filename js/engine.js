@@ -142,7 +142,23 @@
     { id: 'menara', name: 'Menara Kucing', how: 'Tumpuk kucing tidur setinggi mungkin', unit: 'tingkat', target: 12 },
     { id: 'ikan', name: 'Tangkap Ikan', how: 'Tadah ikan yang lompat dari panci', unit: 'poin', target: 35 },
     { id: 'lift', name: 'Siapa yang Kentut?', how: 'Cari pelakunya sebelum lift terbuka', unit: 'pelaku', target: 8 },
+    { id: 'umpet', name: 'Petak Umpet', how: 'Cari kucing dari ekor dan telinganya', unit: 'kucing', target: 22 },
   ];
+
+  // Kucing milik pemain: tinggal di hotel, jalan-jalan antarlantai, dan dielus sekali sehari untuk hati.
+  const PET = { floor: 2, hearts: 2, letters: 12, stroll: 24 }; // stroll = detik di satu lantai
+  const PET_LOOK = { // [id, nama, warna petak]
+    bentuk: { name: 'Bentuk', list: [['bulat', 'Bulat'], ['lancip', 'Langsing'], ['lebat', 'Lebat'], ['lipat', 'Kuping lipat']] },
+    warna: { name: 'Warna', list: [['oranye', 'Oranye', '#ffad45'], ['putih', 'Putih', '#fff6df'], ['abu', 'Abu', '#9aa3b5'], ['hitam', 'Hitam', '#3c3a4f'], ['cokelat', 'Cokelat', '#a9704a'], ['krem', 'Krem', '#f1d3a0'], ['biru', 'Biru', '#86b8dc'], ['pink', 'Pink', '#f5a9bd']] },
+    corak: { name: 'Corak', list: [['polos', 'Polos'], ['loreng', 'Loreng'], ['bercak', 'Bercak'], ['sepatu', 'Kaus kaki'], ['topeng', 'Topeng']] },
+    kalung: { name: 'Kalung', list: [['merah', 'Merah'], ['kuning', 'Kuning'], ['hijau', 'Hijau'], ['pita', 'Pita'], ['syal', 'Syal']] },
+  };
+  const PET_PARTS = Object.keys(PET_LOOK);
+  const HOTEL_LETTERS = 16;
+
+  // Kucing cilik: kadang tamu membawa anaknya. Tap sekali untuk melihat tingkahnya.
+  const KID = { floor: 3, chance: 0.18, hearts: 1 };
+  const TRICKS = ['guling', 'kejar', 'jatuh'];
 
   const MOMENTS = [
     { id: 'mager', name: 'Tidur Siang Abadi', how: 'Tamu Mager sedang menginap', find: (s) => shown(s).find((r) => r.cat.trait === 'mager') },
@@ -476,6 +492,9 @@
       jar: 0, // celengan hotel yang ditinggal
       wave: null, // harta yang sedang terdampar: { id, left }
       nextWave: WAVE.first,
+      names: {}, // nama hotel dari pemain, menurut tempatnya; kosong = nama bawaan
+      pet: null, // kucing milik pemain: { name, look: { bentuk, warna, corak, kalung }, day: hari terakhir dielus, pats }
+      kids: {}, // berapa kali tiap jenis kucing cilik diajak main
       finds: {}, // berapa kali tiap harta ditemukan
       floors: 1,
       rooms: [makeRoom(1, 0), makeRoom(1, 1)],
@@ -681,7 +700,9 @@
     }
     const pool = s.t < 60 ? ['mager', 'rakus', 'penakut'] : TRAIT_IDS.slice();
     if (themeId(s) === 'gajian') for (let i = 1; i < SULTAN_PULL; i++) pool.push('sultan');
-    return makeGuest(s, type.id, pick(pool, rng), pick(freeNames(s), rng), patience());
+    const guest = makeGuest(s, type.id, pick(pool, rng), pick(freeNames(s), rng), patience());
+    if (!s.guide && grown(s) >= KID.floor && rng() < KID.chance) guest.kid = true;
+    return guest;
   }
 
   // ---------------------------------------------------------------- Rumus
@@ -860,6 +881,7 @@
       left: stay,
       stay,
       away: false,
+      ...(guest.kid ? { kid: 'baru' } : {}), // 'baru' sampai di-tap, lalu nama tingkahnya
     };
     s.stats.accepted++;
     if (guest.trait === 'sultan') s.stats.sultan++;
@@ -1568,6 +1590,18 @@
       when: (s) => branchReady(s),
       target: () => ({ kind: 'tab', tab: 'lain', text: 'Cabang Pantai ada di sini' }),
     },
+    {
+      id: 'cilik', gap: 12, title: 'Ada yang bawa anak!',
+      text: 'Kadang tamu datang bersama anaknya. Tap si kecil untuk melihat tingkahnya. Dia masuk Album dan memberi hati.',
+      when: (s) => s.rooms.some(kidHere),
+      target: (s) => ({ kind: 'kid', roomId: s.rooms.find(kidHere).id, text: 'Tap si kecil' }),
+    },
+    {
+      id: 'kucingku', gap: TIP_GAP, title: 'Mau punya kucing sendiri?',
+      text: 'Pilih bentuk, warna, dan namanya. Dia tinggal di hotelmu dan bisa dielus tiap hari.',
+      when: (s) => petOpen(s) && !s.pet && grown(s) >= 3 && s.regulars.length > 0, // tidak menyela kenalan dengan langganan
+      target: () => ({ kind: 'tab', tab: 'lain', text: 'Kucingku ada di sini' }),
+    },
     // Bukan kartu: hanya penunjuk kecil untuk pemain lama bahwa bukunya sekarang ada.
     { id: 'buku', gap: 2, note: true, title: 'Buku Panduan', text: '', when: () => true, target: () => ({ kind: 'book', text: 'Baru: Buku Panduan. Semua penjelasan ada di sini' }) },
   ]);
@@ -2162,6 +2196,70 @@
     });
   }
 
+  // ---------------------------------------------------------------- Milik pemain: nama hotel, kucingku, dan kucing cilik
+
+  /** Hanya huruf, angka, spasi, titik, dan strip: aman untuk HTML, penanda gambar, dan kode pindahan. */
+  const cleanName = (raw, max) => (typeof raw === 'string' ? raw : '').normalize('NFD').replace(/[^A-Za-z0-9 .-]/g, '').replace(/ +/g, ' ').trim().slice(0, max).trim();
+
+  /** Nama kosong mengembalikan nama bawaan. */
+  function renameHotel(s, raw) {
+    const name = cleanName(raw, HOTEL_LETTERS);
+    if (!name && String(raw).trim()) return fail('Pakai huruf atau angka, ya');
+    if (name) s.names[s.place] = name; else delete s.names[s.place];
+    return { ok: true, name };
+  }
+
+  const petOpen = (s) => !s.guide && grown(s) >= PET.floor;
+  const petLook = (raw) => Object.fromEntries(PET_PARTS.map((part) => {
+    const list = PET_LOOK[part].list;
+    return [part, (list.find(([id]) => id === obj(raw)[part]) || list[0])[0]];
+  }));
+  /** Jenis untuk digambar, misalnya 'milik-bulat-oranye-loreng-merah'. */
+  const petType = (look) => ['milik', ...PET_PARTS.map((part) => look[part])].join('-');
+
+  /** Membawa pulang kucing baru, atau mendandani yang sudah ada. Selalu gratis. */
+  function adoptPet(s, rawName, look) {
+    if (!petOpen(s)) return fail('Kucingku buka di lantai ' + PET.floor);
+    const name = cleanName(rawName, PET.letters);
+    if (!name) return fail('Kasih nama dulu, ya');
+    const first = !s.pet;
+    s.pet = { day: 0, pats: 0, ...s.pet, name, look: petLook(look) };
+    return { ok: true, first };
+  }
+  const petReady = (s) => Boolean(s.pet) && s.pet.day < shiftDay(s);
+
+  /** Elusan pertama tiap hari memberi hati; selebihnya dia tetap senang. */
+  function patPet(s) {
+    if (!s.pet) return fail('Belum punya kucing');
+    const hearts = petReady(s) ? PET.hearts : 0;
+    if (hearts) { s.pet.day = shiftDay(s); s.pet.pats++; }
+    s.hearts += hearts;
+    return { ok: true, hearts };
+  }
+
+  /** Lantai tempat dia sekarang: naik turun satu per satu. null kalau tempatnya sedang dipakai kucing lain. */
+  function petFloor(s) {
+    if (!s.pet || s.guide) return null;
+    const turn = Math.max(1, 2 * (s.floors - 1));
+    const step = Math.floor(s.t / PET.stroll) % turn;
+    const floor = 1 + Math.min(step, turn - step);
+    const at = s.floors === 1 ? 1 : floor;
+    const nap = s.nap && NAPS.find((n) => n.id === s.nap.id);
+    return (nap && nap.floor === at) || (s.event && s.event.kind === 'kabur' && s.event.floor === at) ? null : at;
+  }
+
+  const kidHere = (room) => isHome(room) && room.cat.kid === 'baru';
+  function playKid(s, roomId) {
+    const room = getRoom(s, roomId);
+    if (!room || !kidHere(room)) return fail('Si kecil sudah capek main');
+    const { type } = room.cat;
+    const first = !s.kids[type];
+    s.kids[type] = (s.kids[type] || 0) + 1;
+    room.cat.kid = TRICKS[(s.kids[type] - 1) % TRICKS.length];
+    s.hearts += KID.hearts;
+    return { ok: true, type, trick: room.cat.kid, first, hearts: KID.hearts, count: Object.keys(s.kids).length };
+  }
+
   // ---------------------------------------------------------------- Cabang Pantai
 
   /** Syarat membuka cabang. Hati cukup dicapai, koinnya dibayar sekali. */
@@ -2317,7 +2415,7 @@
     const secret = secretType(g.type);
     if (secret) return { id: int(g.id, 1, 1e12, 1), type: secret.id, trait: secret.trait, name: SECRET.name };
     if (!catType(g.type) || !Object.hasOwn(TRAITS, g.trait) || !CAT_NAMES.includes(g.name)) return null;
-    return { id: int(g.id, 1, 1e12, 1), type: g.type, trait: g.trait, name: g.name };
+    return { id: int(g.id, 1, 1e12, 1), type: g.type, trait: g.trait, name: g.name, ...(g.kid === true ? { kid: true } : {}) };
   }
 
   function readCat(raw) {
@@ -2331,6 +2429,8 @@
     cat.left = num(raw.left, 0, stay, stay);
     cat.stay = stay;
     cat.away = false;
+    delete cat.kid;
+    if (!secretType(cat.type) && (raw.kid === 'baru' || TRICKS.includes(raw.kid))) cat.kid = raw.kid;
     return cat;
   }
 
@@ -2486,6 +2586,13 @@
       }
       s.other = branch;
     }
+    const names = obj(data.names);
+    ['kota', 'pantai'].forEach((place) => { const name = cleanName(Object.hasOwn(names, place) ? names[place] : '', HOTEL_LETTERS); if (name) s.names[place] = name; });
+    const pet = obj(data.pet);
+    const petName = cleanName(pet.name, PET.letters);
+    if (petName) s.pet = { name: petName, look: petLook(pet.look), day: int(pet.day, 0, shiftDay(s), 0), pats: int(pet.pats, 0, 1e9, 0) };
+    const kids = obj(data.kids);
+    ALL_CATS.forEach((c) => { const n = Object.hasOwn(kids, c.id) ? int(kids[c.id], 0, 1e9, 0) : 0; if (n) s.kids[c.id] = n; });
     const finds = obj(data.finds);
     FINDS.forEach((f) => { const n = Object.hasOwn(finds, f.id) ? int(finds[f.id], 0, 1e9, 0) : 0; if (n) s.finds[f.id] = n; });
     s.nextWave = num(data.nextWave, 0, WAVE.every[1], WAVE.first);
@@ -2517,12 +2624,12 @@
       if (used.has(c.id)) c.id = s.nextId++;
       used.add(c.id);
     });
-    const names = new Set();
+    const taken = new Set();
     allCats(s).forEach((c) => {
       const r = regularOf(s, c);
       const stranger = r && (r.type !== c.type || r.trait !== c.trait);
-      if (names.has(c.name) || stranger) c.name = freeNames(s)[0];
-      names.add(c.name);
+      if (taken.has(c.name) || stranger) c.name = freeNames(s)[0];
+      taken.add(c.name);
     });
 
     // Hotel lama langsung mendapat stiker yang sudah pantas, tanpa rentetan pengumuman.
@@ -2604,6 +2711,7 @@
 
   return {
     BEACH, BEACH_CATS, BEACH_FLOORS, ALL_CATS, WAVE, FINDS, atBeach, grown, floorList, facilityName, branchNeeds, branchOpen, branchReady, visit, emptyJar, jarLimit, pickWave,
+    PET, PET_LOOK, PET_PARTS, HOTEL_LETTERS, KID, TRICKS, cleanName, renameHotel, petOpen, petLook, petType, adoptPet, petReady, patPet, petFloor, playKid,
     toCode, fromCode,
     VERSION, MAX_FLOORS, MAX_QUEUE, MAX_ROOM_LEVEL, MAX_FACILITY_LEVEL, MAX_STAFF_LEVEL, OFFLINE_CAP, URGENT,
     WAGE_PERIOD, REPAIR_TAPS, RIOT_TAPS, FIRST_EVENT_AT, SULTAN_LEVEL, NEEDS, CATS, TRAITS, TRAIT_IDS, ROOM_LEVELS,

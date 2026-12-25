@@ -185,8 +185,8 @@ b, strong { font-weight: 800; }
 .bubble .ico { position: relative; width: 26px; height: 26px; margin-bottom: 7px; }
 .gone { position: absolute; inset: 38% 0 auto; text-align: center; font-weight: 800; font-size: 13px; color: #fff; pointer-events: none; }
 .gone span { background: var(--sirup); padding: 5px 9px; border-radius: 6px; }
-.hideout { position: absolute; inset: 9px 0 0; pointer-events: none; }
-.hideout > * { pointer-events: auto; }
+.visitors { position: absolute; inset: 9px 0 0; pointer-events: none; }
+.visitors > * { pointer-events: auto; }
 .runaway { position: absolute; bottom: 0; width: 64px; height: 58px; overflow: hidden; z-index: 3; }
 .runaway .cat { position: absolute; left: 0; top: 4px; width: 64px; animation: peek 2.4s ease-in-out infinite; }
 
@@ -205,6 +205,72 @@ b, strong { font-weight: 800; }
 }
 @keyframes tide { to { transform: translateY(-3px) rotate(6deg); } }
 .wave .loot { display: block; width: 100%; height: 100%; }
+/* Kucing milik pemain dan kucing cilik */
+.mypet { position: absolute; left: 0; bottom: 2px; width: max(74px, 21%); height: 62px; z-index: 2; }
+.mypet .cat { position: absolute; left: 50%; bottom: 0; width: 56px; margin-left: -28px; }
+.mypet .say { position: absolute; right: 2px; top: -8px; width: 26px; height: 26px; display: grid; place-items: center; background: #fff; border: 2px solid var(--tinta); border-radius: 50%; }
+.mypet .say .ico { width: 16px; height: 16px; }
+.kid { position: absolute; right: 1px; bottom: 5px; width: 46px; height: 48px; z-index: 2; pointer-events: none; }
+button.kid { pointer-events: auto; }
+.kid .kitten { display: block; width: 44px; height: 46px; margin: auto; }
+.kid.new::before { content: ""; position: absolute; inset: 4px 2px 0; border-radius: 50%; background: radial-gradient(circle, #fff6c4 35%, #fff6c400 70%); }
+.kid.new .kitten { position: relative; }
+@media (prefers-reduced-motion: no-preference) {
+  .kid.new .kitten { animation: hop 1.3s ease-in-out infinite; transform-origin: 50% 100%; }
+  .mypet { animation: arrive .7s ease-out; }
+}
+@keyframes hop { 0%, 55%, 100% { transform: none; } 70% { transform: translateY(-6px) scale(.97,1.04); } 85% { transform: scale(1.05,.94); } }
+@keyframes arrive { from { transform: translateX(-70px); opacity: 0; } }
+/* Papan nama di atap bisa di-tap */
+.sign { position: absolute; left: 17%; right: 17%; bottom: 8%; height: 50%; min-height: 44px; pointer-events: auto; border-radius: 10px; }
+.field { display: flex; gap: 8px; align-items: center; }
+.field input { flex: 1; min-width: 0; min-height: 46px; padding: 8px 12px; border: 2px solid var(--tinta); border-radius: 11px; background: #fff; color: var(--tinta); font: 700 17px/1.2 inherit; font-family: inherit; user-select: text; -webkit-user-select: text; }
+.field .btn { flex: none; }
+.sign-pic { height: 118px; display: grid; place-items: end center; background: linear-gradient(#9fe0ea,#dff4ea); border-radius: 14px; overflow: hidden; margin-bottom: 12px; }
+.sign-pic .roof { width: min(100%, 360px); }
+.pet-head { display: grid; grid-template-columns: 112px minmax(0,1fr); gap: 12px; align-items: center; margin-bottom: 10px; }
+.pet-pic { display: grid; place-items: end center; height: 118px; border-radius: 16px; background: radial-gradient(circle at 50% 60%, #fff3bd, #ffd98a); }
+.pet-pic .cat { width: 104px; }
+.pet-name label { display: block; font-weight: 800; margin-bottom: 4px; }
+.pet-name small { display: block; margin-top: 6px; color: var(--tinta-lembut); font-size: 13px; }
+.pet-name .btn { padding-inline: 10px; }
+.tiles.looks { grid-template-columns: repeat(4, minmax(0,1fr)); align-content: start; }
+.tiles.looks:has(> :last-child:nth-child(5)) { grid-template-columns: repeat(5, minmax(0,1fr)); gap: 5px; }
+@media (min-height: 721px) { .tiles.looks { min-height: 178px; } }
+@media (max-height: 720px) { .pet-pic { height: 96px; } .pet-pic .cat { width: 86px; } .looks .tile { min-height: 74px; padding: 4px 2px; font-size: 12px; } .looks .swatch { width: 32px; height: 32px; } }
+.looks .tile { min-height: 85px; justify-content: center; }
+.looks .tile.on { border-color: var(--tosca); background: var(--tosca-pucat); box-shadow: inset 0 0 0 1px var(--tosca); }
+.looks .cat { width: 50px; }
+.swatch { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--tinta); }
+.share-pic { display: grid; place-items: center; min-height: 260px; }
+.share-pic img { display: block; width: auto; max-width: 100%; height: min(48vh, 420px); border-radius: 14px; box-shadow: 0 3px 12px #0003; }
+.quick-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 8px; margin-top: 13px; }
+.menu-part .quick { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; min-height: 72px; padding: 6px 2px; background: #e2f2fa; border: 1px solid #a6cbd7; font-size: 12px; text-align: center; }
+.quick:active { background: var(--tosca-pucat); }
+.quick.ready { background: #fff0c4; border-color: #e5ab39; }
+.quick.empty { background: #eef1ed; border-color: #cbd9d4; }
+.quick .art { display: grid; place-items: center; width: 100%; height: 44px; flex: none; }
+.quick .art > * { width: 42px; height: 42px; }
+.quick .art > .cat > svg { height: 100%; }
+.quick .art > .mini { width: 54px; height: 44px; border-radius: 8px; overflow: hidden; }
+.quick b { display: grid; place-items: center; flex: 1; }
+.menu-part .play-row { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; }
+.menu-part .play-card { font-size: 12px; }
+.play-umpet { --cover: #b9a2ec; --paper: #ece3ff; }
+.find[data-id=cilik] .art { background: #ffe2a3; }
+.photos.kids .kitten { display: block; width: 72px; height: 76px; margin: 0 auto; }
+.art > .kitten { display: block; width: 52px; height: 54px; margin: auto; }
+.find .art > .kitten { width: 32px; height: 34px; }
+#party .burst > .kitten { width: 128px; height: 134px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .share-pic { min-height: 0; }
+  .share-pic img { height: 44vh; }
+  .tiles.looks:has(> :nth-child(8)) { grid-template-columns: repeat(8, minmax(0,1fr)); gap: 5px; }
+  .pet-pic { height: 76px; } .pet-pic .cat { width: 70px; }
+  .sign-pic { height: 88px; margin-bottom: 8px; }
+  .menu-part .quick { min-height: 60px; padding: 3px 2px; }
+  .quick .art { height: 34px; } .quick .art > * { height: 34px; width: 34px; } .quick .art > .mini { height: 34px; width: 44px; }
+}
 /* Cabang Pantai: kartu di Menu dan halaman pindah hotel */
 .go-branch { position: relative; width: 100%; margin-top: 13px; grid-template-columns: 92px 1fr 22px; }
 .menu-part .go-branch .view { grid-row: span 2; width: 92px; height: 44px; border-radius: 10px; overflow: hidden; }
@@ -261,6 +327,7 @@ b, strong { font-weight: 800; }
 #game[hidden] { display: none; }
 #game[data-game="menara"] { --cover: #ffcc63; --paper: #fff0bf; }
 #game[data-game="ikan"] { --cover: #67d5cb; --paper: #d6f8ee; }
+#game[data-game="umpet"] { --cover: #b9a2ec; --paper: #ece3ff; }
 #game[data-game="lift"] { --cover: #ffa69d; --paper: #ffe1d7; }
 .g-head { display: flex; align-items: center; gap: 8px; padding: 0 6px 6px 14px; }
 .g-title { position: relative; flex: 1; }
