@@ -33,12 +33,12 @@ Diperbarui 23 Desember 2026.
    - Taman atap pernah dibuat lalu dibatalkan atas permintaan pemilik; jangan ditambahkan lagi tanpa diminta
    - Minigame baru wajib punya aturan di `RULES`, contoh main di `DEMO`, tiga langkah di `TUTOR`, dan latar serta gambar kartu di art.js
    - Nomor versi X.Y: X naik untuk update besar (fitur baru), Y naik untuk perbaikan bug dan peningkatan kecil. Berlaku mulai 3.0
-   - Rilis versi baru: (1) tambah versi di urutan teratas `js/kabar.js` (JSON murni, paling banyak 5 butir, isi `tanggal` dan `jenis`), (2) kalau perlu perkenalan, tambah di atas `WHATS_NEW` di ui.js dengan angka `NEWS` baru dan naikkan `NEWS` di engine.js, (3) perbarui `VERSION` di sw.js. Pemain yang sedang membuka game mendapat kartu "Ada versi baru!" (`offline.js` mencari pembaruan tiap kali game dibuka kembali)
+   - Rilis versi baru: (1) tambah versi di urutan teratas `js/kabar.js` (JSON murni, paling banyak 5 butir, isi `tanggal` dan `jenis`), (2) kalau perlu perkenalan, tambah di atas `WHATS_NEW` di ui.js dengan angka `NEWS` baru dan naikkan `NEWS` di engine.js, (3) perbarui `SUM` dan `VERSION` di sw.js. Pemain yang sedang membuka game mendapat kartu "Ada versi baru!" (`offline.js` mencari pembaruan tiap kali game dibuka kembali)
 6. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
 
 ## Main tanpa internet
 Selesai: `sw.js` menyimpan seluruh game di perangkat setelah dibuka sekali lewat alamat web. Font sudah ada di `fonts/`.
-Setiap kali isi game berubah, jalankan `node --test tests/offline.test.js` dan ganti `VERSION` di `sw.js` dengan nilai yang diminta. Kalau lupa, pemain lama tidak mendapat versi baru.
+Setiap kali isi game berubah, jalankan `node --test tests/offline.test.js` dan ganti `SUM`, lalu `VERSION`, di `sw.js` dengan nilai yang diminta. `SUM` membuat unduhan yang tercampur dua versi ditolak (pernah terjadi di 4.0: layar abu-abu tanpa kartu). Kalau game tetap gagal mulai, skrip di `index.html` membuang simpanan berkas dan mengunduh ulang tanpa menyentuh progres. Kalau lupa, pemain lama tidak mendapat versi baru.
 
 ## Aturan yang dijaga
 - Tetap casual: fitur baru cukup satu tap, tanpa bahan, stok, atau pilihan yang bisa salah.
