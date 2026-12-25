@@ -274,9 +274,33 @@
   const wood='#614047',rim='#483342',sun='#ffdc79';
   const shade=(d,a=.13)=>path(d,'#54233b',' opacity="'+a+'"');
   const light=(d,a=.4)=>path(d,'#fffbed',' opacity="'+a+'"');
-  function shell(f,w){
-    const [wall,panel,trim,deep,floor]=paints[f],r=w-6;
-    return box(0,0,w,120,0,wall)+
+  const wallColors={
+    langit:['#c6e6fa','#99c5dc','#6698ba','#406287'],
+    sakura:['#ffdae1','#eeb0bb','#c78094','#854e69'],
+    telur:['#ffe795','#efbc65','#ce8848','#895239'],
+    malam:['#494679','#938dc4','#696499','#36325c'],
+    hutan:['#c1dfbd','#90c3a0','#568c75','#385f54']
+  };
+  const cloudShape=path('M-9 4Q-15 3-12-2Q-11-4-7-4C-6-12 5-12 6-5C14-6 16 4 9 4Z','#fffdf4');
+  function pattern(id,sample=false){
+    const motifs={
+      langit:cloudShape,
+      sakura:path('M0 6Q-10-1-3-8L0-5L3-8Q10-1 0 6','#d57492'),
+      telur:dot(0,0,4,'#fffdea')+dot(8,-6,2,'#dc9637'),
+      malam:star(0,0,5/4)+dot(9,4,1.5,milk),
+      hutan:path('M0-10L-7 1H-4L-10 9H10L4 1H7Z','#518c69')
+    };
+    if(!Object.hasOwn(motifs,id))return '';
+    const spots=sample?[[24,19,1]]:[[24,19,.65],[50,25,.88],[79,18,.61],[102,29,.69],[121,48,.95],[134,31,.42]];
+    return group(spots.map(
+      ([x,y,k],i)=>cast(motifs[id],x,y,k,id==='sakura'?i%2?38:-42:0)).join(''),
+      'opacity="'+(id==='malam'?0.88:id==='langit'?0.66:.34)+'"')+
+      (id==='malam'?path('M122 13A8 8 0 1 0 131 24Q120 25 122 13',sun)+
+        dot(76,57,46,'#bebef8',' opacity=".16"')+dot(76,57,39,'#dedafa',' opacity=".13"'):'');
+  }
+  function shell(f,w,id){
+    const [wall,panel,trim,deep]=wallColors[id]||paints[f],floor=paints[f][4],r=w-6;
+    return box(0,0,w,120,0,wall)+(id?pattern(id):'')+
       path('M0 64H'+w+'V95H0Z',panel)+
       line(repeat(Math.floor(w/15),i=>'M'+(i*15+7)+' 67v23'),trim,1)+
       path('M0 62H'+w+'v4H0ZM0 88H'+w+'v6H0Z',trim)+
@@ -354,6 +378,11 @@
   const rugEdge=outlined(path('M14 97H136L147 116H3Z','none'),rim,1.8);
   /** Alas lantai: `lay` untuk di kamar, `top` tampak atas untuk kartu (kotak 48). */
   const rugs={
+    awan:{
+      lay:path('M14 97H136L147 116H3Z','#83b9d4')+line('M14 113H136',milk,1.4)+
+        repeat(5,i=>move(cloudShape,'translate('+(22+26*i)+' 107) scale(.78 .56)')),
+      top:box(6,10,36,28,0,'#83b9d4')+move(cloudShape,'translate(24 25)')+line('M14 33h20',milk)
+    },
     tikar:{
       lay:path('M14 97H136L147 116H3Z','#e6c588')+line('M13 101.5H137M9 106.500H141M6 111.500H144','#c99c5c',1.3).replace('<path','<path stroke-dasharray="6 4"')+line('M20 98L11 115M130 98l9 17','#6ba58c',3),
       top:path('M6 10H42V38H6Z','#e6c588')+line('M9 17h30M9 24h30M9 31h30','#c99c5c',2).replace('<path','<path stroke-dasharray="6 4"')+line('M10 11v26M38 11v26','#6ba58c',3.4)
@@ -369,6 +398,13 @@
   };
   /** Barang dinding (x 12-40, y 27-62) dan pojok (x 113-139, y 66-109). */
   const things={
+    jam:line('M26 48Q24 63 33 56',rim,5)+line('M26 48Q24 63 33 56','#bd8158',2.5)+
+      outlined(path('M14 39L15 28L22 33Q26 32 30 33L37 28L38 40Q41 53 26 53T14 39Z','#c68b61')+
+        dot(26,42,9,milk),rim,1.7)+line('M22 39L26 42L31 38',rim,1.9)+dot(26,42,1.5,coral)+
+      dot(26,35.5,1,wood)+dot(26,48.5,1,wood),
+    jamur:glow(126,90,7)+outlined(path('M122 87L118 102Q118 108 126 108T134 102L130 87Z','#ffdf85')+
+      path('M111 88C113 69 139 69 141 88Q141 94 126 94T111 88Z','#d77765'),rim,2)+
+      dot(119,85,3,milk)+dot(128,79.5,2.6,milk)+dot(134,87,3.4,milk)+line('M124 97l-1 5',milk,3),
     lampion:dot(26,45,17,sun,' opacity=".32"')+line('M26 8V34',rim,1.6)+line('M26 55v7','#e0a63e',3)+
       outlined(path('M13 45Q13 35 22 34H30Q39 35 39 45T30 56H22Q13 55 13 45Z','#dd625c'),rim,1.8)+
       line('M21 35q-5 10 0 20M31 35q5 10 0 20M26 35v20','#a83f45',1.3)+outlined(box(20,31.500,12,4,1.5,gold)+box(20,54,12,4,1.5,gold),rim,1.6),
@@ -385,7 +421,7 @@
   // Diperkecil dari titik gantung (dinding) dan titik pijak (pojok) supaya kamar tidak sesak.
   const hung=id=>move(things[id],'translate(5.500 6.500) scale(.82)');
   const placed=id=>move(things[id],'translate(21.500 19) scale(.82)');
-  const slotOf=id=>rugs[id]?'lantai':['lampion','lukisan','bintang'].includes(id)?'dinding':'pojok';
+  const slotOf=id=>rugs[id]?'lantai':['lampion','lukisan','bintang','jam'].includes(id)?'dinding':'pojok';
   /** Gambar kecil untuk kartu dan buku. */
   function decor(id){
     const slot=slotOf(id);
@@ -393,12 +429,12 @@
     return svg('decor',48,48,move(things[id],slot==='dinding'?'translate(-7 -29) scale(1.18)':'translate(-116 -76) scale(1.11)'),'xMidYMid meet');
   }
   const cache=new Map();
-  /** deco = {lantai,dinding,pojok}. Dekorasi dinding menggantikan jendela dan lampu bawaan. */
+  /** deco = {lantai,dinding,pojok,cat}. Dekorasi dinding menggantikan jendela dan lampu bawaan. */
   function room(level=1,floor=1,deco={}){
-    const l=clamp(level,5),f=clamp(floor,5),key=['r',l,f,deco.lantai,deco.dinding,deco.pojok].join('/');
+    const l=clamp(level,5),f=clamp(floor,5),key=['r',l,f,deco.lantai,deco.dinding,deco.pojok,deco.cat].join('/');
     if(cache.has(key))return cache.get(key);
-    const [,,trim,deep]=paints[f];
-    let s=shell(f,150);
+    const [,,trim,deep]=wallColors[deco.cat]||paints[f];
+    let s=shell(f,150,deco.cat);
     if(l!==5&&!deco.dinding)s+=windowArt(f)+(f%2?pot(17,61,.46):'');
     s+=path('M0 4H150V8Q145 8 143 15L139 23V10H11V23L7 15Q5 8 0 8Z',trim)+
       path('M3 7H147V9H3Z',deep)+path('M2 9H9V27L5 31L2 28ZM141 9H148V28L145 31L141 27Z',trim)+light('M2 9H148V10H2Z')+
@@ -1122,7 +1158,38 @@
     };
     return svg('gamecard',50,50,cards[id]);
   }
-  const Art = { toy, scenery, gamecard, fest, garland, drama, napping, neighbor, treat, place, decal, memory, trophy, festival, trim, weather, pavement, postcard, cat, room, front, decor, facility, roof, lot, sky, clouds, street };
+  function paint(id){
+    const [wall,panel,trim,deep]=wallColors[id]||paints[1];
+    const sample=id==='malam'?star(14,19,1.1)+star(32,26,.7)+path('M29 10A8 8 0 1 0 37 20Q27 21 29 10',sun):
+      id?pattern(id,true):path('M24 10l5 8-5 8-5-8Z',panel);
+    return svg('paint',48,48,box(3,4,42,40,4,wall)+sample+
+      box(4,30,40,13,3,panel)+line('M14 32v10M24 32v10M34 32v10',trim,1.5)+
+      line('M4 31h40',trim,4)+outlined(box(3,4,42,40,4,'none'),deep,2.5),'xMidYMid meet');
+  }
+  function gift(open){
+    const lid=outlined(box(3,15,42,10,2,'#ffc375')+box(19,15,10,10,0,coral)+
+      path('M24 15C2 16 10-6 24 12C38-6 46 16 24 15Z',coral),rim,2.6);
+    return svg('gift',48,48,outlined(box(7,21,34,23,3,'#eaa059')+box(20,22,8,22,0,coral),rim,2.6)+
+      (open?outlined(path('M7 23L12 14H36L41 23Z',wood)+path('M7 23L1 15L6 6L12 14ZM41 23L47 15L42 6L36 14ZM7 23H41L46 31H2Z','#ffd293'),rim,2.4)+star(24,7,1.2):lid),'xMidYMid meet');
+  }
+  function unbox(kind,id,type='oren'){
+    const [wall,,trim]=wallColors[id]||paints[1];
+    const can=outlined(path('M-17-10H17V15Q0 24-17 15Z',milk)+
+      path('M4-9L14-31L20-28L11-8Z','#be8053')+path('M12-28L16-40L27-35L20-24Z',wall)+
+      box(-20,-14,40,7,3,trim)+path('M-17-9H17V1Q13 6 10 1V-3H1V6Q-4 12-8 6V-2H-17Z',wall),rim,2.4);
+    const prize=kind==='paint'?cast(can,183,54,1,-12):kind==='decor'?
+      cast(decor(id).replace('<svg ','<svg width="48" height="48" '),153,14,1.23,9):
+      cast(coin,182,41,1.8,12)+cast(heart,158,21,.86,-14);
+    const kitty=cat(type,{mood:'happy',still:true}).replace('<svg ','<svg width="100" height="104" ');
+    return svg('unbox',240,170,
+      shade('M31 152Q31 143 116 143T207 152T116 162T31 152Z')+
+      cast(star(0,0,1.6),39,64)+star(61,25,.95)+star(211,77,1.1)+dot(51,48,3,coral)+dot(207,22,3,gold)+
+      outlined(path('M53 104L66 78H154L170 104Z',wood),rim,3)+cast(kitty,61,22)+
+      outlined(path('M53 103H170L165 152H58Z','#db9053')+path('M101 103H122V152H101Z',coral)+
+        path('M53 103L30 122L82 127L111 103L141 127L193 122L170 103Z','#ffce8e'),rim,3)+
+      cast(heart,111,131,.85)+prize,'xMidYMid meet');
+  }
+  const Art = { paint, gift, unbox, toy, scenery, gamecard, fest, garland, drama, napping, neighbor, treat, place, decal, memory, trophy, festival, trim, weather, pavement, postcard, cat, room, front, decor, facility, roof, lot, sky, clouds, street };
   root.Art=Art;
   if(typeof module!=='undefined'&&module.exports)module.exports=Art;
 })(globalThis);

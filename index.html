@@ -900,6 +900,12 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .tile.wide b { flex: 1; min-width: 0; }
 .tile.wide b small { color: var(--tinta); }
 .tile.wide > .ico { flex: none; width: 20px; height: 20px; }
+.tile.box { background: #ffe1e4; }
+.tile.box .gift { width: 46px; height: 46px; }
+.tile.box.empty { background: #fffdf5; border-color: var(--garis); }
+.mail .gift { width: 28px; height: 28px; }
+.art > .gift { width: 44px; height: 44px; }
+#party .burst .unbox { width: 240px; height: 170px; }
 .tiles.rooms { grid-template-columns: repeat(2, minmax(0,1fr)); }
 .tiles.rooms .mini { width: 100%; max-width: 150px; aspect-ratio: 6 / 5; }
 
@@ -937,6 +943,8 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
   .sheet-body > .build-group .suite { display: grid; grid-template-columns: 80px 1fr; text-align: center; }
   .suite .mini { grid-row: span 3; }
   .tiles { grid-template-columns: repeat(5, minmax(0,1fr)); }
+  #party .burst:has(.unbox) { height: 120px; }
+  #party .burst .unbox { width: 170px; height: 120px; }
   .tiles.rooms { grid-template-columns: repeat(4, minmax(0,1fr)); }
 }
 
