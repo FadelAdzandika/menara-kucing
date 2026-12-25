@@ -72,7 +72,18 @@
     now.field.style.transform = `translate(-50%, -50%) scale(${now.scale})`;
   }
 
+  /** Kalau ada yang gagal di tengah permainan, kembali ke menu; layar yang macet tidak bisa ditutup pemain. */
   function loop(time) {
+    try { frame(time); } catch (e) {
+      console.error(e);
+      if (!now) return;
+      const { close } = now;
+      stop();
+      close();
+    }
+  }
+
+  function frame(time) {
     if (!now) return;
     const dt = now.last ? Math.min(0.05, (time - now.last) / 1000) : 0; // layar yang sempat mati tidak dikejar
     now.last = time;
@@ -120,7 +131,7 @@
         nodes.set(it.id, node);
       }
       const key = it.art.join();
-      if (node.painted !== key) { node.painted = key; node.innerHTML = now.paint(...it.art); }
+      if (node.painted !== key) { node.painted = key; try { node.innerHTML = now.paint(...it.art); } catch (e) { console.error(e); node.innerHTML = ''; } } // satu gambar gagal tidak menghentikan permainan
       node.style.transform = `translate(${it.x.toFixed(1)}px, ${it.y.toFixed(1)}px) translateY(-100%) rotate(${(it.r || 0).toFixed(1)}deg)`;
     });
     nodes.forEach((node, id) => { if (!seen.has(id)) { node.remove(); nodes.delete(id); } });

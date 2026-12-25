@@ -1398,6 +1398,7 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 <div id="loading" role="status" aria-label="Menyiapkan hotel"><style>
 #loading{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#248983,#12575b 74%);color:#fff6df;transition:opacity 250ms;text-align:center;font:700 15px/1.45 "Plus Jakarta Sans",sans-serif}
 #loading.done{opacity:0;pointer-events:none}
+#loading button{margin-top:4px;min-width:170px;min-height:48px;padding:0 20px;border:3px solid #25263c;border-radius:14px;background:#ffca47;color:#25263c;font:inherit;cursor:pointer}
 #loading .load-title{font:400 min(13vw,6.8vh,56px)/1 Bungee,sans-serif;letter-spacing:.025em;color:#fff6df;text-shadow:0 4px #25263c;-webkit-text-stroke:4px #25263c;paint-order:stroke fill}
 #loading .load-title span{color:#ffca47;display:block;font-size:1.18em}
 #loading svg{display:block;width:min(78vw,43vh,310px);height:auto;margin:1vh 0 0}
@@ -1446,7 +1447,7 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 <div class="fish"><div class="bar"><i></i></div></div>
 <p id="loading-tip"></p></div>
 <script>
-  // Layar muat tampil sebelum berkas lain dibaca. ui.js menutupnya; kalau gagal dimuat, layar ini pergi sendiri.
+  // Layar muat tampil sebelum berkas lain dibaca. ui.js menutupnya.
   function muat(p) { document.getElementById('loading').style.setProperty('--p', p); }
   document.getElementById('loading-tip').textContent = [
     'Tamu yang bahagia membayar lebih banyak.', 'Gelembung bulan berarti ada yang sedang bermimpi. Intip, yuk.',
@@ -1454,7 +1455,43 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
     'Sedang membangunkan resepsionis. Dia kucing, jadi agak lama.', 'Terlewat sesuatu? Tenang, nanti ada lagi.',
     'Hari Hujan? Tunggu sorenya, ada pelangi.', 'Menghitung kardus kosong. Semuanya terisi kucing.',
   ][Math.floor(Math.random() * 8)];
-  setTimeout(function () { var el = document.getElementById('loading'); if (el) el.remove(); }, 8000);
+  /*
+   * Kalau game tidak berhasil mulai, biasanya berkas yang tersimpan rusak atau tercampur dua versi.
+   * Simpanan berkasnya dibuang dan diunduh ulang: sekali otomatis, sesudahnya lewat tombol. Progres di localStorage tidak disentuh.
+   */
+  (function () {
+    var web = /^https?:$/.test(location.protocol) && window.top === window && 'caches' in window;
+    function ingat(v) { try { if (v === undefined) return sessionStorage.getItem('meong-pulih'); sessionStorage.setItem('meong-pulih', v); } catch (e) { return '1'; } }
+    function tanya(teks) {
+      var tip = document.getElementById('loading-tip');
+      if (!tip) return;
+      tip.textContent = teks;
+      if (document.getElementById('loading-retry')) return;
+      var b = document.createElement('button');
+      b.id = 'loading-retry'; b.type = 'button'; b.textContent = 'Coba lagi'; b.onclick = pulihkan;
+      tip.after(b);
+    }
+    function pulihkan() {
+      document.getElementById('loading-tip').textContent = 'Memperbaiki berkas game. Hotel dan kucingmu tetap aman.';
+      fetch('sw.js', { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('situs belum siap');
+        return navigator.serviceWorker ? navigator.serviceWorker.getRegistrations() : [];
+      }).then(function (all) { return Promise.all(all.map(function (reg) { return reg.unregister(); })); })
+        .then(function () { return caches.keys(); })
+        .then(function (keys) { return Promise.all(keys.filter(function (k) { return k.indexOf('menara-meong-') === 0; }).map(function (k) { return caches.delete(k); })); })
+        .then(function () { location.reload(); })
+        .catch(function () { tanya('Berkas game perlu diunduh ulang. Sambungkan ke internet, lalu coba lagi. Hotelmu tetap aman.'); });
+    }
+    if (!web) { setTimeout(function () { var el = document.getElementById('loading'); if (el) el.remove(); }, 8000); return; }
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        if (window.menaraJalan) return;
+        if (ingat()) { tanya('Game belum bisa dibuka. Coba lagi sebentar lagi. Hotelmu tetap aman.'); return; }
+        ingat('1');
+        pulihkan();
+      }, 400);
+    });
+  })();
   muat(0.15);
 </script>
 <div id="app">

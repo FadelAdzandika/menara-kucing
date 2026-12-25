@@ -1671,7 +1671,11 @@
     party = Object.assign(next, { shownAt: Date.now() });
     $('party').hidden = false;
     $('fx').textContent = ''; // angka melayang tidak menutupi kartu
-    render();
+    try { render(); } catch (e) { // kartu yang gagal digambar dilewati, jangan sampai tinggal layar gelap yang menahan semua tombol
+      console.error(e);
+      hideParty();
+      return;
+    }
     syncInert();
     play(party.kind === 'lesson' ? 'care' : 'build');
     animate($('party').querySelector('.card'), [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'scale(1.04)', opacity: 1, offset: 0.7 }, { transform: 'none' }], 260);
@@ -2987,6 +2991,8 @@
     window.addEventListener('resize', () => { pointerKey = ''; }); // sasaran yang terdorong keluar layar digulir lagi
     setInterval(loop, 200);
     trackPointer();
+    window.menaraJalan = true; // dibaca pemulih berkas di index.html
+    try { sessionStorage.removeItem('meong-pulih'); } catch (e) { /* tidak wajib */ }
     hideLoading();
   }
 

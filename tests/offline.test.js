@@ -12,6 +12,12 @@ const text = (f) => read(f).toString('utf8').replace(/\r\n/g, '\n');
 const sw = text('sw.js');
 const files = [...sw.match(/const FILES = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => (m[1] === './' ? 'index.html' : m[1]));
 
+test('sidik jari berkas cocok, supaya unduhan campuran dua versi ditolak', () => {
+  const sha = (data) => createHash('sha256').update(data).digest('hex');
+  const want = sha(files.map((f) => sha(/\.(png|woff2)$/.test(f) ? read(f) : text(f))).join('')).slice(0, 12);
+  assert.equal(sw.match(/const SUM = '([^']*)'/)[1], want, `ganti SUM di sw.js menjadi '${want}', lalu perbarui VERSION`);
+});
+
 test('versi offline mengikuti isi game', () => {
   const hash = createHash('sha256').update(sw.replace(/const VERSION = '[^']*'/, ''));
   files.forEach((f) => hash.update(f + '\0').update(/\.(png|woff2)$/.test(f) ? read(f) : text(f)));
