@@ -254,5 +254,20 @@
   /** Teks drama dengan nama pemerannya. part: 1-3 = adegan, 'a' atau 'b' = penutup. */
   function dramaLine(text, a, b) { return text.replace(/\{a\}/g, a).replace(/\{b\}/g, b); }
 
-  return { dramas, dramaLine, napLines, neighborLines, giftLines, postcards, photoLines, tales, findLines, clues, reveals, reviews };
+  /** Kucing cilik: satu kalimat per jenis. */
+  const kidLines = {
+    oren: 'Baru bisa jalan minggu lalu. Sudah menguasai dua kamar.',
+    belang: 'Ikut jaga pos. Tertidur di menit pertama.',
+    kecap: 'Bersembunyi di bayangan sendiri, lalu kaget.',
+    telon: 'Belum bisa memilih mau jadi warna apa.',
+    siam: 'Kosakatanya baru satu, tapi diulang terus.',
+    persia: 'Lebih banyak bulunya daripada kucingnya.',
+    sphynx: 'Sweternya masih kebesaran. Katanya nanti muat.',
+    astro: 'Cita-citanya ke bulan. Untuk sekarang, ke atas lemari.',
+    selancar: 'Berlatih ombak di keset kamar mandi.',
+    pelampung: 'Pelampungnya dipakai juga waktu minum.',
+    turis: 'Memotret kakinya sendiri 14 kali.',
+    penyelam: 'Menahan napas tiga detik, lalu minta tepuk tangan.',
+  };
+  return { kidLines, dramas, dramaLine, napLines, neighborLines, giftLines, postcards, photoLines, tales, findLines, clues, reveals, reviews };
 });

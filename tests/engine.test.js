@@ -889,6 +889,8 @@ const SCENES = {
   suka: () => { const s = pupil(3); E.placeDecor(s, '1A', 'tikar'); checkIn(s, '1A'); return [s]; },
   jenis: () => { const s = pupil(); s.album.oren = 1; s.queue = [guestOf('mager', 'belang')]; return [s]; },
   pantai: () => [pupil(5)],
+  cilik: () => { const s = pupil(3); checkIn(s, '1A').cat.kid = 'baru'; return [s]; },
+  kucingku: () => { const s = pupil(3); s.regulars = [friend('Mochi')]; return [s]; },
   buku: () => [pupil(1, { seen: {} })],
 };
 E.TRAIT_IDS.forEach((trait) => {
@@ -970,7 +972,7 @@ test('simpanan lama: hal yang sudah dikenal tidak diajarkan, hanya diberi tahu a
   const s = E.restore(old, NOW);
   assert.equal(s.guide, null);
   assert.equal(s.tips, true);
-  assert.deepEqual(E.LESSONS.filter((l) => !s.seen[l.id]).map((l) => l.id), ['hias', 'langganan', 'misterius', 'foto', 'suka', 'pantai', 'buku'], 'fitur baru tetap dikenalkan');
+  assert.deepEqual(E.LESSONS.filter((l) => !s.seen[l.id]).map((l) => l.id), ['hias', 'langganan', 'misterius', 'foto', 'suka', 'pantai', 'cilik', 'kucingku', 'buku'], 'fitur baru tetap dikenalkan');
   E.tick(s, 3, calm);
   assert.deepEqual([lessonId(s), E.nextLesson(s).note], ['buku', true]);
   assert.equal(E.learn(s, 'buku').kind, 'book');
@@ -2220,6 +2222,93 @@ test('pantai: terbuka setelah lima lantai, dan kunjungan pertama membuka hotelny
   assert.deepEqual([s.place, s.floors, s.rooms.length, s.rooms[0].beach], ['kota', 5, 10, undefined]);
 });
 
+test('nama hotel: dibersihkan, per hotel, dan bisa dikembalikan', () => {
+  const s = hotel(5);
+  assert.equal(E.renameHotel(s, '  Istana   <b>Meong</b> / "&; Pakde Jaya ').name, 'Istana bMeongb P');
+  assert.equal(E.renameHotel(s, 'Kafé Oyén').name, 'Kafe Oyen');
+  assert.equal(E.renameHotel(s, '🐱').ok, false);
+  assert.equal(s.names.kota, 'Kafe Oyen', 'nama yang ditolak tidak mengubah apa pun');
+  E.visit(s);
+  E.renameHotel(s, 'Pantai Oyen');
+  assert.deepEqual(reload(s).names, { kota: 'Kafe Oyen', pantai: 'Pantai Oyen' });
+  assert.ok(E.fromCode(E.toCode(s, NOW), NOW).names.kota);
+  E.renameHotel(s, '');
+  assert.deepEqual(s.names, { kota: 'Kafe Oyen' });
+  assert.deepEqual(E.restore({ ...E.toSave(s, NOW), names: { kota: '<img src=x>', pantai: 7, lain: 'x' } }, NOW).names, { kota: 'img srcx' });
+});
+
+test('kucingku: dibuat gratis, dielus sekali sehari, dan bisa didandani lagi', () => {
+  assert.equal(E.adoptPet(hotel(1), 'Oyen', {}).ok, false);
+  const s = hotel(3);
+  assert.equal(E.adoptPet(s, ' ', {}).ok, false);
+  assert.equal(E.patPet(s).ok, false);
+  const { coins, hearts } = s;
+  assert.ok(E.adoptPet(s, 'Oyen', { warna: 'pink', corak: 'xxx' }).first);
+  assert.equal(E.petType(s.pet.look), 'milik-bulat-pink-polos-merah');
+  assert.equal(E.patPet(s).hearts, E.PET.hearts);
+  assert.equal(E.patPet(s).hearts, 0);
+  assert.deepEqual([s.coins, s.hearts], [coins, hearts + E.PET.hearts]);
+  assert.equal(E.adoptPet(s, 'Oyen Jr.', { warna: 'abu' }).first, false);
+  assert.equal(E.petReady(s), false, 'ganti baju tidak memberi hati lagi');
+  assert.deepEqual(reload(s).pet, s.pet);
+  s.t += E.DAY_LENGTH;
+  assert.equal(E.petReady(s), true);
+  assert.equal(E.restore({ ...E.toSave(s, NOW), pet: { name: '<>', look: 3 } }, NOW).pet, null);
+  assert.equal(E.restore({ ...E.toSave(s, NOW), pet: { name: 'A', look: null, day: 1e15 } }, NOW).pet.look.bentuk, 'bulat');
+});
+
+test('kucingku berjalan lantai demi lantai dan tidak menutupi kucing lain', () => {
+  for (let floors = 1; floors <= 5; floors++) {
+    const s = hotel(floors);
+    s.pet = { name: 'A', look: E.petLook({}), day: 0, pats: 0 };
+    const seen = new Set();
+    let last = null;
+    for (let i = 0; i < 20; i++, s.t += E.PET.stroll) {
+      const f = E.petFloor(s);
+      assert.ok(f >= 1 && f <= floors && (last === null || Math.abs(f - last) <= 1));
+      seen.add(last = f);
+    }
+    assert.equal(seen.size, floors);
+  }
+  const s = hotel(2);
+  s.pet = { name: 'A', look: E.petLook({}), day: 0, pats: 0 };
+  s.t = 0;
+  s.nap = { id: E.NAPS.find((n) => n.floor === 1)?.id || E.NAPS[0].id };
+  const at = E.NAPS.find((n) => n.id === s.nap.id).floor;
+  s.t = (at - 1) * E.PET.stroll;
+  assert.equal(E.petFloor(s), null);
+});
+
+test('kucing cilik: datang bersama tamu biasa, satu tap, dan tersimpan', () => {
+  const s = hotel(3);
+  const room = checkIn(s, '1A');
+  assert.equal(E.playKid(s, '1A').ok, false);
+  room.cat.kid = 'baru';
+  assert.equal(reload(s).rooms[0].cat.kid, 'baru');
+  const { hearts } = s;
+  const r = E.playKid(s, '1A');
+  assert.deepEqual([r.type, r.first, r.count, r.trick, s.hearts - hearts], ['oren', true, 1, E.TRICKS[0], E.KID.hearts]);
+  assert.equal(E.playKid(s, '1A').ok, false, 'sekali per tamu');
+  assert.deepEqual([reload(s).kids, reload(s).rooms[0].cat.kid], [{ oren: 1 }, E.TRICKS[0]]);
+  const raw = E.toSave(s, NOW);
+  raw.rooms[0].cat.kid = '<b>';
+  raw.kids = { oren: -4, hantu: 3, x: 1 };
+  assert.deepEqual([E.restore(raw, NOW).rooms[0].cat.kid, E.restore(raw, NOW).kids], [undefined, {}]);
+  // Dari tamu yang datang sendiri: cukup sering, dan tidak pernah dari kucing misterius.
+  let kids = 0;
+  let all = 0;
+  const wild = hotel(5, { nextGuest: 0 });
+  const rng = E.makeRng(4);
+  for (let i = 0; i < 3000; i++) {
+    E.tick(wild, 1, rng);
+    wild.queue.forEach((g) => { all++; if (g.kid) { kids++; assert.ok(E.ALL_CATS.some((c) => c.id === g.type)); } });
+    wild.queue = [];
+  }
+  assert.ok(kids / all > 0.08 && kids / all < 0.25, kids + '/' + all);
+  const small = hotel(2, { nextGuest: 0 });
+  for (let i = 0; i < 1000; i++) { E.tick(small, 1, rng); assert.ok(small.queue.every((g) => !g.kid)); small.queue = []; }
+});
+
 test('pantai: syarat dan bayaran diperiksa, dan hanya dibayar sekali', () => {
   const s = hotel(5, { hearts: E.BEACH.hearts - 1 });
   assert.deepEqual(E.branchNeeds(s).map((n) => n.ok), [true, false]);
@@ -2426,5 +2515,6 @@ test('pantai: mengulang panduan membawa pemain kembali ke Hotel Kota', () => {
 });
 
 test('pantai: teks harta lengkap', () => {
+  assert.deepEqual(Object.keys(Stories.kidLines).sort(), E.ALL_CATS.map((c) => c.id).sort());
   assert.deepEqual(Object.keys(Stories.findLines).sort(), E.FINDS.map((f) => f.id).sort());
 });

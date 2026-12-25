@@ -84,6 +84,22 @@ test('lift: selalu tepat satu pelaku, salah atau telat tidak menghentikan permai
   }
 });
 
+test('umpet: selalu ada yang bersembunyi, salah tap tidak dihukum, dan selesai tepat waktu', () => {
+  const quick = run('umpet', 5, (s, r, f) => { if (f % 30 === 0) r.choose(s, s.spots.findIndex((x) => x.type && !x.found)); });
+  assert.ok(quick.s.score > 25 && quick.s.score < 60, 'nilai ' + quick.s.score);
+  assert.ok(Math.abs(quick.seconds - G.HIDE.time) < 0.1);
+  const wrong = run('umpet', 6, (s, r, f) => {
+    const n = s.spots.filter((x) => x.type).length;
+    assert.ok(n >= 1 && n <= G.HIDE.most && s.spots.length === 9);
+    if (f % 20 === 0) r.choose(s, s.spots.findIndex((x) => !x.type));
+  });
+  assert.deepEqual([wrong.s.score, wrong.s.round], [0, 0]);
+  assert.ok(Math.abs(wrong.seconds - G.HIDE.time) < 0.1);
+  const s = G.RULES.umpet.create({ types: TYPES, rng: E.makeRng(1) });
+  [-1, 9, NaN].forEach((i) => assert.doesNotThrow(() => G.RULES.umpet.choose(s, i)));
+  G.RULES.umpet.scene(s).forEach((it) => assert.ok(it.x - 46 >= 0 && it.x + 46 <= G.FIELD.w + 1 && it.y - 96 >= 0 && it.y <= G.FIELD.h, JSON.stringify(it)));
+});
+
 test('hadiah: tiga permainan pertama tiap hari dibayar, rekor selalu tersimpan', () => {
   assert.deepEqual(E.GAMES.map((g) => g.id).sort(), Object.keys(G.RULES).sort());
   const s = E.newState(0);
@@ -110,5 +126,5 @@ test('hadiah: tiga permainan pertama tiap hari dibayar, rekor selalu tersimpan',
   assert.ok(Number.isSafeInteger(bad.games.best.lift));
   const old = E.toSave(s, 0);
   delete old.games;
-  assert.deepEqual(E.restore(old, 0).games.best, { menara: 0, ikan: 0, lift: 0 });
+  assert.deepEqual(E.restore(old, 0).games.best, { menara: 0, ikan: 0, lift: 0, umpet: 0 });
 });
