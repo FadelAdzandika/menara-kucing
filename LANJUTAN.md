@@ -28,7 +28,10 @@ Diperbarui 23 Desember 2026.
    - Selesai: nama hotel (`renameHotel`, tap papan atap), kucingku (`PET`, `PET_LOOK`, `adoptPet`, `petFloor`; jenisnya untuk digambar `milik-bentuk-warna-corak-kalung`), kucing cilik (`KID`, `playKid`, `cat.kid`), minigame Petak Umpet (`HIDE`), dan kartu pamer (`drawShare` di ui.js, gambarnya `Art.showcard`). Nama dari pemain selalu lewat `cleanName`
    - Selesai: mimpi (`DREAMS`, `peekDream`), baju Kucingku (`PET_LOOK.baju`, angka terakhir = level terbukanya), pelangi dan salju (`weatherId`, `catchRainbow`), serta Level dan XP. XP dihitung `xpOf(s)` dari catatan yang sudah ada, jadi yang disimpan hanya `level` (hadiah yang sudah diterima). Sumber XP baru harus angka yang tidak pernah berkurang
    - Selesai: layar muat (`#loading` di index.html, ditutup `hideLoading` di ui.js)
-   - Rilis versi baru: (1) tambah versi di urutan teratas `js/kabar.js` (JSON murni, paling banyak 5 butir), (2) kalau perlu perkenalan, ganti `WHATS_NEW` di ui.js dan naikkan `NEWS` di engine.js, (3) perbarui `VERSION` di sw.js. Pemain yang sedang membuka game mendapat kartu "Ada versi baru!" (`offline.js` mencari pembaruan tiap kali game dibuka kembali)
+   - Selesai: stempel harian (`STAMP`, `stampCard`, `stampDaily`; memakai tanggal di perangkat, bukan hari hotel; kartu penuh membuka baju lewat angka kelima di `PET_LOOK.baju`), minigame Cuci Kucing (`WASH`), tutorial minigame (`TUTOR` di play.js, pemain contohnya `DEMO` di games.js, tampil sekali lewat `gameNew`), dan Riwayat versi di Menu
+   - Minigame baru wajib punya aturan di `RULES`, contoh main di `DEMO`, tiga langkah di `TUTOR`, dan latar serta gambar kartu di art.js
+   - Nomor versi X.Y: X naik untuk update besar (fitur baru), Y naik untuk perbaikan bug dan peningkatan kecil. Berlaku mulai 3.0
+   - Rilis versi baru: (1) tambah versi di urutan teratas `js/kabar.js` (JSON murni, paling banyak 5 butir, isi `tanggal` dan `jenis`), (2) kalau perlu perkenalan, tambah di atas `WHATS_NEW` di ui.js dengan angka `NEWS` baru dan naikkan `NEWS` di engine.js, (3) perbarui `VERSION` di sw.js. Pemain yang sedang membuka game mendapat kartu "Ada versi baru!" (`offline.js` mencari pembaruan tiap kali game dibuka kembali)
 6. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
 
 ## Main tanpa internet

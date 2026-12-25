@@ -228,9 +228,9 @@ button.kid { pointer-events: auto; }
 .lv-head .bar { display: block; }
 .lv-head small { display: block; margin-top: 4px; font-size: 13px; }
 #party [data-key^="news"] .burst { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; }
-#party [data-key="news1"] .burst > .cat { width: 88px; }
-#party [data-key="news3"] .burst { background: linear-gradient(#7cc8ef,#d9f1ff); overflow: hidden; }
-#party [data-key="news3"] .burst .postcard { position: absolute; inset: 34px 0 0; }
+#party [data-key^="newsbaju"] .burst > .cat { width: 88px; }
+#party [data-key="newscuaca"] .burst { background: linear-gradient(#7cc8ef,#d9f1ff); overflow: hidden; }
+#party [data-key="newscuaca"] .burst .postcard { position: absolute; inset: 34px 0 0; }
 .new-tag { position: absolute; left: 12px; top: 28px; z-index: 1; padding: 3px 10px; background: var(--sirup); color: #fff; font-size: 12px; font-weight: 800; border-radius: 20px; }
 .fresh { margin: 0 20px 12px; padding: 0; list-style: none; text-align: left; font-size: 14px; font-weight: 700; }
 .fresh li { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
@@ -240,6 +240,44 @@ button.kid { pointer-events: auto; }
 .dots { display: flex; justify-content: center; gap: 7px; padding-bottom: 12px; }
 .dots i { width: 8px; height: 8px; border-radius: 50%; background: #b9cfd0; }
 .dots i.on { width: 20px; border-radius: 4px; background: var(--daun); }
+/* Kartu stempel harian */
+.caps { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 8px 4px; padding: 14px 14px 4px; }
+.caps > * { grid-column: span 2; display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 0; background: none; font-weight: 700; color: var(--tinta-lembut); }
+.caps > :nth-child(5) { grid-column: 2/span 2; }
+.caps .cap { width: 52px; height: 52px; }
+.caps small { font-size: 12px; }
+.caps .siap { color: var(--sirup-tua); }
+.caps .siap .cap { animation: capCall 1.4s ease-in-out infinite; }
+.caps .baru .cap { animation: capHit .35s ease-out; }
+.cap svg, .capper svg, .cover svg { display: block; width: 100%; height: 100%; }
+.burst > .capper { width: 118px; }
+.burst > .cover { width: 104px; height: 104px; }
+@keyframes capCall { 50% { transform: scale(1.09); } }
+@keyframes capHit { 0% { transform: scale(1.9) rotate(-14deg); opacity: 0; } 70% { transform: scale(.92); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .caps .cap { animation: none !important; } }
+/* Riwayat versi */
+.versions { margin: 14px 0 0; padding: 0 0 0 16px; list-style: none; border-left: 3px solid #b9dcd6; }
+.versions > li { position: relative; padding-bottom: 14px; }
+.versions > li::before { content: ""; position: absolute; left: -24px; top: 5px; width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 3px solid var(--daun); }
+.versions > li:first-child::before { background: var(--kunyit); }
+.ver-head { display: flex; align-items: center; gap: 8px; }
+.ver-head small { margin-left: auto; font-size: 13px; color: var(--tinta-lembut); }
+.versions h3 { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
+.kind { padding: 2px 8px; border-radius: 20px; font: 700 12px var(--isi); background: var(--tosca-pucat); color: #125749; }
+.kind.kecil { background: #ece3ff; color: #4a3580; }
+.ver-link { display: block; width: 100%; min-height: 44px; margin-bottom: -8px; font-size: 13px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  #party .card[data-key="stamp"] { max-width: 480px; }
+  #party [data-key="stamp"] .burst { height: 66px; padding-top: 14px; }
+  #party [data-key="stamp"] .burst > .cat { width: 48px; }
+  #party [data-key="stamp"] p { padding-block: 2px 6px; }
+  #party [data-key="stamp"] .choices { display: flex; justify-content: center; gap: 8px; padding: 0 12px 12px; }
+  .caps { grid-template-columns: repeat(7,minmax(0,1fr)); padding-top: 6px; }
+  .caps > *, .caps > :nth-child(5) { grid-column: auto; }
+  .burst > .capper { width: 76px; }
+  #party [data-key="stamp"] .capper { width: 58px; }
+  .burst > .cover { width: 72px; height: 72px; }
+}
 .tiles.wears { grid-template-columns: repeat(auto-fill, minmax(92px,1fr)); }
 .photos.visions { grid-template-columns: repeat(auto-fill, minmax(140px,1fr)); }
 .hud .meter small { overflow: hidden; white-space: nowrap; }
@@ -248,7 +286,7 @@ button.kid { pointer-events: auto; }
   #party :is([data-key^="level"],[data-key="update"],[data-key^="dream"],[data-key^="news"],[data-key^="morning"]) .burst { height: 100px; padding-top: 12px; }
   #party :is([data-key^="level"],[data-key="update"]) .burst > .cat { width: 70px; }
   #party [data-key^="level"] .lv-big { width: 70px; height: 70px; }
-  #party [data-key="news1"] .burst > .cat { width: 66px; }
+  #party [data-key^="newsbaju"] .burst > .cat { width: 66px; }
   #party [data-key^="news"] .lv-big { width: 70px; height: 70px; }
   #party [data-key^="news"] p { padding-block: 4px 8px; }
   #party [data-key^="news"] .dots { padding-bottom: 8px; }
@@ -328,8 +366,9 @@ button.kid { pointer-events: auto; }
 .quick .art > .cat > svg { height: 100%; }
 .quick .art > .mini { width: 54px; height: 44px; border-radius: 8px; overflow: hidden; }
 .quick b { display: grid; place-items: center; flex: 1; }
-.menu-part .play-row { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; }
+.menu-part .play-row { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 5px; }
 .menu-part .play-card { font-size: 12px; }
+.play-cuci { --cover: #8fd3f5; --paper: #dff3fd; }
 .play-umpet { --cover: #b9a2ec; --paper: #ece3ff; }
 .find[data-id=cilik] .art { background: #ffe2a3; }
 .photos.kids .kitten { display: block; width: 72px; height: 76px; margin: 0 auto; }
@@ -402,6 +441,7 @@ button.kid { pointer-events: auto; }
 #game[hidden] { display: none; }
 #game[data-game="menara"] { --cover: #ffcc63; --paper: #fff0bf; }
 #game[data-game="ikan"] { --cover: #67d5cb; --paper: #d6f8ee; }
+#game[data-game="cuci"] { --cover: #8fd3f5; --paper: #dff3fd; }
 #game[data-game="umpet"] { --cover: #b9a2ec; --paper: #ece3ff; }
 #game[data-game="lift"] { --cover: #ffa69d; --paper: #ffe1d7; }
 .g-head { display: flex; align-items: center; gap: 8px; padding: 0 6px 6px 14px; }
@@ -445,7 +485,29 @@ button.kid { pointer-events: auto; }
 .g-go::before { content: ""; border-left: 10px solid; border-block: 6px solid transparent; }
 .g-start:active .g-go { transform: translateY(2px); }
 .g-field:focus-visible + .g-start .g-go { outline: 3px solid var(--tosca); outline-offset: 3px; }
-#game.waiting[data-game="lift"] .g-items { visibility: hidden; }
+#game.waiting[data-game="lift"] .g-field .g-items { visibility: hidden; }
+.g-ready .link { min-height: 44px; margin: -8px 0 -12px; display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.g-ready .link .ico { width: 20px; height: 20px; }
+/* Tutorial minigame: lapangan contoh 300 x 380 yang diperkecil, bagian bawahnya yang paling penting. */
+.g-start.teaching { cursor: default; }
+.g-tutor { --k: .74; gap: 12px; padding-bottom: 16px; max-width: 320px; }
+.g-tutor .g-demo { position: relative; width: 100%; height: calc(380px * var(--k)); overflow: hidden; border-bottom: 2px solid var(--tinta); background: var(--cover); }
+.g-mini { position: absolute; left: 50%; bottom: 0; width: 300px; height: 380px; margin-left: -150px; transform: scale(var(--k)); transform-origin: 50% 100%; }
+.g-tutor .g-mini svg { width: 100%; height: auto; }
+.g-tutor .g-back svg { height: 100%; }
+.g-tutor .g-back { overflow: visible; box-shadow: none; }
+.g-hand { position: absolute; left: -10px; top: 0; z-index: 3; width: 58px; transform-origin: 10px 0; filter: drop-shadow(0 3px 0 #14243455); }
+.g-hand svg { display: block; width: 100%; transform: rotate(-28deg); transform-origin: 20% 0; }
+.g-steps { display: grid; justify-items: center; gap: 10px; width: 100%; padding: 0 16px; }
+.g-steps ol { display: grid; gap: 6px; width: 100%; margin: 0; padding: 0; list-style: none; counter-reset: langkah; text-align: left; font-size: 14px; font-weight: 700; }
+.g-steps li { counter-increment: langkah; display: flex; align-items: center; gap: 9px; }
+.g-steps li::before { content: counter(langkah); display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--cover); border: 2px solid var(--tinta); font-size: 13px; }
+@media (max-height: 720px) { .g-tutor { --k: .58; gap: 10px; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .g-tutor { --k: .74; grid-template-columns: 222px 1fr; align-items: center; gap: 0; padding: 0; max-width: 540px; }
+  .g-tutor .g-demo { height: min(281px, calc(100vh - 84px)); border-bottom: 0; border-right: 2px solid var(--tinta); }
+  .g-steps { padding: 8px 14px; }
+}
 .g-points { display: grid; justify-items: end; }
 .g-best { font-size: 13px; font-weight: 700; }
 .g-end { z-index: 4; }

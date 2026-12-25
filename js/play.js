@@ -1,14 +1,42 @@
 /* Layar minigame: menggambar adegan dari js/games.js dan meneruskan tap, geseran, dan papan ketik. */
 (function () {
   'use strict';
-  const { FIELD, RULES } = window.Games;
-  const HINT = { menara: 'Tap untuk menjatuhkan kucing', ikan: 'Geser mangkuk ke kiri dan kanan', lift: 'Satu mukanya beda. Tap pelakunya!', umpet: 'Ada ekor atau telinga? Tap!' };
-  const SAY = { pas: 'Pas!', luput: 'Meleset!', emas: '+3', ikan: '+1', sandal: 'Sandal Pak Kumis!', kena: 'Ketahuan!', salah: 'Bukan aku!', telat: 'Telat!', ketemu: 'Ketemu!', kosong: 'Kosong!' };
-  const SOUND = { pas: 'buy', hap: 'tap', luput: 'no', ikan: 'tap', emas: 'coin', sandal: 'no', kena: 'coin', salah: 'no', telat: 'no', ketemu: 'coin', kosong: 'tap' };
+  const { FIELD, RULES, demo } = window.Games;
+  const HINT = { menara: 'Tap untuk menjatuhkan kucing', ikan: 'Geser mangkuk ke kiri dan kanan', lift: 'Satu mukanya beda. Tap pelakunya!', umpet: 'Ada ekor atau telinga? Tap!', cuci: 'Usap lumpurnya sampai bersih' };
+  /** Tutorial tiga langkah, tampil bersama contoh main saat permainan pertama kali dibuka. */
+  const TUTOR = {
+    menara: ['Kucing berayun di atas menara', 'Tap saat posisinya pas di tengah', 'Meleset tiga kali, permainan selesai'],
+    ikan: ['Geser mangkuk ke kiri dan kanan', 'Tadah ikannya, yang emas bernilai 3', 'Sandal tidak bernilai, biarkan jatuh'],
+    lift: ['Ada yang kentut di dalam lift!', 'Cari satu kucing yang mukanya beda', 'Tap dia sebelum waktunya habis'],
+    umpet: ['Kucing bersembunyi di balik benda', 'Cari ekor atau telinga yang kelihatan', 'Tap untuk menemukannya'],
+    cuci: ['Usap lumpurnya sampai jadi busa', 'Usap busanya sampai hilang', 'Kucing bersih berganti yang baru'],
+  };
+  const SAY = { pas: 'Pas!', luput: 'Meleset!', emas: '+3', ikan: '+1', sandal: 'Sandal Pak Kumis!', kena: 'Ketahuan!', salah: 'Bukan aku!', telat: 'Telat!', ketemu: 'Ketemu!', kosong: 'Kosong!', bersih: 'Kinclong!' };
+  const SOUND = { pas: 'buy', hap: 'tap', luput: 'no', ikan: 'tap', emas: 'coin', sandal: 'no', kena: 'coin', salah: 'no', telat: 'no', ketemu: 'coin', kosong: 'tap', busa: 'tap', bilas: 'care', bersih: 'coin' };
   let now = null; // permainan yang sedang tampil
 
+  const readyHTML = ({ id, paint, icon }) => `<div class="g-ready"><span class="art" aria-hidden="true">${paint('gamecard', id)}</span><b>${HINT[id]}</b><span class="g-go btn">Tap untuk mulai</span><button class="link" data-g="how">${icon('buku')} Cara main</button></div>`;
+  const tutorHTML = ({ id, title, paint, hand }) => `<div class="g-ready g-tutor"><div class="g-demo" aria-hidden="true"><div class="g-mini"><div class="g-back">${paint('scenery', id)}</div><div class="g-items"></div><div class="g-hand">${hand}</div></div></div>
+    <div class="g-steps"><b>Cara main ${title}</b><ol>${TUTOR[id].map((x) => `<li>${x}</li>`).join('')}</ol><button class="g-go btn" data-g="go">Mulai main</button></div></div>`;
+
+  /** Contoh main berjalan di lapangan kecilnya sendiri, tidak menyentuh permainan yang menunggu. */
+  function teach() {
+    const start = now.box.querySelector('.g-start');
+    start.innerHTML = tutorHTML(now);
+    start.classList.add('teaching');
+    now.demo = { ...demo(now.id, { types: now.types, rng: Math.random }), nodes: new Map(), items: start.querySelector('.g-items'), pointer: start.querySelector('.g-hand') };
+    showDemo(0);
+  }
+  function showDemo(dt) {
+    const d = now.demo;
+    d.step(dt);
+    paintScene(RULES[now.id].scene(d.now()), d.nodes, d.items, 'span');
+    const { x, y, down } = d.point();
+    d.pointer.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${down ? 0.86 : 1})`;
+  }
+
   /**
-   * options: { box, id, title, types, best() -> teks rekor atau 0, paint(kind, ...args), icon, sound(name), end(score) -> html, close() }
+   * options: { box, id, title, types, best() -> teks rekor atau 0, paint(kind, ...args), icon, sound(name), end(score) -> html, close(), hand (svg jari), fresh() -> belum pernah main, taught() -> tutorialnya sudah dilihat }
    * ready = true: langsung jalan, dipakai "Main lagi". Selain itu permainan menunggu tap pertama supaya pemain sempat bersiap.
    */
   function start(options, ready = false) {
@@ -16,13 +44,14 @@
     const rules = RULES[options.id];
     const { box, icon } = options;
     box.innerHTML = `<div class="g-head"><div class="g-title"><b>${options.title}</b><div class="g-say" aria-live="polite"></div></div><span class="g-lives" role="img"></span><span class="g-round" hidden></span><span class="g-points"><span class="g-score" aria-live="polite">0</span>${options.best() ? `<small class="g-best">Rekor ${options.best()}</small>` : ''}</span><button class="icon-btn" data-g="close" aria-label="Keluar dari permainan">${icon('tutup')}</button></div>
-      <div class="g-bar"${options.id === 'menara' ? ' hidden' : ''}><i></i></div><div class="g-area"><div class="g-field" tabindex="0" role="application" aria-label="${HINT[options.id]}"><div class="g-back">${options.paint('scenery', options.id)}</div><div class="g-items"></div></div><div class="g-start"${ready ? ' hidden' : ''}><div class="g-ready"><span class="art" aria-hidden="true">${options.paint('gamecard', options.id)}</span><b>${HINT[options.id]}</b><span class="g-go btn">Tap untuk mulai</span></div></div><div class="g-end" hidden></div></div><p class="g-hint">${HINT[options.id]}</p>`;
+      <div class="g-bar"${options.id === 'menara' ? ' hidden' : ''}><i></i></div><div class="g-area"><div class="g-field" tabindex="0" role="application" aria-label="${HINT[options.id]}"><div class="g-back">${options.paint('scenery', options.id)}</div><div class="g-items"></div></div><div class="g-start"${ready ? ' hidden' : ''}>${ready ? '' : readyHTML(options)}</div><div class="g-end" hidden></div></div><p class="g-hint">${HINT[options.id]}</p>`;
     box.hidden = false;
     box.dataset.game = options.id;
     box.classList.toggle('waiting', !ready);
-    now = { ...options, waiting: !ready, rules, s: rules.create({ types: options.types, rng: Math.random }), nodes: new Map(), last: 0, scale: 1, keys: 0, field: box.querySelector('.g-field'), items: box.querySelector('.g-items') };
+    now = { ...options, demo: null, done: false, waiting: !ready, rules, s: rules.create({ types: options.types, rng: Math.random }), nodes: new Map(), last: 0, scale: 1, keys: 0, keysY: 0, field: box.querySelector('.g-field'), items: box.querySelector('.g-items') };
     fit();
-    now.field.focus({ preventScroll: true });
+    if (!ready && options.fresh()) teach();
+    if (now.demo) box.querySelector('[data-g="go"]').focus({ preventScroll: true }); else now.field.focus({ preventScroll: true });
     draw();
     now.frame = requestAnimationFrame(loop);
   }
@@ -48,8 +77,9 @@
     const dt = now.last ? Math.min(0.05, (time - now.last) / 1000) : 0; // layar yang sempat mati tidak dikejar
     now.last = time;
     const { s, rules } = now;
-    if (now.waiting) { now.frame = requestAnimationFrame(loop); return; }
+    if (now.waiting) { if (now.demo) showDemo(dt); now.frame = requestAnimationFrame(loop); return; }
     if (now.keys && rules.move) rules.move(s, s.x + now.keys * 330 * dt);
+    if ((now.keys || now.keysY) && rules.rub) rules.rub(s, s.x + now.keys * 330 * dt, s.y + now.keysY * 330 * dt);
     rules.step(s, dt);
     s.news.splice(0).forEach(tell);
     draw();
@@ -58,9 +88,11 @@
 
   /** Tap pertama hanya memulai; tidak ikut menjatuhkan kucing atau menunjuk pelaku. */
   function go() {
+    if (now.demo) { now.taught(); now.demo = null; }
     now.waiting = false;
     now.box.classList.remove('waiting');
     now.box.querySelector('.g-start').hidden = true;
+    now.field.focus({ preventScroll: true });
     now.sound('tap');
   }
 
@@ -72,18 +104,18 @@
     if (say.animate) say.animate([{ opacity: 0, transform: 'translate(-50%, 8px) scale(.8)' }, { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.2 }, { opacity: 1, offset: 0.7 }, { opacity: 0, transform: 'translate(-50%, -14px)' }], 900);
   }
 
-  function draw() {
-    const { s, rules, nodes, items } = now;
+  /** Menyamakan isi lapangan dengan daftar benda. tag = elemen untuk benda yang bisa ditap. */
+  function paintScene(scene, nodes, items, tag) {
     const seen = new Set();
-    rules.scene(s).forEach((it) => {
+    scene.forEach((it) => {
       seen.add(it.id);
       let node = nodes.get(it.id);
       if (!node) {
-        node = document.createElement(it.tap === undefined ? 'div' : 'button');
+        node = document.createElement(it.tap === undefined ? 'div' : tag);
         node.className = 'g-item ' + it.art[0] + (it.front ? ' g-front' : '');
         node.style.width = it.w + 'px';
         node.style.marginLeft = -it.w / 2 + 'px';
-        if (it.tap !== undefined) { node.dataset.pick = it.tap; node.setAttribute('aria-label', `${it.art[0] === 'cat' ? 'Kucing' : 'Tempat'} ${it.tap + 1}`); }
+        if (it.tap !== undefined && tag === 'button') { node.dataset.pick = it.tap; node.setAttribute('aria-label', `${it.art[0] === 'cat' ? 'Kucing' : 'Tempat'} ${it.tap + 1}`); }
         items.appendChild(node);
         nodes.set(it.id, node);
       }
@@ -92,6 +124,11 @@
       node.style.transform = `translate(${it.x.toFixed(1)}px, ${it.y.toFixed(1)}px) translateY(-100%) rotate(${(it.r || 0).toFixed(1)}deg)`;
     });
     nodes.forEach((node, id) => { if (!seen.has(id)) { node.remove(); nodes.delete(id); } });
+  }
+
+  function draw() {
+    const { s, rules, nodes, items } = now;
+    paintScene(rules.scene(s), nodes, items, 'button');
     const score = now.box.querySelector('.g-score');
     if (score.textContent !== String(s.score)) score.textContent = s.score;
     const st = rules.status(s);
@@ -118,13 +155,17 @@
     end.querySelector('button').focus({ preventScroll: true });
   }
 
-  const toField = (event) => (event.clientX - now.field.getBoundingClientRect().left) / now.scale;
+  function toField(event) {
+    const box = now.field.getBoundingClientRect();
+    return [(event.clientX - box.left) / now.scale, (event.clientY - box.top) / now.scale];
+  }
 
   function press(event) {
-    if (!now || now.done || !event.target.closest('.g-area')) return;
+    if (!now || now.done || now.demo || !event.target.closest('.g-area') || event.target.closest('[data-g]')) return;
     const { s, rules } = now;
-    if (now.waiting) go();
-    else if (rules.move) rules.move(s, toField(event));
+    if (now.waiting) { go(); if (rules.rub) rules.rub(s, ...toField(event), true); }
+    else if (rules.rub) rules.rub(s, ...toField(event), true);
+    else if (rules.move) rules.move(s, toField(event)[0]);
     else if (rules.tap) rules.tap(s);
     else {
       const node = event.target.closest('[data-pick]');
@@ -132,7 +173,11 @@
     }
     if (event.pointerType !== 'mouse') event.preventDefault();
   }
-  const slide = (event) => { if (now && !now.done && !now.waiting && now.rules.move) now.rules.move(now.s, toField(event)); };
+  function slide(event) {
+    if (!now || now.done || now.waiting) return;
+    if (now.rules.rub) now.rules.rub(now.s, ...toField(event));
+    else if (now.rules.move) now.rules.move(now.s, toField(event)[0]);
+  }
 
   function click(event) {
     const el = now && event.target.closest('[data-g]');
@@ -140,7 +185,9 @@
     event.stopPropagation();
     // Tap terakhir permainan tidak langsung menekan tombol yang baru muncul.
     if (now.done && el.dataset.g !== 'close' && Date.now() - now.shownAt < 400) return;
+    if (el.dataset.g === 'go') { go(); return; }
     now.sound('tap');
+    if (el.dataset.g === 'how') { teach(); now.box.querySelector('[data-g="go"]').focus({ preventScroll: true }); return; }
     if (el.dataset.g === 'again') start(now, true); else { const { close } = now; stop(); close(); }
   }
 
@@ -157,11 +204,13 @@
     }
     if (now.done) return;
     if (now.waiting) {
-      if (down && !event.repeat && [' ', 'Enter', 'ArrowLeft', 'ArrowRight'].includes(event.key) && !event.target.closest('button')) { go(); event.preventDefault(); }
+      if (down && !event.repeat && [' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) && !event.target.closest('button')) { go(); event.preventDefault(); }
       return;
     }
     const side = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (side) { now.keys = down ? side : now.keys === side ? 0 : now.keys; event.preventDefault(); }
+    const rise = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+    if (rise) { now.keysY = down ? rise : now.keysY === rise ? 0 : now.keysY; event.preventDefault(); }
     if (![' ', 'Enter'].includes(event.key) || !down || event.repeat) return;
     const picked = event.target.closest('[data-pick]');
     if (now.rules.tap && event.target === now.field) now.rules.tap(now.s);

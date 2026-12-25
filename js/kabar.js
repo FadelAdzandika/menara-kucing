@@ -1,7 +1,19 @@
-/* Riwayat versi, terbaru lebih dulu. Dipakai kartu pembaruan dan Pengaturan. Isinya harus JSON murni: versi lama membacanya sebagai teks. */
+/*
+ * Riwayat versi, terbaru lebih dulu. Dipakai kartu pembaruan, Menu, dan Pengaturan. Isinya harus JSON murni: versi lama membacanya sebagai teks.
+ * Nomornya X.Y: X naik untuk update besar (fitur baru, "jenis": "besar"), Y naik untuk perbaikan bug dan peningkatan kecil ("jenis": "kecil").
+ * Aturan ini berlaku mulai 3.0; nomor 1.0 sampai 1.9 semuanya update besar.
+ */
 window.Kabar = [
-  { "versi": "2.0", "nama": "Mimpi dan Level", "isi": ["Level dan XP dengan hadiah tiap naik", "12 baju untuk Kucingku", "10 mimpi kucing untuk diintip", "Pelangi di Hari Hujan, salju di gunung", "Layar muat baru dan kabar pembaruan"] },
-  { "versi": "1.9", "nama": "Cabang Gunung", "isi": ["Hotel ketiga yang bersalju", "4 tamu baru dan 6 harta salju", "Lagu gunung siang dan malam"] },
-  { "versi": "1.8", "nama": "Kucingku", "isi": ["Kucing milikmu sendiri", "Kucing cilik dan Petak Umpet", "Nama hotel dan Kartu pamer"] },
-  { "versi": "1.7", "nama": "Cabang Pantai", "isi": ["Hotel kedua di tepi laut", "Celengan dan titipan ombak", "Lagu khusus pantai"] }
+  {"versi":"3.0","nama":"Stempel dan Cuci Kucing","tanggal":"26 Des 2026","jenis":"besar","isi":["Stempel harian yang tidak hangus","Minigame Cuci Kucing","4 baju baru dari kartu stempel","Tutorial di semua minigame","Riwayat semua versi, ada di Menu"]},
+  {"versi":"2.0","nama":"Mimpi dan Level","tanggal":"26 Des 2026","jenis":"besar","isi":["Level dan XP dengan hadiah tiap naik","12 baju untuk Kucingku","10 mimpi kucing untuk diintip","Pelangi di Hari Hujan, salju di gunung","Layar muat baru dan kabar pembaruan"]},
+  {"versi":"1.9","nama":"Cabang Gunung","tanggal":"26 Des 2026","jenis":"besar","isi":["Hotel ketiga yang bersalju","4 tamu baru dan 6 harta salju","Lagu gunung siang dan malam"]},
+  {"versi":"1.8","nama":"Kucingku","tanggal":"26 Des 2026","jenis":"besar","isi":["Kucing milikmu sendiri","Kucing cilik dan Petak Umpet","Nama hotel dan Kartu pamer"]},
+  {"versi":"1.7","nama":"Cabang Pantai","tanggal":"25 Des 2026","jenis":"besar","isi":["Hotel kedua di tepi laut","Celengan dan titipan ombak","Lagu khusus pantai"]},
+  {"versi":"1.6","nama":"Kotak Kejutan","tanggal":"25 Des 2026","jenis":"besar","isi":["Kotak kejutan tiap hari","Cat dinding kamar","Tab Menu yang lebih rapi"]},
+  {"versi":"1.5","nama":"Minigame","tanggal":"23 Des 2026","jenis":"besar","isi":["Menara Kucing, Tangkap Ikan, dan Siapa yang Kentut?","Bisa dimainkan dengan HP miring"]},
+  {"versi":"1.4","nama":"Pesta dan Drama","tanggal":"23 Des 2026","jenis":"besar","isi":["Pesta mingguan","Drama antarlangganan","Kucing ketiduran dan Pak Kumis si tetangga"]},
+  {"versi":"1.3","nama":"Musik dan Gerak","tanggal":"23 Des 2026","jenis":"besar","isi":["Empat lagu mengikuti waktu hari","Animasi kucing","Tamu di lobi lebih sabar"]},
+  {"versi":"1.2","nama":"Kartu Pos dan Stiker","tanggal":"23 Des 2026","jenis":"besar","isi":["Kartu pos dari langganan yang liburan","Tema hari, musim, stiker, dan buku tamu","Foto kenangan"]},
+  {"versi":"1.1","nama":"Siang dan Malam","tanggal":"23 Des 2026","jenis":"besar","isi":["Jam hotel dan tamu malam","Main tanpa internet","Kucing misterius dan cerita langganan"]},
+  {"versi":"1.0","nama":"Menara Meong dibuka","tanggal":"23 Des 2026","jenis":"besar","isi":["Hotel kucing lima lantai","Langganan, staf, dan dekorasi kamar","Panduan untuk pemain baru"]}
 ];

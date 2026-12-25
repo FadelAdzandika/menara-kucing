@@ -2674,7 +2674,78 @@ test('baju: terbuka menurut level, dan yang belum terbuka dilepas', () => {
   E.adoptPet(s, 'Oyen', { baju: 'mahkota' });
   assert.equal(s.pet.look.baju, 'polos');
   assert.equal(E.petType(s.pet.look), 'milik-bulat-oranye-polos-merah');
-  const levels = E.PET_LOOK.baju.list.slice(1).map((x) => x[3]);
+  const levels = E.PET_LOOK.baju.list.slice(1).filter((x) => !x[4]).map((x) => x[3]);
   assert.deepEqual(levels, levels.slice().sort((a, b) => a - b));
   assert.ok(levels.every((n) => n > 1 && n <= E.LEVEL.max));
+});
+
+// ---------------------------------------------------------------- Stempel harian dan riwayat versi
+
+test('stempel: sekali sehari, tidak hangus walau bolong, dan jam yang salah tidak mengunci', () => {
+  const s = hotel(1);
+  assert.equal(E.stampReady(s, 100), false, 'menunggu lantai 2');
+  assert.equal(E.stampDaily(s, 100).ok, false);
+  const h = hotel(3);
+  const { coins, hearts } = h;
+  assert.deepEqual([E.stampCard(h, 100).filled, E.stampCard(h, 100).card], [0, 1]);
+  const first = E.stampDaily(h, 100);
+  assert.ok(first.ok && h.coins === coins + first.coins && h.hearts === hearts + first.hearts);
+  assert.equal(E.stampDaily(h, 100).ok, false, 'sekali sehari');
+  assert.equal(h.stamp.n, 1);
+  assert.equal(E.stampCard(h, 100).filled, 1);
+  assert.ok(E.stampDaily(h, 160).ok, 'dua bulan bolong tetap lanjut');
+  assert.equal(E.stampCard(h, 160).filled, 2);
+  assert.ok(E.stampReady(h, 101), 'tanggal yang mundur tidak mengunci');
+  h.guide = 'terima';
+  assert.equal(E.stampReady(h, 200), false, 'tidak memotong panduan');
+});
+
+test('stempel: kartu penuh membuka baju, lalu kartu berikutnya mulai kosong', () => {
+  const s = hotel(3);
+  const size = E.STAMP.coins.length;
+  assert.equal(E.STAMP.hearts.length, size);
+  const cards = E.PET_LOOK.baju.list.filter((x) => x[4]);
+  assert.deepEqual(cards.map((x) => x[4]), cards.map((_, i) => i + 1));
+  E.adoptPet(s, 'Oyen', { baju: cards[0][0] });
+  assert.equal(s.pet.look.baju, 'polos', 'level setinggi apa pun tidak membuka baju stempel');
+  let day = 500;
+  for (let card = 1; card <= cards.length + 1; card++) {
+    for (let i = 0; i < size; i++) {
+      const before = E.xpOf(s);
+      const r = E.stampDaily(s, ++day);
+      assert.deepEqual([r.slot, r.full, r.wear], [i, i === size - 1, i === size - 1 && cards[card - 1] ? cards[card - 1][0] : null]);
+      assert.ok(E.xpOf(s) > before);
+    }
+    assert.deepEqual([E.stampCard(s, day).filled, E.stampCard(s, day).card], [size, card], 'kartu penuhnya masih terlihat hari itu');
+    assert.deepEqual([E.stampCard(s, day + 1).filled, E.stampCard(s, day + 1).card], [0, card + 1]);
+    cards.forEach((x, i) => assert.equal(E.clothesOpen(s, x[0]), i < card));
+  }
+  E.adoptPet(s, 'Oyen', { baju: cards[3][0] });
+  const back = E.restore(JSON.stringify(E.toSave(s, 0)), 0);
+  assert.deepEqual([back.stamp, back.pet.look.baju], [s.stamp, cards[3][0]]);
+});
+
+test('stempel: simpanan lama mulai dari nol, simpanan rusak tetap terbuka', () => {
+  const s = hotel(3);
+  const old = E.toSave(s, 0);
+  delete old.stamp;
+  assert.deepEqual(E.restore(old, 0).stamp, { day: 0, n: 0 });
+  ['x', null, [], { day: 'a', n: -4 }, { day: 1e99, n: 1e99 }, { n: NaN }].forEach((stamp) => {
+    const r = E.restore({ ...E.toSave(s, 0), stamp }, 0);
+    assert.ok(Number.isSafeInteger(r.stamp.n) && r.stamp.n >= 0 && Number.isSafeInteger(r.stamp.day), JSON.stringify(stamp));
+    assert.ok(E.stampDaily(r, 777).ok);
+  });
+});
+
+test('riwayat versi: urut, lengkap, dan bisa dibaca versi lama sebagai JSON', () => {
+  const text = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/kabar.js'), 'utf8');
+  const list = JSON.parse(text.slice(text.indexOf('= [') + 2, text.lastIndexOf(']') + 1)); // cara offerUpdate() membacanya
+  const rank = (v) => { const [a, b] = v.split('.').map(Number); return a * 1000 + b; };
+  list.forEach((k, i) => {
+    assert.match(k.versi, /^\d+\.\d+$/);
+    assert.ok(k.nama && k.tanggal && ['besar', 'kecil'].includes(k.jenis) && k.isi.length >= 1 && k.isi.length <= 5, k.versi);
+    if (i) assert.ok(rank(k.versi) < rank(list[i - 1].versi), k.versi);
+    if (rank(k.versi) >= 3000) assert.equal(k.jenis, k.versi.endsWith('.0') ? 'besar' : 'kecil', 'X.0 update besar, X.1 dan seterusnya perbaikan');
+  });
+  assert.equal(list[list.length - 1].versi, '1.0');
 });

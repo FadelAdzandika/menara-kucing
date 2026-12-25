@@ -143,10 +143,14 @@
     { id: 'kecil', name: 'Hotel Mungil' },
   ];
 
-  const NEWS = 1; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
+  const NEWS = 2; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
 
   // Pelangi: muncul saat hujan reda, sekali tiap Hari Hujan. Di gunung yang turun salju, jadi tidak ada pelangi.
   const RAINBOW = { from: 14, to: 18.5, hearts: 2, coins: 1 }; // jam, dan coins = kali bayaran rata-rata
+
+  // Stempel harian: sekali tiap hari sungguhan (bukan hari hotel). Hari yang terlewat tidak menghanguskan apa pun.
+  // Kotak ketujuh menutup satu kartu; beberapa kartu pertama juga membuka baju (angka kelima di PET_LOOK.baju).
+  const STAMP = { floor: 2, coins: [1, 1.5, 2, 2.5, 3, 4, 8], hearts: [1, 1, 2, 2, 3, 3, 8] }; // coins = kali bayaran rata-rata
 
   // Level pemilik hotel. XP dihitung dari catatan yang sudah ada (xpOf), jadi simpanan lama langsung mendapat level yang pantas.
   const LEVEL = { max: 50, step: 20, grow: 45, coins: 20 }; // XP ke level berikutnya = step + grow x level; hadiah = coins x level
@@ -170,17 +174,19 @@
     { id: 'ikan', name: 'Tangkap Ikan', how: 'Tadah ikan yang lompat dari panci', unit: 'poin', target: 35 },
     { id: 'lift', name: 'Siapa yang Kentut?', how: 'Cari pelakunya sebelum lift terbuka', unit: 'pelaku', target: 8 },
     { id: 'umpet', name: 'Petak Umpet', how: 'Cari kucing dari ekor dan telinganya', unit: 'kucing', target: 22 },
+    { id: 'cuci', name: 'Cuci Kucing', how: 'Usap lumpurnya sampai kinclong', unit: 'kucing', target: 10 },
   ];
 
   // Kucing milik pemain: tinggal di hotel, jalan-jalan antarlantai, dan dielus sekali sehari untuk hati.
   const PET = { floor: 2, hearts: 2, letters: 12, stroll: 24 }; // stroll = detik di satu lantai
-  const PET_LOOK = { // [id, nama, warna petak, level terbukanya]
+  const PET_LOOK = { // [id, nama, warna petak, level terbukanya, atau kartu stempel ke berapa]
     bentuk: { name: 'Bentuk', list: [['bulat', 'Bulat'], ['lancip', 'Langsing'], ['lebat', 'Lebat'], ['lipat', 'Kuping lipat']] },
     warna: { name: 'Warna', list: [['oranye', 'Oranye', '#ffad45'], ['putih', 'Putih', '#fff6df'], ['abu', 'Abu', '#9aa3b5'], ['hitam', 'Hitam', '#3c3a4f'], ['cokelat', 'Cokelat', '#a9704a'], ['krem', 'Krem', '#f1d3a0'], ['biru', 'Biru', '#86b8dc'], ['pink', 'Pink', '#f5a9bd']] },
     corak: { name: 'Corak', list: [['polos', 'Polos'], ['loreng', 'Loreng'], ['bercak', 'Bercak'], ['sepatu', 'Kaus kaki'], ['topeng', 'Topeng']] },
     kalung: { name: 'Kalung', list: [['merah', 'Merah'], ['kuning', 'Kuning'], ['hijau', 'Hijau'], ['pita', 'Pita'], ['syal', 'Syal']] },
     baju: { name: 'Baju', list: [['polos', 'Tanpa baju'], ['pita', 'Pita besar', '', 2], ['topi', 'Topi jerami', '', 3], ['kacamata', 'Kacamata', '', 4], ['jashujan', 'Jas hujan', '', 6], ['koki', 'Topi koki', '', 8],
-      ['sweter', 'Sweter', '', 10], ['bajak', 'Bajak laut', '', 12], ['sayap', 'Sayap', '', 15], ['jas', 'Jas pesta', '', 18], ['helm', 'Astronot', '', 22], ['jubah', 'Jubah', '', 26], ['mahkota', 'Raja', '', 30]] },
+      ['sweter', 'Sweter', '', 10], ['bajak', 'Bajak laut', '', 12], ['sayap', 'Sayap', '', 15], ['jas', 'Jas pesta', '', 18], ['helm', 'Astronot', '', 22], ['jubah', 'Jubah', '', 26], ['mahkota', 'Raja', '', 30],
+      ['piyama', 'Piyama', '', 0, 1], ['lebah', 'Lebah', '', 0, 2], ['dino', 'Dino', '', 0, 3], ['hiu', 'Hiu', '', 0, 4]] },
   };
   const PET_PARTS = Object.keys(PET_LOOK);
   const HOTEL_LETTERS = 16;
@@ -577,6 +583,7 @@
       dream: null, // mimpi yang sedang terlihat: { id, roomId, catId, left }
       nextDream: DREAM.first,
       dreams: {}, // berapa kali tiap mimpi diintip
+      stamp: { day: 0, n: 0 }, // day = tanggal stempel terakhir (hari sungguhan), n = jumlah stempel
       rainbow: 0, // hari terakhir pelanginya ditap
       news: NEWS, // pembaruan terakhir yang sudah diperkenalkan
       level: 1, // level yang hadiahnya sudah diterima
@@ -587,7 +594,7 @@
       drama: null, // cerita yang sedang berjalan: { id, a, b, step, ready, day }
       dramas: {}, // cerita yang sudah tamat: { a, b, end }
       dramaDay: 0, // hari terakhir sebuah cerita tamat
-      games: { day: 0, played: 0, best: Object.fromEntries(GAMES.map((g) => [g.id, 0])) }, // played = permainan yang sudah dibayar hari itu
+      games: { day: 0, played: 0, best: Object.fromEntries(GAMES.map((g) => [g.id, 0])), seen: {} }, // played = permainan yang sudah dibayar hari itu, seen = tutorial yang sudah dilihat
       greeted: 0, // hari terakhir kartu paginya dibaca
       secretDay: 0, // hari terakhir kucing misterius datang
       owned: [], // id dekorasi yang sudah dibeli
@@ -2118,6 +2125,8 @@
     return { ok: true, id: d.id, a: d.a, b: d.b, end, hearts: DRAMA.hearts, count: Object.keys(s.dramas).length };
   }
 
+  /** Tutorial minigame tampil sekali. Yang sudah punya rekor dianggap sudah tahu caranya. */
+  const gameNew = (s, id) => !s.games.seen[id] && !s.games.best[id];
   /** Sisa permainan yang masih dibayar hari ini. */
   const gamesPaid = (s) => (s.games.day === shiftDay(s) ? Math.max(0, GAME.paid - s.games.played) : GAME.paid);
   function finishGame(s, id, score) {
@@ -2236,7 +2245,7 @@
     const { served, happy, cared, events } = s.stats;
     const found = [s.stickers, s.photos, s.naps, s.dreams, s.cards, s.kids, s.finds, s.dramas].reduce((n, x) => n + Object.keys(x).length, 0);
     const floors = s.floors + resting(s).reduce((n, h) => n + h.floors, 0);
-    return served * 4 + happy * 4 + cared + events * 10 + s.hearts + found * 15 + (floors - 1) * 40;
+    return served * 4 + happy * 4 + cared + events * 10 + s.hearts + found * 15 + (floors - 1) * 40 + s.stamp.n * 10;
   }
   /** Total XP untuk mencapai sebuah level. */
   const xpFor = (level) => (level - 1) * LEVEL.step + (LEVEL.grow * level * (level - 1)) / 2;
@@ -2249,6 +2258,32 @@
     const have = top ? 0 : clamp(xpOf(s) - xpFor(level), 0, need);
     return { level, tier, title: TITLES[tier].name, top, have, need, part: top ? 1 : have / need, gift: PET_LOOK.baju.list.find((x) => x[3] > level) || null };
   }
+  // ---------------------------------------------------------------- Stempel harian
+
+  const stampOpen = (s) => !s.guide && grown(s) >= STAMP.floor;
+  /** today = nomor hari menurut tanggal di perangkat. Dibandingkan dengan "beda", jadi jam yang pernah salah tidak mengunci stempel. */
+  const stampReady = (s, today) => stampOpen(s) && today !== s.stamp.day;
+  /** Kartu yang sedang diisi: berapa kotak yang sudah dicap, dan baju di ujungnya kalau ada. */
+  function stampCard(s, today) {
+    const size = STAMP.coins.length;
+    const { n } = s.stamp;
+    const filled = stampReady(s, today) || !n ? n % size : ((n - 1) % size) + 1;
+    const card = Math.floor((n - filled) / size) + 1;
+    return { card, filled, size, wear: (PET_LOOK.baju.list.find((x) => x[4] === card) || [null])[0] };
+  }
+  function stampDaily(s, today) {
+    if (!stampOpen(s)) return fail(`Terbuka di lantai ${STAMP.floor}`);
+    if (!stampReady(s, today)) return fail('Stempel berikutnya besok');
+    const slot = s.stamp.n % STAMP.coins.length;
+    const coins = Math.max(1, Math.round(eventUnit(s) * STAMP.coins[slot]));
+    const hearts = STAMP.hearts[slot];
+    s.stamp = { day: today, n: s.stamp.n + 1 };
+    addCoins(s, coins);
+    s.hearts += hearts;
+    const full = slot === STAMP.coins.length - 1;
+    return { ok: true, coins, hearts, slot, full, wear: full ? stampCard(s, today).wear : null };
+  }
+
   /** Satu level sekali jalan, supaya kabarnya bergantian. */
   function tickLevel(s, out) {
     if (s.guide || s.level >= LEVEL.max || xpOf(s) < xpFor(s.level + 1)) return;
@@ -2362,7 +2397,7 @@
   /** Jenis untuk digambar, misalnya 'milik-bulat-oranye-loreng-merah', ditambah bajunya kalau dipakai. */
   const petType = (look) => ['milik', ...PET_PARTS.filter((part) => part !== 'baju' || (look.baju && look.baju !== 'polos')).map((part) => look[part])].join('-');
   const clothes = (id) => PET_LOOK.baju.list.find((x) => x[0] === id);
-  const clothesOpen = (s, id) => s.level >= (clothes(id)[3] || 1);
+  const clothesOpen = (s, id) => { const [, , , level, card] = clothes(id); return card ? s.stamp.n >= card * STAMP.coins.length : s.level >= (level || 1); };
   /** Tampilan yang boleh dipakai: baju yang levelnya belum tercapai dilepas. */
   const wearable = (s, raw) => { const look = petLook(raw); return clothesOpen(s, look.baju) ? look : { ...look, baju: 'polos' }; };
 
@@ -2708,6 +2743,8 @@
     s.nextDream = num(data.nextDream, 0, DREAM.first, DREAM.first);
     const dreams = obj(data.dreams);
     DREAMS.forEach((d) => { const n = Object.hasOwn(dreams, d.id) ? int(dreams[d.id], 0, 1e9, 0) : 0; if (n) s.dreams[d.id] = n; });
+    const stamp = obj(data.stamp);
+    s.stamp = { day: int(stamp.day, 0, 1e9, 0), n: int(stamp.n, 0, 1e6, 0) };
     s.rainbow = Math.min(shiftDay(s), int(data.rainbow, 0, 1e12, 0));
     s.nextNap = num(data.nextNap, 0, NAP.every[1], NAP.first);
     const pal = obj(data.neighbor);
@@ -2853,6 +2890,8 @@
     s.games.day = int(games.day, 0, shiftDay(s), 0);
     s.games.played = int(games.played, 0, GAME.paid, 0);
     GAMES.forEach((g) => { s.games.best[g.id] = int(best[g.id], 0, 1e6, 0); });
+    const taught = obj(games.seen);
+    GAMES.forEach((g) => { if (Object.hasOwn(taught, g.id) && taught[g.id] === true) s.games.seen[g.id] = true; });
 
     s.careWait = num(data.careWait, 0, CARE_ALL_WAIT, 0);
     // Simpanan versi lama tidak punya panduan: hanya yang belum pernah menerima tamu yang dipandu.
@@ -2903,14 +2942,14 @@
   return {
     BRANCHES, BRANCH_IDS, PLACE_IDS, ALL_CATS, WAVE, atBranch, hotelAt, owns, nextBranch, grown, floorList, facilityName, branchNeeds, branchOpen, branchReady, visit, emptyJar, jarLimit, jarTotal, findCount, pickWave,
     PET, PET_LOOK, PET_PARTS, HOTEL_LETTERS, KID, TRICKS, cleanName, renameHotel, petOpen, petLook, petType, adoptPet, petReady, patPet, petFloor, playKid,
-    NEWS, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
+    STAMP, stampOpen, stampReady, stampCard, stampDaily, NEWS, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
     toCode, fromCode,
     VERSION, MAX_FLOORS, MAX_QUEUE, MAX_ROOM_LEVEL, MAX_FACILITY_LEVEL, MAX_STAFF_LEVEL, OFFLINE_CAP, URGENT,
     WAGE_PERIOD, REPAIR_TAPS, RIOT_TAPS, FIRST_EVENT_AT, SULTAN_LEVEL, NEEDS, CATS, TRAITS, TRAIT_IDS, ROOM_LEVELS,
     FLOORS, FACILITIES, STAFF, STAFF_IDS, STAFF_INTERVAL, MISSIONS, EVENT_NAMES, EVENT_TIME, VIRAL_PAY, CAT_NAMES,
     CARE_ALL_FLOOR, CARE_ALL_MIN, CARE_ALL_WAIT, GUIDE_STEPS, TOUR_STEPS, PLAY_STEPS,
     ROOM_FLOOR_FACTOR, MOODS, EVENT_HEARTS, INSPECT, VIRAL_SPEED, LESSONS, TIP_GAP,
-    MAX_REGULARS, REGULAR, BONDS, SEASONS, SEASON_DAYS, seasonOn, seasonId, SNAP, MOMENTS, takePhoto, NAP, NAPS, tuckIn, NEIGHBOR, neighborHome, giftReady, greetNeighbor, GAME, GAMES, gamesPaid, finishGame, FEST, FESTS, festId, festOffer, throwFest, DRAMA, DRAMAS, readDrama, endDrama, TRIP, PLACES, POSTCARDS, openMail, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
+    MAX_REGULARS, REGULAR, BONDS, SEASONS, SEASON_DAYS, seasonOn, seasonId, SNAP, MOMENTS, takePhoto, NAP, NAPS, tuckIn, NEIGHBOR, neighborHome, giftReady, greetNeighbor, GAME, GAMES, gameNew, gamesPaid, finishGame, FEST, FESTS, festId, festOffer, throwFest, DRAMA, DRAMAS, readDrama, endDrama, TRIP, PLACES, POSTCARDS, openMail, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
     getDecor, regularOf, roomDecor, bondOf, regularChance, releaseRegular, whereIs, guestPay,
     likedDecor, decorMood, decorOpen, decorStatus, placeDecor, removeDecor, PAINTS, getPaint, paintStatus, paintRoom, BOX, BOX_ONLY, boxReady, boxPool, openBox,
     makeRng, newState, tick, catType, catRank, getRoom, isHome, albumCount, unlockedCats, nextCat, missionAt,

@@ -100,6 +100,60 @@ test('umpet: selalu ada yang bersembunyi, salah tap tidak dihukum, dan selesai t
   G.RULES.umpet.scene(s).forEach((it) => assert.ok(it.x - 46 >= 0 && it.x + 46 <= G.FIELD.w + 1 && it.y - 96 >= 0 && it.y <= G.FIELD.h, JSON.stringify(it)));
 });
 
+test('cuci: diusap dua kali jadi bersih, mengangkat spons tidak mengusap, dan selesai tepat waktu', () => {
+  const { WASH } = G;
+  const s = G.RULES.cuci.create({ types: TYPES, rng: E.makeRng(3) });
+  assert.equal(s.spots.length, WASH.first);
+  const wipe = (d) => { G.RULES.cuci.rub(s, d.x - 30, d.y, true); G.RULES.cuci.rub(s, d.x + 30, d.y); };
+  G.RULES.cuci.rub(s, s.spots[0].x, s.spots[0].y, true);
+  assert.ok(s.spots.every((d) => d.dirt === 2 && !d.rubbed), 'menaruh spons belum mengusap');
+  wipe(s.spots[0]);
+  assert.equal(s.spots[0].dirt, 1, 'satu usapan cepat jadi busa, tidak terlompati');
+  for (let i = 0; i < 4 && !s.open; i++) s.spots.forEach(wipe);
+  assert.deepEqual([s.score, s.spots.every((d) => !d.dirt)], [1, true]);
+  s.spots.forEach(wipe);
+  assert.equal(s.score, 1, 'kucing bersih tidak dihitung dua kali');
+  [[NaN, 5], [undefined, undefined], [1e9, -1e9]].forEach(([x, y]) => assert.doesNotThrow(() => G.RULES.cuci.rub(s, x, y)));
+  assert.ok(s.x <= G.FIELD.w && s.y >= 0);
+
+  // Pemain sungguhan: spons bergerak ke noda berikutnya dengan kecepatan jari yang wajar.
+  const play = run('cuci', 8, (g, r, f) => {
+    const d = g.spots.find((x) => x.dirt);
+    if (!d || f % 2) return;
+    const goal = [d.x + (f % 20 < 10 ? 26 : -26), d.y];
+    const far = Math.hypot(goal[0] - g.x, goal[1] - g.y);
+    const k = Math.min(1, 22 / (far || 1));
+    r.rub(g, g.x + (goal[0] - g.x) * k, g.y + (goal[1] - g.y) * k);
+    assert.ok(g.spots.length <= WASH.most);
+  });
+  assert.ok(play.s.score >= 6 && play.s.score <= 20, 'nilai ' + play.s.score);
+  assert.ok(Math.abs(play.seconds - WASH.time) < 0.1);
+  assert.equal(run('cuci', 9, () => {}).s.score, 0, 'diam saja tidak dihukum dan tidak dapat nilai');
+});
+
+test('tutorial: contoh main tiap permainan berhasil mencetak nilai, jarinya tidak keluar lapangan', () => {
+  Object.keys(G.RULES).forEach((id) => {
+    const d = G.demo(id, { types: TYPES, rng: E.makeRng(4) });
+    let best = 0;
+    for (let i = 0; i < 60 * 40; i++) {
+      d.step(1 / 60);
+      best = Math.max(best, d.now().score);
+      const { x, y } = d.point();
+      assert.ok(x >= 0 && x <= G.FIELD.w + 6 && y >= 0 && y <= G.FIELD.h, id);
+      if (i === 60 * 8) assert.ok(best >= 1, id + ' belum memberi contoh dalam 8 detik');
+      if (d.now().lives !== undefined) assert.equal(d.now().lives, G.STACK.lives, 'contohnya tidak boleh meleset');
+    }
+  });
+  const s = E.newState(0);
+  assert.ok(E.GAMES.every((g) => E.gameNew(s, g.id)));
+  s.games.seen.cuci = true;
+  s.games.best.ikan = 4;
+  s.guide = null;
+  const back = E.restore({ ...E.toSave(s, 0) }, 0);
+  assert.deepEqual(E.GAMES.filter((g) => !E.gameNew(back, g.id)).map((g) => g.id), ['ikan', 'cuci']);
+  assert.deepEqual(E.restore({ ...E.toSave(s, 0), games: { seen: { cuci: 1, x: true, __proto__: { menara: true } } } }, 0).games.seen, {});
+});
+
 test('hadiah: tiga permainan pertama tiap hari dibayar, rekor selalu tersimpan', () => {
   assert.deepEqual(E.GAMES.map((g) => g.id).sort(), Object.keys(G.RULES).sort());
   const s = E.newState(0);
@@ -126,5 +180,5 @@ test('hadiah: tiga permainan pertama tiap hari dibayar, rekor selalu tersimpan',
   assert.ok(Number.isSafeInteger(bad.games.best.lift));
   const old = E.toSave(s, 0);
   delete old.games;
-  assert.deepEqual(E.restore(old, 0).games.best, { menara: 0, ikan: 0, lift: 0, umpet: 0 });
+  assert.deepEqual(E.restore(old, 0).games.best, { menara: 0, ikan: 0, lift: 0, umpet: 0, cuci: 0 });
 });
