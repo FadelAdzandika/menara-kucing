@@ -316,7 +316,7 @@
   ];
 
   // Cabang Pantai: hotel kedua. Fasilitasnya memakai aturan yang sama, hanya nama dan ruangannya berbeda.
-  const BEACH = { from: 5, name: 'Cabang Pantai' }; // from = lantai Hotel Kota yang membukanya
+  const BEACH = { from: 5, hearts: 400, cost: 20000, name: 'Cabang Pantai' }; // syarat: lantai Hotel Kota dan hati (tidak dipotong), lalu dibayar koin
   const BEACH_FLOORS = [
     null,
     { facility: null, name: 'Lobi Pantai', cost: 0, hearts: 0 },
@@ -645,6 +645,7 @@
     const goals = [];
     const floor = floorCost(s);
     if (floor && s.hearts < floor.hearts) goals.push({ kind: 'floor', at: floor.hearts, floor: s.floors + 1 });
+    if (!s.other && grown(s) >= BEACH.from && s.hearts < BEACH.hearts) goals.push({ kind: 'branch', at: BEACH.hearts });
     const cat = nextCat(s);
     if (cat) goals.push({ kind: 'cat', at: cat.hearts });
     const goal = goals.sort((a, b) => a.at - b.at)[0];
@@ -1562,9 +1563,9 @@
       target: (s) => ({ kind: 'guest', guestId: s.queue.find((g) => isNewKind(s, g)).id, text: 'Ini tamu jenis baru' }),
     },
     {
-      id: 'pantai', gap: TIP_GAP, title: 'Cabang Pantai dibuka!',
-      text: 'Menaramu sudah penuh, jadi sekarang ada hotel kedua di tepi laut. Buka gratis dari tab Menu.',
-      when: (s) => branchOpen(s) && !s.other,
+      id: 'pantai', gap: TIP_GAP, title: 'Cabang Pantai menunggu!',
+      text: 'Syaratnya sudah lengkap dan koinmu cukup. Buka hotel kedua di tepi laut dari tab Menu.',
+      when: (s) => branchReady(s),
       target: () => ({ kind: 'tab', tab: 'lain', text: 'Cabang Pantai ada di sini' }),
     },
     // Bukan kartu: hanya penunjuk kecil untuk pemain lama bahwa bukunya sekarang ada.
@@ -2163,7 +2164,14 @@
 
   // ---------------------------------------------------------------- Cabang Pantai
 
-  const branchOpen = (s) => !s.guide && grown(s) >= BEACH.from;
+  /** Syarat membuka cabang. Hati cukup dicapai, koinnya dibayar sekali. */
+  const branchNeeds = (s) => [
+    { id: 'floors', have: Math.min(grown(s), BEACH.from), need: BEACH.from },
+    { id: 'hearts', have: Math.min(s.hearts, BEACH.hearts), need: BEACH.hearts },
+  ].map((n) => ({ ...n, ok: n.have >= n.need }));
+  const branchOpen = (s) => !s.guide && branchNeeds(s).every((n) => n.ok);
+  /** Belum dibuka, padahal syarat dan koinnya sudah cukup. */
+  const branchReady = (s) => !s.other && branchOpen(s) && s.coins >= BEACH.cost;
   const HOTEL_KEYS = ['floors', 'rooms', 'facilities', 'queue', 'nextGuest'];
   const hotelOf = (s) => Object.fromEntries(HOTEL_KEYS.map((k) => [k, s[k]]));
   const newBranch = () => ({ floors: 1, rooms: [makeRoom(1, 0, true), makeRoom(1, 1, true)], facilities: { dapur: 0, salon: 0, mainan: 0, klinik: 0 }, queue: [], nextGuest: 1.5 });
@@ -2184,9 +2192,14 @@
    * jadi tidak ada kucing yang kelaparan, dan isi celengannya langsung diterima saat datang.
    */
   function visit(s) {
-    if (!s.other && !branchOpen(s)) return fail('Cabang Pantai buka setelah Hotel Kota punya ' + BEACH.from + ' lantai');
     if (s.guide) return fail('Selesaikan panduannya dulu');
     const first = !s.other;
+    if (first) {
+      if (grown(s) < BEACH.from) return fail('Cabang Pantai butuh Hotel Kota ' + BEACH.from + ' lantai');
+      if (s.hearts < BEACH.hearts) return fail('Kurang ' + (BEACH.hearts - s.hearts) + ' hati');
+      const paid = spend(s, BEACH.cost);
+      if (!paid.ok) return paid;
+    }
     // Kejadian yang belum selesai bubar tanpa denda.
     if (s.event) s.nextEvent = Math.max(s.nextEvent, FIRST_EVENT_AT);
     s.event = null;
@@ -2590,7 +2603,7 @@
   }
 
   return {
-    BEACH, BEACH_CATS, BEACH_FLOORS, ALL_CATS, WAVE, FINDS, atBeach, grown, floorList, facilityName, branchOpen, visit, emptyJar, jarLimit, pickWave,
+    BEACH, BEACH_CATS, BEACH_FLOORS, ALL_CATS, WAVE, FINDS, atBeach, grown, floorList, facilityName, branchNeeds, branchOpen, branchReady, visit, emptyJar, jarLimit, pickWave,
     toCode, fromCode,
     VERSION, MAX_FLOORS, MAX_QUEUE, MAX_ROOM_LEVEL, MAX_FACILITY_LEVEL, MAX_STAFF_LEVEL, OFFLINE_CAP, URGENT,
     WAGE_PERIOD, REPAIR_TAPS, RIOT_TAPS, FIRST_EVENT_AT, SULTAN_LEVEL, NEEDS, CATS, TRAITS, TRAIT_IDS, ROOM_LEVELS,

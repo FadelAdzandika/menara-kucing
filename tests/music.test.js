@@ -5,7 +5,7 @@ const M = require('../js/music.js');
 const E = require('../js/engine.js');
 
 test('setiap waktu hari punya lagu', () => {
-  assert.deepEqual(Object.keys(M.SONGS).sort(), E.PHASES.map((p) => p.id).concat('pesta').sort());
+  assert.deepEqual(Object.keys(M.SONGS).sort(), E.PHASES.map((p) => p.id).concat('pesta', 'pantai', 'pantaimalam').sort());
 });
 
 test('semua birama utuh dan nadanya di rentang yang enak didengar', () => {
@@ -36,6 +36,14 @@ test('lagu ditutup di nada dasar dan punya bagian istirahat', () => {
     assert.match(M.SONGS[mood].Z.tune[3], /^1 /);
     assert.equal(M.SONGS[mood].Z.chords[3], 1);
     assert.ok(!M.bar(mood, M.BARS - 1).notes.some((n) => n.voice === 'tune'));
+  });
+});
+
+test('hanya lagu pantai yang memakai ukulele dan ombak', () => {
+  Object.keys(M.SONGS).forEach((mood) => {
+    const voices = new Set(Array.from({ length: M.BARS }, (_, i) => M.bar(mood, i).notes).flat().map((n) => n.voice));
+    const beach = mood.startsWith('pantai');
+    assert.deepEqual([voices.has('surf'), voices.has('uke'), voices.has('chord')], [beach, beach, !beach], mood);
   });
 });
 
