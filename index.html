@@ -213,6 +213,7 @@ b, strong { font-weight: 800; }
 .mypet .say .ico { width: 16px; height: 16px; }
 .kid { position: absolute; right: 1px; bottom: 5px; width: 46px; height: 48px; z-index: 2; pointer-events: none; }
 button.kid { pointer-events: auto; }
+.kid-body { display: block; transform-origin: 50% 96%; }
 .kid .kitten { display: block; width: 44px; height: 46px; margin: auto; }
 #level { position: relative; flex: none; width: 40px; height: 46px; color: var(--tinta); }
 #level .lv { position: absolute; left: 0; top: 0; width: 40px; height: 40px; }
@@ -380,8 +381,13 @@ button.kid { pointer-events: auto; }
 .kid.new .kitten { position: relative; }
 @media (prefers-reduced-motion: no-preference) {
   .kid.new .kitten { animation: hop 1.3s ease-in-out infinite; transform-origin: 50% 100%; }
+  .kid:not(.new) .kitten { animation: napas 1.9s ease-in-out infinite alternate; transform-origin: 50% 96%; }
+  .kid .art-tail { transform-box: fill-box; transform-origin: 0 90%; animation: kibas .8s ease-in-out infinite alternate; }
+  .kid .art-head { transform-origin: 40px 48px; animation: nod 1.7s ease-in-out infinite alternate; }
   .mypet { animation: arrive .7s ease-out; }
 }
+@keyframes napas { to { transform: scale(1.03,.96); } }
+@keyframes kibas { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 @keyframes hop { 0%, 55%, 100% { transform: none; } 70% { transform: translateY(-6px) scale(.97,1.04); } 85% { transform: scale(1.05,.94); } }
 @keyframes arrive { from { transform: translateX(-70px); opacity: 0; } }
 /* Papan nama di atap bisa di-tap */

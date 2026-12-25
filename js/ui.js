@@ -306,6 +306,14 @@
 
   const dreaming = (room) => Boolean(state.dream && state.dream.roomId === room.id && E.isHome(room));
 
+  /** Kucing cilik di pojok kamar. Bisa di-tap selama tamunya menginap; .kid-body yang bergerak, gambarnya berganti di dalamnya. */
+  function kidHTML(room, cat, placing) {
+    const now = kidPlay.get(cat);
+    const body = `<span class="kid-body">${kittenArt(cat.type, now ? now.pose : '')}</span>`;
+    if (placing) return `<span class="kid" data-key="kiddiam">${body}</span>`;
+    return `<button class="kid${cat.kid === 'baru' ? ' new' : ''}" data-key="kid" data-act="kid" data-id="${room.id}" aria-label="Ajak main anak ${cat.name}">${body}</button>`;
+  }
+
   function roomHTML(room) {
     const cat = room.cat;
     const placing = selected !== null;
@@ -336,7 +344,7 @@
     if (room.broken) bubble = `<button class="bubble${loud}" data-key="palu" data-act="repair" data-id="${room.id}" aria-label="Perbaiki kamar ${room.id}">${BUBBLE}${icon('palu')}</button>`;
     else if (need) bubble = `<button class="bubble${loud}" data-key="${need}" data-act="care" data-id="${room.id}" data-need="${need}" aria-label="${NEED_TEXT[need].act} ${cat.name}">${BUBBLE}${icon(need)}</button>`;
     const snap = state.snap && state.snap.roomId === room.id && !placing ? `<button class="snap" data-key="snap" data-act="snap" aria-label="Foto ${cat ? cat.name : 'momen'}">${icon('kamera')}</button>` : '';
-    const kid = cat && !cat.away && cat.kid ? (cat.kid === 'baru' && !placing ? `<button class="kid new" data-key="kid" data-act="kid" data-id="${room.id}" aria-label="Ajak main anak ${cat.name}">${kittenArt(cat.type)}</button>` : `<span class="kid" data-key="kid${cat.kid}">${kittenArt(cat.type, cat.kid === 'baru' ? '' : cat.kid)}</span>`) : '';
+    const kid = cat && !cat.away && cat.kid ? kidHTML(room, cat, placing) : '';
     const dream = asleep ? `<button class="dream" data-key="dream" data-act="dream" aria-label="Intip mimpi ${cat.name}">${art('puff', 'dreambubble')}</button>` : '';
     const mark = !placing ? '' : !rank ? ' dim' : rank.best ? ' target best' : rank.issue ? ' target warn' : ' target';
     return `<div class="room lv${room.level}${mark}${bubble ? ' art-busy' : ''}" id="room-${room.id}" data-key="${room.id}">
@@ -1236,7 +1244,7 @@
   const dreamList = () => `<p class="note">Kadang tamu yang tidur sedang bermimpi. Tap gelembungnya untuk mengintip.</p><div class="photos visions">${collectedFirst(E.DREAMS, (id) => state.dreams[id]).map((d) => (state.dreams[d.id]
     ? `<figure data-key="${d.id}ok">${art('vision', 'dream', d.id)}<b>${d.name}</b><figcaption>${dreamLines[d.id]}</figcaption></figure>`
     : `<figure class="shut" data-key="${d.id}"><span class="vision">?</span><b>???</b><figcaption>Belum diintip</figcaption></figure>`)).join('')}</div>`;
-  const kidList = () => `<p class="note">Kadang tamu membawa anaknya. Tap si kecil di kamar untuk melihat tingkahnya.</p><div class="photos loots kids">${collectedFirst(kidTypes(), (id) => state.kids[id]).map((c) => (state.kids[c.id]
+  const kidList = () => `<p class="note">Kadang tamu membawa anaknya. Tap si kecil di kamar untuk melihat tingkahnya. Tap lagi, tingkahnya ganti.</p><div class="photos loots kids">${collectedFirst(kidTypes(), (id) => state.kids[id]).map((c) => (state.kids[c.id]
     ? `<figure data-key="${c.id}ok">${kittenArt(c.id, state.kids[c.id] > 1 ? E.TRICKS[(state.kids[c.id] - 1) % E.TRICKS.length] : '')}<b>${c.name} cilik</b><figcaption>${kidLines[c.id]}</figcaption></figure>`
     : `<figure class="shut" data-key="${c.id}"><span class="loot">?</span><b>???</b><figcaption>Belum ketemu</figcaption></figure>`)).join('')}</div>`;
 
@@ -1595,7 +1603,7 @@
         + bookRow(art('bow', 'rainbow'), 'Pelangi', `Muncul sore di Hari Hujan. Tap sekali untuk koin dan +${E.RAINBOW.hearts} hati. Di gunung, hujannya jadi salju.`)
         + bookRow(duoArt('jilat'), 'Teman Kucingku', `Buat di halaman Kucingku mulai Level ${E.PAL.level}. Mereka jalan berdua, elusan harian jadi +${E.PET.hearts + E.PAL.hearts} hati, dan tingkahnya masuk Album.`)
         + bookRow(art('fall', 'fallstar'), 'Bintang jatuh', `Beberapa malam menunggu di depan hotel sampai pagi. Pilih satu permintaan, semuanya terkabul besok.`)
-        + bookRow(kittenArt('oren', 'guling'), 'Kucing cilik', `Mulai lantai ${E.KID.floor}, tamu kadang membawa anaknya. Tap si kecil untuk +${E.KID.hearts} hati dan isi Album.`)
+        + bookRow(kittenArt('oren', 'guling'), 'Kucing cilik', `Mulai lantai ${E.KID.floor}, tamu kadang membawa anaknya. Tap si kecil untuk +${E.KID.hearts} hati dan isi Album. Tap terus untuk melihat keenam tingkahnya.`)
         + bookRow(art('cap', 'stamp', 1, 'sudah'), 'Stempel harian', 'Satu cap tiap hari, hadiahnya makin besar sampai kotak ketujuh. Hari yang terlewat tidak menghanguskan apa pun. Kartunya ada di tab Menu.')
         + bookRow(icon('palu'), 'Nama hotel', 'Tap papan nama di atap, lalu tulis namamu sendiri.')
         + bookRow(icon('pamer'), 'Kartu pamer', 'Gambar hotelmu yang siap dikirim ke teman. Ada di tab Menu.'),
@@ -2000,6 +2008,7 @@
     });
   });
   const gestures = new WeakMap();
+  const kidRest = new WeakMap();
   const caring = new WeakMap();
   function moveCat(svg, part, steps, ms) {
     svg.querySelectorAll('.art-' + part).forEach((el) => {
@@ -2049,6 +2058,10 @@
     if (calmMotion.matches || document.hidden) return;
     state.rooms.forEach(({ cat, id }) => {
       if (!cat || cat.away) return;
+      if (cat.kid && cat.kid !== 'baru') { // sesekali beraksi sendiri, tanpa suara
+        const wait = kidRest.get(cat);
+        if (!wait || state.t >= wait) { kidRest.set(cat, state.t + 9 + Math.random() * 9); if (wait) kidAct(id, '', false); }
+      }
       let g = gestures.get(cat);
       if (!g) {
         g = { next: state.t + 6 + Math.random() * 8, choice: Math.floor(Math.random() * 5) };
@@ -2142,6 +2155,42 @@
     toastTimer = setTimeout(() => { toasts = toasts.slice(1); showToast(); }, 2200 + el.textContent.length * 45);
   }
 
+  // Tingkah kucing cilik. pose = [detik ke berapa (ms), gambarnya], go = gerak badannya, say = yang melayang di atasnya, mama = gerak induknya.
+  // Tidak ada putaran penuh: si kecil tidak pernah tampil terbalik.
+  const turnAt = (at, side) => [[at, 1.25], [at + 0.055, 0.45], [at + 0.06, -0.45], [at + 0.115, -1.25]].map(([offset, w]) => ({ offset, transform: `translateX(${w * side > 0 ? -10 : -22}px) scale(${w * side},1.25)` })); // berbalik badan tanpa sempat menipis habis
+  const KID_ACTS = {
+    guling: { ms: 2100, pose: [[160, 'guling'], [1650, '']], go: ['none', 'scale(1.2,.8)', 'translateX(-16px) rotate(-16deg) scale(1.3)', 'translateX(-40px) rotate(14deg) scale(1.3)', 'translateX(-22px) rotate(-16deg) scale(1.3)', 'translateX(-4px) rotate(12deg) scale(1.3)', 'translateY(-15px) scale(1.15)', 'scale(1.18,.84)', 'none'] },
+    kejar: { ms: 2900, pose: [[60, 'kejar'], [1750, 'jatuh'], [2650, '']], go: ['none', ...[0.08, 0.2, 0.32, 0.44].flatMap((at, i) => turnAt(at, i % 2 ? -1 : 1)), { transform: 'translateX(-10px) scale(1.25)', offset: 0.6 }, 'translateX(-10px) scale(1.25) rotate(-7deg)', 'translateX(-10px) scale(1.25) rotate(7deg)', 'scale(1.2) rotate(-4deg)', 'none'] },
+    jatuh: { ms: 2700, pose: [[880, 'jatuh'], [2150, '']], go: ['none', 'scale(1.2,.76)', 'translate(-18px,-50px) rotate(-10deg) scale(1.1,1.25)', 'translateX(-32px) scale(1.5,.7)', 'translateX(-32px) scale(1.25)', 'translateX(-32px) rotate(-7deg) scale(1.25)', 'translateX(-32px) rotate(7deg) scale(1.25)', 'translateX(-32px) scale(1.25)', 'translate(-14px,-18px) scale(1.1)', 'none'] },
+    peluk: { ms: 2500, say: () => icon('heart').repeat(2), mama: ['none', 'none', 'scale(1.05,.95) rotate(3deg)', 'rotate(-2deg)', 'scale(1.05,.95) rotate(3deg)', 'none', 'none'], go: ['none', 'translate(-20px,-18px) scale(1.15)', 'translateX(-40px) scale(1.2)', 'translateX(-50px) rotate(-12deg) scale(1.2)', 'translateX(-42px) rotate(4deg) scale(1.2)', 'translateX(-50px) rotate(-12deg) scale(1.2)', 'translateX(-42px) scale(1.2)', 'translate(-20px,-18px) scale(1.15)', 'none'] },
+    joget: { ms: 2500, say: () => '♪ ♫', go: ['none', 'translate(-6px,-10px) rotate(-14deg) scale(1.2)', 'translateX(-12px) scale(1.3,1.05)', 'translate(-18px,-10px) rotate(14deg) scale(1.2)', 'translateX(-12px) scale(1.3,1.05)', 'translate(-6px,-10px) rotate(-14deg) scale(1.2)', 'translateX(-12px) scale(1.3,1.05)', 'translate(-18px,-10px) rotate(14deg) scale(1.2)', 'none'] },
+    meong: { ms: 1900, say: () => 'MEONG!', tune: 'meong', mama: ['none', 'none', 'translateY(-14px) scale(.96,1.05)', 'scale(1.06,.93)', 'none', 'none'], go: ['none', 'scale(1.2,.74)', 'translateX(-10px) scale(1.65,1.75)', 'translateX(-14px) scale(1.65)', 'translateX(-8px) scale(1.65)', 'translateX(-12px) scale(1.6)', 'scale(.94,1.05)', 'none'] },
+  };
+  const kidPlay = new WeakMap(); // tamu -> { name, pose } selama si kecil beraksi; name tetap diingat untuk giliran berikutnya
+
+  /** Menjalankan satu tingkah. Tanpa name, tingkah berikutnya dalam urutan. Ditekan saat masih beraksi: dibiarkan selesai dulu. */
+  function kidAct(id, name = '', loud = true) {
+    const cat = E.getRoom(state, id)?.cat;
+    const was = cat && kidPlay.get(cat);
+    if (!cat || !cat.kid || (was && was.busy)) return;
+    // Yang tidak berganti pose tidak akan terlihat kalau perangkatnya meminta tanpa gerak.
+    const names = Object.keys(KID_ACTS).filter((x) => !calmMotion.matches || KID_ACTS[x].pose);
+    const next = name || names[(names.indexOf(was ? was.name : cat.kid) + 1) % names.length];
+    const act = KID_ACTS[next];
+    const now = { name: next, pose: '', busy: true };
+    kidPlay.set(cat, now);
+    (act.pose || []).forEach(([at, pose]) => setTimeout(() => { now.pose = pose; render(); }, at));
+    setTimeout(() => { now.busy = false; now.pose = ''; render(); }, act.ms);
+    const box = roomEl(id);
+    if (!box) return;
+    animate(box.querySelector('.kid-body'), act.go.map((x) => (typeof x === 'string' ? { transform: x } : x)), act.ms, 'ease-in-out');
+    const mama = act.mama && box.querySelector('.cat .art-cat');
+    if (mama) moveCat(mama, 'whole', act.mama, act.ms);
+    if (!loud) return;
+    play(act.tune || 'cilik');
+    if (act.say) floatFrom(box.querySelector('.kid'), act.say(), { delay: 350, ms: 1500 });
+  }
+
   /** Angka atau ikon melayang dari sebuah elemen. */
   function floatFrom(el, html, { delay = 0, ms = 1300, cls = '' } = {}) {
     if (!el || (sheet && el.closest('#stage'))) return; // menara sedang tertutup lembar
@@ -2170,6 +2219,7 @@
   let audio = null;
   let band = null; // pemutar musik
   const TUNES = { // [frekuensi, mulai, lama]
+    cilik: [[880, 0, 0.06], [1175, 0.08, 0.08], [1397, 0.18, 0.1]], meong: [[698, 0, 0.1], [1047, 0.08, 0.16], [784, 0.24, 0.2]],
     tap: [[520, 0, 0.05]], care: [[660, 0, 0.07], [880, 0.07, 0.09]], coin: [[988, 0, 0.06], [1319, 0.06, 0.14]],
     buy: [[523, 0, 0.08], [659, 0.08, 0.08], [784, 0.16, 0.16]], no: [[196, 0, 0.12]],
     alert: [[740, 0, 0.1], [587, 0.12, 0.1], [740, 0.24, 0.14]], build: [[392, 0, 0.1], [523, 0.1, 0.1], [659, 0.2, 0.1], [1047, 0.3, 0.25]],
@@ -2517,11 +2567,13 @@
       save();
     },
     kid(id, el) {
+      const { cat } = E.getRoom(state, id) || {};
+      if (cat && cat.kid && cat.kid !== 'baru') { kidAct(id); return; } // hadiahnya sekali, mainnya sepuasnya
       const result = E.playKid(state, id);
       if (!attempt(result, el)) return;
-      play('care');
+      kidAct(id, result.trick);
       floatFrom(el, `${icon('heart')}+${result.hearts}`);
-      if (result.first) celebrate({ kind: 'kid', id: result.type, trick: result.trick, count: result.count }, 900);
+      if (result.first) celebrate({ kind: 'kid', id: result.type, trick: result.trick, count: result.count }, KID_ACTS[result.trick].ms + 200);
       save();
     },
     petPart(id) { play('tap'); keepName(); sheet.slot = id; focusSegment('petPart'); },
