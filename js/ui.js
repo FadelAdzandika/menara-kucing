@@ -414,7 +414,7 @@
   }
 
   const TABS = [['bangun', 'Bangun'], ['staf', 'Staf'], ['album', 'Album'], ['misi', 'Misi'], ['lain', 'Menu']];
-  const MENU_PAGES = ['main', 'kamarhias']; // halaman yang dibuka dari tab Menu, jadi tabnya tetap menyala
+  const MENU_PAGES = ['kamarhias']; // halaman yang dibuka dari tab Menu, jadi tabnya tetap menyala
   const activeTab = () => sheet && (MENU_PAGES.includes(sheet.kind) ? 'lain' : sheet.kind);
 
   function renderTabs() {
@@ -695,7 +695,7 @@
       return ['Staf', html];
     },
 
-    album: (id) => (ALBUM[id] ? [ALBUM[id].title, ALBUM[id].body(), { act: 'album', label: 'Kembali ke isi album' }] : albumIndex()),
+    album: (id) => (ALBUM[id] ? [ALBUM[id].title, ALBUM[id].body(), sheet.fromMenu ? TO_MENU : { act: 'album', label: 'Kembali ke isi album' }] : albumIndex()),
 
     friend: (name) => friendSheet(name),
 
@@ -706,17 +706,14 @@
 
     hias: (id) => decorSheet(id),
 
-    main() {
-      const left = E.gamesPaid(state);
-      return ['Minigame', `<p class="daily">${icon('coin')} <b>${left ? `Sisa hari ini · ${left} permainan berhadiah koin` : 'Hadiah hari ini sudah habis. Tetap boleh main untuk mengejar rekor.'}</b></p>`
-        + E.GAMES.map((g) => `<div class="row game" data-key="${g.id}"><span class="thumb-game">${art('gamecard', 'gamecard', g.id)}</span><div class="body"><b>${g.name}</b><span>${g.how}</span><span class="record">${state.games.best[g.id] ? `Rekor ${fmt(state.games.best[g.id])} ${g.unit}` : 'Belum pernah dimainkan'}</span></div><button class="btn" data-act="game" data-id="${g.id}" aria-label="Main ${g.name}">Main</button></div>`).join(''), TO_MENU];
-    },
-
-    /** Daftar semua yang tidak punya tab sendiri. Fitur baru cukup ditambah di MENU. */
+    /** Semua yang tidak punya tab sendiri: yang dimainkan tiap hari di atas, koleksi di bawah. */
     lain() {
       const left = E.gamesPaid(state);
-      const tiles = MENU.filter((m) => !m.open || m.open()).map((m) => `<button class="tile" data-key="${m.key}" data-act="${m.act}" data-id="${m.id || ''}"><span class="art">${m.art()}</span><b>${m.name}</b></button>`);
-      return ['Menu', `<button class="tile wide" data-key="main" data-act="sheet" data-id="main"><span class="art">${E.GAMES.map((g) => art('gamecard', 'gamecard', g.id)).join('')}</span><b>Minigame<small>${left ? `${left} permainan lagi berhadiah koin` : 'Main lagi untuk mengejar rekor'}</small></b>${icon('kanan')}</button>${E.decorOpen(state) ? boxTile() : ''}<div class="tiles">${tiles.join('')}</div>`];
+      const games = E.GAMES.map((g) => `<button class="play-card play-${g.id}" data-key="${g.id}" data-act="game" data-id="${g.id}" aria-label="Main ${g.name}. ${g.how}"><span class="art">${art('gamecard', 'gamecard', g.id)}</span><b>${g.name}</b><small>${state.games.best[g.id] ? `Rekor ${fmt(state.games.best[g.id])}` : 'Belum dicoba'}</small></button>`);
+      const finds = COLLECTION.filter(([id]) => !ALBUM[id].open || ALBUM[id].open()).map(([id, name]) => `<button class="find" data-key="${id}" data-act="koleksi" data-id="${id}"><span class="art">${ALBUM[id].art()}</span><b>${name}</b><small>${shortCount(id)}</small></button>`);
+      return ['Menu', `<section class="menu-part games" data-key="games"><h3>Minigame<span class="prize${left ? '' : ' done'}">${left ? `${icon('coin')} ${left} kali berhadiah` : 'Hadiah habis, kejar rekor'}</span></h3><div class="play-row">${games.join('')}</div></section>`
+        + (E.decorOpen(state) ? `<section class="menu-part daily-row" data-key="daily">${boxCard()}<button class="big-card decorate" data-key="hias" data-act="sheet" data-id="kamarhias"><span class="art">${miniRoom(state.rooms[0].floor, state.rooms[0].level, null, false, look(state.rooms[0]))}</span><b>Hias kamar</b><small>Cat dan hiasan</small></button></section>` : '')
+        + `<section class="menu-part finds" data-key="finds"><h3>Koleksi</h3><div class="find-row">${finds.join('')}</div></section>`];
     },
 
     kamarhias() {
@@ -809,22 +806,16 @@
   const bondNext = (bond) => (bond.next ? `${bond.left} kunjungan bahagia lagi ke ${bond.next}` : 'Sudah tingkat tertinggi');
 
   const TO_MENU = { act: 'sheet', id: 'lain', label: 'Kembali ke Menu' };
-  const albumTile = (id, name) => ({ key: id, act: 'album', id, name, art: () => ALBUM[id].art(), open: () => !ALBUM[id].open || ALBUM[id].open() });
-  function boxTile() {
-    const ready = E.boxReady(state);
-    return `<button class="tile wide box${ready ? '' : ' empty'}" data-key="box" data-act="box"${ready ? '' : ' aria-disabled="true"'}><span class="art">${art('gift', 'gift', ready ? '' : 1)}</span><b>Kotak kejutan<small>${ready ? 'Ada paket baru, tap untuk membuka' : 'Sudah dibuka. Besok datang lagi'}</small></b>${ready ? icon('kanan') : ''}</button>`;
+  const COLLECTION = [['langganan', 'Langganan'], ['stiker', 'Stiker'], ['foto', 'Foto'], ['pos', 'Kartu pos'], ['drama', 'Drama'], ['tamu', 'Buku tamu']];
+  /** Ringkasan pendek untuk petak: "3 dari 12 tamat" menjadi "3/12". */
+  function shortCount(id) {
+    if (id === 'tamu') return state.rating.count ? `${starText(E.rating(state))} bintang` : 'Belum ada';
+    return ALBUM[id].count().replace(/^(\d+) dari (\d+).*$/, '$1/$2');
   }
-  const MENU = [
-    { key: 'hias', act: 'sheet', id: 'kamarhias', name: 'Hias kamar', art: () => icon('hias'), open: () => E.decorOpen(state) },
-    albumTile('langganan', 'Langganan'),
-    albumTile('stiker', 'Stiker'),
-    albumTile('foto', 'Foto'),
-    albumTile('pos', 'Kartu pos'),
-    albumTile('drama', 'Drama'),
-    albumTile('tamu', 'Buku tamu'),
-    { key: 'panduan', act: 'book', name: 'Panduan', art: () => icon('buku') },
-    { key: 'atur', act: 'sheet', id: 'menu', name: 'Pengaturan', art: () => icon('menu') },
-  ];
+  function boxCard() {
+    const ready = E.boxReady(state);
+    return `<button class="big-card gift-card${ready ? ' ready' : ' empty'}" data-key="box" data-act="box"${ready ? '' : ' aria-disabled="true"'}><span class="art">${art('gift', 'gift', ready ? '' : 1)}</span><b>Kotak kejutan</b><small>${ready ? 'Tap untuk buka!' : 'Besok datang lagi'}</small></button>`;
+  }
 
   /** Bagian Album. open = syarat tampil, count = ringkasan di daftar isi. */
   const ALBUM = {
@@ -2139,6 +2130,7 @@
     album(id) { play('tap'); openSheet('album', id || undefined); },
     slot(id) { play('tap'); sheet.slot = id; focusSegment(); },
     hias(id) { play('tap'); openSheet('hias', id); },
+    koleksi(id) { play('tap'); openSheet('album', id); sheet.fromMenu = true; render(); },
     hiasDari(id) { const want = sheet.want; play('tap'); openSheet('hias', id); sheet.fromMenu = true; if (want) sheet.slot = want.slot; render(); if (want) $('sheet').querySelector(`.choice[data-key="${want.key}"]`).scrollIntoView({ block: 'nearest' }); },
     box(id, el) {
       const result = E.openBox(state, Math.random);
