@@ -1,9 +1,11 @@
 /*
  * Riwayat versi, terbaru lebih dulu. Dipakai kartu pembaruan, Menu, dan Pengaturan. Isinya harus JSON murni: versi lama membacanya sebagai teks.
  * Nomornya X.Y: X naik untuk update besar (fitur baru, "jenis": "besar"), Y naik untuk perbaikan bug dan peningkatan kecil ("jenis": "kecil").
+ * "en" berisi nama, tanggal, dan isi dalam bahasa Inggris, supaya pop-up pembaruan terbaca walau kamusnya masih versi lama.
  * Aturan ini berlaku mulai 3.0; nomor 1.0 sampai 1.9 semuanya update besar.
  */
 window.Kabar = [
+  {"versi":"6.0","nama":"Bahasa Inggris","tanggal":"26 Des 2026","jenis":"besar","isi":["Game bisa dimainkan dalam bahasa Inggris","Tombol bahasa di Pengaturan, di bawah Menu, dan di kartu sambutan","Hotel dan kucingmu tetap sama di kedua bahasa"],"en":{"nama":"English version","tanggal":"26 Dec 2026","isi":["Play the whole game in English","Language buttons in Settings, under the Menu, and on the welcome card","Your hotel and cats stay the same in both languages"]}},
   {"versi":"5.1","nama":"Kucing cilik beraksi","tanggal":"26 Des 2026","jenis":"kecil","isi":["Kucing cilik sekarang bergerak dan bisa ditekan terus","Enam tingkah: berguling, kejar ekor, melompat, memeluk, joget, dan mengeong","Induknya ikut bereaksi","Perbaikan: kucing cilik diam sesudah ditekan sekali"]},
   {"versi":"5.0","nama":"Kucing Seluncur","tanggal":"26 Des 2026","jenis":"besar","isi":["Minigame baru: Kucing Seluncur","Meluncur naik kardus dan mengambil ikan di salju","Kucingku ikut meluncur kalau kamu punya","Tanjakan untuk melompat tinggi"]},
   {"versi":"4.2","nama":"Lebih tahan banting","tanggal":"26 Des 2026","jenis":"kecil","isi":["Perbaikan: kartu hadiah tidak muncul lagi sesudah laporan offline","Perbaikan: tombol macet kalau jam HP berubah","Hotel di dua tab tidak lagi saling menimpa","Tap meleset tidak membatalkan pesta","Nama kucing yang panjang tampil rapi"]},

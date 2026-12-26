@@ -266,6 +266,10 @@ button.kid { pointer-events: auto; }
 .versions h3 { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
 .kind { padding: 2px 8px; border-radius: 20px; font: 700 12px var(--isi); background: var(--tosca-pucat); color: #125749; }
 .kind.kecil { background: #ece3ff; color: #4a3580; }
+.lang-link { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; font-size: 14px; }
+.lang-link .ico { width: 18px; height: 18px; }
+.ver-link + .lang-link { margin-top: 6px; margin-bottom: -8px; }
+.lang-row .seg { margin: 0; flex: none; width: 190px; }
 .ver-link { display: block; width: 100%; min-height: 44px; margin-bottom: -8px; font-size: 13px; }
 @media (orientation: landscape) and (max-height: 500px) {
   #party .card[data-key="stamp"] { max-width: 480px; }
@@ -1458,13 +1462,20 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 <p id="loading-tip"></p></div>
 <script>
   // Layar muat tampil sebelum berkas lain dibaca. ui.js menutupnya.
+  var inggris = false; // pilihan bahasa, lihat js/en.js
+  try { inggris = localStorage.getItem('menara-meong-bahasa') === 'en'; } catch (e) { /* tetap berbahasa Indonesia */ }
   function muat(p) { document.getElementById('loading').style.setProperty('--p', p); }
-  document.getElementById('loading-tip').textContent = [
+  document.getElementById('loading-tip').textContent = (inggris ? [
+    'Happy guests pay more.', 'A moon bubble means someone is dreaming. Take a peek.',
+    'Cats in a hotel you leave stay safe and well fed.', 'Leveling up sometimes brings a new outfit for My Cat.',
+    'Waking up the receptionist. It is a cat, so this may take a while.', 'Missed something? Relax, there will be more.',
+    'Rainy Day? Wait for the evening, there is a rainbow.', 'Counting empty boxes. All of them contain cats.',
+  ] : [
     'Tamu yang bahagia membayar lebih banyak.', 'Gelembung bulan berarti ada yang sedang bermimpi. Intip, yuk.',
     'Kucing di hotel yang ditinggal tetap aman dan kenyang.', 'Naik level kadang memberi baju baru untuk Kucingku.',
     'Sedang membangunkan resepsionis. Dia kucing, jadi agak lama.', 'Terlewat sesuatu? Tenang, nanti ada lagi.',
     'Hari Hujan? Tunggu sorenya, ada pelangi.', 'Menghitung kardus kosong. Semuanya terisi kucing.',
-  ][Math.floor(Math.random() * 8)];
+  ])[Math.floor(Math.random() * 8)];
   /*
    * Kalau game tidak berhasil mulai, biasanya berkas yang tersimpan rusak atau tercampur dua versi.
    * Simpanan berkasnya dibuang dan diunduh ulang: sekali otomatis, sesudahnya lewat tombol. Progres di localStorage tidak disentuh.
@@ -1478,11 +1489,11 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
       tip.textContent = teks;
       if (document.getElementById('loading-retry')) return;
       var b = document.createElement('button');
-      b.id = 'loading-retry'; b.type = 'button'; b.textContent = 'Coba lagi'; b.onclick = pulihkan;
+      b.id = 'loading-retry'; b.type = 'button'; b.textContent = inggris ? 'Try again' : 'Coba lagi'; b.onclick = pulihkan;
       tip.after(b);
     }
     function pulihkan() {
-      document.getElementById('loading-tip').textContent = 'Memperbaiki berkas game. Hotel dan kucingmu tetap aman.';
+      document.getElementById('loading-tip').textContent = inggris ? 'Repairing the game files. Your hotel and cats are safe.' : 'Memperbaiki berkas game. Hotel dan kucingmu tetap aman.';
       fetch('sw.js', { cache: 'no-store' }).then(function (r) {
         if (!r.ok) throw new Error('situs belum siap');
         return navigator.serviceWorker ? navigator.serviceWorker.getRegistrations() : [];
@@ -1490,13 +1501,13 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
         .then(function () { return caches.keys(); })
         .then(function (keys) { return Promise.all(keys.filter(function (k) { return k.indexOf('menara-meong-') === 0; }).map(function (k) { return caches.delete(k); })); })
         .then(function () { location.reload(); })
-        .catch(function () { tanya('Berkas game perlu diunduh ulang. Sambungkan ke internet, lalu coba lagi. Hotelmu tetap aman.'); });
+        .catch(function () { tanya(inggris ? 'The game files need to be downloaded again. Connect to the internet and try again. Your hotel is safe.' : 'Berkas game perlu diunduh ulang. Sambungkan ke internet, lalu coba lagi. Hotelmu tetap aman.'); });
     }
     if (!web) { setTimeout(function () { var el = document.getElementById('loading'); if (el) el.remove(); }, 8000); return; }
     window.addEventListener('load', function () {
       setTimeout(function () {
         if (window.menaraJalan) return;
-        if (ingat()) { tanya('Game belum bisa dibuka. Coba lagi sebentar lagi. Hotelmu tetap aman.'); return; }
+        if (ingat()) { tanya(inggris ? 'The game can\'t open yet. Try again in a moment. Your hotel is safe.' : 'Game belum bisa dibuka. Coba lagi sebentar lagi. Hotelmu tetap aman.'); return; }
         ingat('1');
         pulihkan();
       }, 400);
@@ -1557,6 +1568,7 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
   <div id="fx" aria-hidden="true"></div>
 </div>
 <noscript><style>#loading { display: none !important; }</style>Game ini butuh JavaScript supaya kucingnya bisa bergerak.</noscript>
+<script src="js/en.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/stories.js"></script>
 <script src="js/art.js"></script>

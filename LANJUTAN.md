@@ -36,6 +36,8 @@ Diperbarui 23 Desember 2026.
    - Minigame baru wajib punya aturan di `RULES`, contoh main di `DEMO`, tiga langkah di `TUTOR`, dan latar serta gambar kartu di art.js
    - Nomor versi X.Y: X naik untuk update besar (fitur baru), Y naik untuk perbaikan bug dan peningkatan kecil. Berlaku mulai 3.0
    - Rilis versi baru: (1) tambah versi di urutan teratas `js/kabar.js` (JSON murni, paling banyak 5 butir, isi `tanggal` dan `jenis`), (2) kalau perlu perkenalan, tambah di atas `WHATS_NEW` di ui.js dengan angka `NEWS` baru dan naikkan `NEWS` di engine.js, (3) perbarui `SUM` dan `VERSION` di sw.js. Pemain yang sedang membuka game mendapat kartu "Ada versi baru!" (`offline.js` mencari pembaruan tiap kali game dibuka kembali)
+   - Bahasa Inggris (`js/en.js`): game, simpanan, dan aturan tetap berbahasa Indonesia; terjemahan dipasang saat teks akan tampil (`patch()`, `dress()`, dan pengamat DOM untuk minigame dan pesan singkat). Mode Indonesia tidak menjalankan apa pun. Pilihannya di `localStorage['menara-meong-bahasa']`, tombolnya `langLink()` dan baris Bahasa di Pengaturan
+   - Setiap teks baru wajib ditambah di `KAMUS` pada `js/en.js`; versi baru di `kabar.js` memakai kolom `en`. `node --test tests/en.test.js` memeriksa cerita dan data; teks layar dicek dengan `Lang.missed = new Set()` lalu memainkan gamenya
 6. Pesanan khusus: tamu minta dekorasi atau level kamar tertentu, bayar lebih kalau dituruti, tanpa hukuman
 
 ## Main tanpa internet
