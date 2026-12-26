@@ -579,6 +579,7 @@
    * Tambahkan di atas dan naikkan NEWS di engine.js. Pemain yang melewatkan satu versi melihat semua yang belum dikenalnya.
    */
   const WHATS_NEW = [
+    [6, 'kandang', () => art('cover', 'gamecard', 'kandang'), 'Minigame Kucing Sekandang', () => 'Kumpulkan empat kucing yang sama dalam satu kandang. Tap satu kandang, lalu tap tujuannya. Tidak ada batas waktu, jadi santai saja.'],
     [5, 'inggris', () => catSVG('turis', { mood: 'happy' }), 'Bahasa Inggris', () => 'Game ini sekarang bisa dimainkan dalam bahasa Inggris. Ganti bahasanya kapan saja di Pengaturan, atau di bagian bawah Menu.'],
     [4, 'seluncur', () => art('cover', 'gamecard', 'seluncur'), 'Minigame Kucing Seluncur', () => 'Meluncur di salju naik kardus. Geser ke kiri dan kanan untuk mengambil ikan. Kalau kamu punya Kucingku, dia yang meluncur.'],
     [3, 'teman', () => duoArt('jilat'), 'Teman untuk Kucingku', () => `Mulai Level ${E.PAL.level}, Kucingku bisa punya teman. Buat di Menu, bagian Kucingku, lalu lihat tingkah mereka berdua.`],

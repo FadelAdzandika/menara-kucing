@@ -1981,6 +1981,19 @@
     "Yah, roboh!": "Oh no, it fell!",
     "Ikan hilang tepat di bibir mangkuk, dan yang kena pinggir ikut terhitung": "Fish drop neatly into the bowl, and catches at the edge count too",
     "Menara yang terlalu miring sekarang benar-benar bisa roboh": "A tower that leans too far can now really fall",
+    "Kucing Sekandang": "Cats of a Kind",
+    "Kumpulkan kucing yang sama": "Gather the matching cats",
+    "Tap satu kandang, lalu tap tujuannya": "Tap a crate, then tap where to go",
+    "Kucing hanya mau pindah ke teman sejenis atau kandang kosong": "Cats only move next to a match or into an empty crate",
+    "Empat yang sama jadi sekandang. Tidak ada batas waktu!": "Four of a kind fill a crate. No time limit!",
+    "Sekandang!": "Matched!",
+    "Buntu? Ini kandang tambahan!": "Stuck? Here's an extra crate!",
+    "Yah, buntu!": "Oh no, stuck!",
+    "Kamar berikutnya!": "Next room!",
+    "Kamar {} dari {}": "Room {} of {}",
+    "Minigame Kucing Sekandang": "Cats of a Kind minigame",
+    "Kumpulkan empat kucing yang sama dalam satu kandang. Tap satu kandang, lalu tap tujuannya. Tidak ada batas waktu, jadi santai saja.": "Gather four matching cats in one crate. Tap a crate, then tap where to go. There is no time limit, so take it easy.",
+    "Main Kucing Sekandang. Kumpulkan kucing yang sama": "Play Cats of a Kind. Gather the matching cats",
   };
 
   const KEY = 'menara-meong-bahasa';

@@ -411,6 +411,138 @@
     },
   };
 
+  // ---------------------------------------------------------------- Kucing Sekandang
+
+  // Tanpa waktu. Tap satu kandang, lalu kandang tujuan: kucing sejenis di pinggirnya pindah bersama.
+  // rooms = jumlah jenis kucing tiap kamar; free = kandang kosong; nyawa = kandang bantuan yang datang sendiri saat buntu.
+  const HOME = { size: 4, rooms: [2, 3, 4, 4, 5, 5], free: [1, 1, 2, 1, 1, 1], lives: 3, bonus: 2, w: 140, gap: 34, fast: 9, shut: 0.45, rest: 1.2, end: 1.6, look: 6000,
+    types: ['oren', 'belang', 'kecap', 'telon', 'persia', 'siam', 'sphynx'] };
+  const outer = (list) => list[list.length - 1];
+  /** Berapa kucing yang pindah dari a ke b; 0 = tidak boleh. Isi kandang diurut dari dinding ke pinggir. */
+  const moving = (a, b) => {
+    if (a === b || !a.length || b.length >= HOME.size || (b.length && outer(b) !== outer(a))) return 0;
+    let n = 1;
+    while (n < a.length && a[a.length - 1 - n] === outer(a)) n++;
+    return Math.min(n, HOME.size - b.length);
+  };
+  const alike = (list) => list.every((x) => x === list[0]);
+  const settled = (list) => list.length === HOME.size && alike(list);
+  /** Mencari jalan sampai semua sekandang. Hasil: daftar langkah, atau null kalau buntu. Terlalu rumit untuk dipastikan = dianggap masih bisa. */
+  const solve = (start) => {
+    const seen = new Set();
+    let count = 0;
+    const path = [];
+    const walk = (cages) => {
+      if (cages.every((c) => !c.length || settled(c))) return true;
+      const key = cages.map((c) => c.join()).sort().join('|');
+      if (seen.has(key)) return false;
+      if (++count > HOME.look) return true;
+      seen.add(key);
+      const steps = [];
+      cages.forEach((a, i) => {
+        if (settled(a)) return;
+        let empty = false;
+        cages.forEach((b, j) => {
+          const n = moving(a, b);
+          if (!n || (!b.length && (empty || alike(a)))) return; // memindah seisi kandang ke kandang kosong tidak mengubah apa pun
+          if (!b.length) empty = true;
+          steps.push([i, j, n, b.length ? (n === a.length ? 2 : 1) : 0]);
+        });
+      });
+      steps.sort((p, q) => q[3] - p[3]);
+      return steps.some(([i, j, n]) => {
+        const next = cages.map((c, k) => (k === i ? c.slice(0, -n) : k === j ? c.concat(cages[i].slice(-n)) : c));
+        path.push([i, j]);
+        if (walk(next)) return true;
+        path.pop();
+        return false;
+      });
+    };
+    return walk(start) ? path : null;
+  };
+  const typesIn = (s) => s.cages.map((c) => c.cats.map((x) => x.type));
+  const kandang = {
+    solve,
+    create({ types, rng }) {
+      const known = HOME.types.filter((t) => types.includes(t));
+      const s = { id: 'kandang', score: 0, lives: HOME.lives, room: 0, over: false, picked: -1, rest: 0, ending: 0, cages: [], n: 0, t: 0, types: known.concat(HOME.types.filter((t) => !known.includes(t))), rng, news: [] };
+      kandang.fill(s);
+      return s;
+    },
+    fill(s) {
+      const kinds = shuffled(s.types.slice(0, 6), s.rng).slice(0, HOME.rooms[s.room]);
+      let deck;
+      do {
+        const cats = shuffled(kinds.flatMap((t) => Array(HOME.size).fill(t)), s.rng);
+        deck = kinds.map((_, i) => cats.slice(i * HOME.size, (i + 1) * HOME.size)).concat(Array.from({ length: HOME.free[s.room] }, () => []));
+      } while (deck.some(settled) || !solve(deck));
+      s.picked = -1;
+      s.cages = deck.map((list, i) => ({ id: s.room + '-' + i, cats: list.map((type) => ({ id: s.n++, type })), done: false, shut: 0, bonus: false }));
+      s.cages.forEach((c, i) => c.cats.forEach((cat, k) => { const at = kandang.slot(s, i, k); cat.x = at.x + (i % 2 ? 190 : -190); cat.y = at.y; }));
+    },
+    /** Kiri dan kanan bergantian. Kandang menempel ke dinding, jadi pinggirnya menghadap ke tengah. */
+    place(s, i) {
+      const rows = Math.ceil(s.cages.length / 2);
+      const high = Math.min(92, 372 / rows);
+      return { x: i % 2 ? FIELD.w - 4 - HOME.w / 2 : 4 + HOME.w / 2, y: FIELD.h / 2 + (Math.floor(i / 2) - rows / 2 + 1) * high - (high - 70) / 2 };
+    },
+    slot(s, i, k) {
+      const at = kandang.place(s, i);
+      const off = (k - (HOME.size - 1) / 2) * HOME.gap;
+      return { x: at.x + (i % 2 ? -off : off), y: at.y - 5 };
+    },
+    choose(s, i) {
+      const cage = s.cages[i];
+      if (s.over || s.rest || s.ending || !cage || cage.done) return;
+      const from = s.cages[s.picked];
+      if (from === cage) { s.picked = -1; s.news.push('taruh'); return; }
+      const n = from ? moving(from.cats.map((c) => c.type), cage.cats.map((c) => c.type)) : 0;
+      if (!n) { // belum memilih, atau tujuannya tidak cocok: kandang yang ditap jadi pilihan baru
+        if (cage.cats.length) { s.picked = i; s.news.push('pilih'); } else { s.picked = -1; s.news.push('taruh'); }
+        return;
+      }
+      cage.cats.push(...from.cats.splice(-n).reverse());
+      s.picked = -1;
+      s.news.push('pindah');
+      if (settled(cage.cats.map((c) => c.type))) { cage.done = true; cage.shut = HOME.shut; }
+      if (s.cages.every((c) => c.done || !c.cats.length)) s.rest = HOME.rest;
+      else if (!solve(typesIn(s))) {
+        if (!s.lives) { s.ending = HOME.end; s.news.push('penuh'); return; }
+        s.lives--;
+        s.cages.push({ id: s.room + '-b' + s.cages.length, cats: [], done: false, shut: 0, bonus: true });
+        s.news.push('bantuan');
+      }
+    },
+    step(s, dt) {
+      if (s.over) return;
+      s.t += dt;
+      const ease = 1 - Math.exp(-dt * HOME.fast);
+      s.cages.forEach((c, i) => {
+        c.cats.forEach((cat, k) => { const at = kandang.slot(s, i, k); cat.x += (at.x - cat.x) * ease; cat.y += (at.y - cat.y) * ease; });
+        if (!c.shut) return;
+        c.shut = Math.max(0, c.shut - dt);
+        if (!c.shut) { s.score++; s.news.push('sekandang'); }
+      });
+      if (s.ending) { s.ending = Math.max(0, s.ending - dt); if (!s.ending) s.over = true; return; }
+      if (!s.rest) return;
+      s.rest = Math.max(0, s.rest - dt);
+      if (s.rest) return;
+      if (s.room + 1 < HOME.rooms.length) { s.room++; kandang.fill(s); s.news.push('kamar'); return; }
+      s.score += s.lives * HOME.bonus;
+      s.over = true;
+    },
+    status: (s) => ({ kind: 'lives', left: s.lives, of: HOME.lives, tag: `${s.room + 1}/${HOME.rooms.length}` }),
+    scene(s) {
+      const list = s.cages.map((c, i) => ({ id: 'r' + c.id, art: ['toy', s.picked === i ? 'kandangpilih' : c.bonus ? 'kandangbonus' : 'kandang'], w: HOME.w, tap: i, ...kandang.place(s, i) }));
+      s.cages.forEach((c, i) => {
+        const group = s.picked === i ? c.cats.length - moving(c.cats.map((x) => x.type), []) : Infinity;
+        c.cats.forEach((cat, k) => list.push({ id: 'c' + cat.id, art: ['cat', cat.type, c.done && !c.shut ? 'happy' : 'ok', 'sit'], w: 40, front: true, x: cat.x, y: cat.y - (k >= group ? 4 + Math.abs(Math.sin(s.t * 7)) * 5 : 0) }));
+      });
+      s.cages.forEach((c, i) => { if (c.done && !c.shut) list.push({ id: 't' + c.id, art: ['toy', 'kandangtutup'], w: HOME.w, front: true, ...kandang.place(s, i) }); });
+      return list;
+    },
+  };
+
   // ---------------------------------------------------------------- Contoh main untuk tutorial
 
   /**
@@ -456,6 +588,13 @@
       cuci.rub(s, m.x, m.y);
       return { x: s.x + 6, y: s.y + 8, down: true };
     },
+    kandang(s, m, dt) {
+      if (s.rest) m.plan = null; else if (!m.plan) m.plan = kandang.solve(typesIn(s)) || []; // satu rencana sampai selesai, supaya tidak bolak-balik
+      const step = m.plan && m.plan[0];
+      const i = step ? step[s.picked === step[0] ? 1 : 0] : -1;
+      const at = step && kandang.place(s, i);
+      return poke(s, m, dt, at && { x: at.x, y: at.y - 26 }, () => { kandang.choose(s, i); if (i === step[1]) m.plan.shift(); });
+    },
     seluncur(s, m, dt) {
       const goal = s.items.filter((f) => (f.kind in SLIDE.kinds || f.kind === 'lompatan') && f.y > SLIDE.y).sort((a, b) => a.y - b.y)[0];
       glide(m, goal ? goal.x : s.x, 214, 260 * dt);
@@ -477,6 +616,6 @@
     return { step: d.step, now: () => d.s, point: () => d.hand };
   }
 
-  const RULES = { menara, ikan, lift, umpet, cuci, seluncur };
-  return { FIELD, RULES, STACK, FISH, LIFT, TELLS, HIDE, WASH, SLIDE, demo };
+  const RULES = { menara, ikan, lift, umpet, cuci, seluncur, kandang };
+  return { FIELD, RULES, STACK, FISH, LIFT, TELLS, HIDE, WASH, SLIDE, HOME, demo };
 });

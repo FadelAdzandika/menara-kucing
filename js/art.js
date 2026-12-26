@@ -1781,7 +1781,23 @@
       line('M13 12l6-2M24 12h4','white',2.5),'#204c81',2.5)+
       bathDrop(41,19,1.08,5)+bathDrop(23,33,.82,-6)+bathDrop(7,32,.55,12);
   }
+  function hotelPen(frame,cap,cushion,chosen=false){
+    return [140,70,outlined(
+      box(2,4,136,64,7,frame)+box(7,7,126,55,5,'#ffefd4')+
+      flat('M8 14Q8 9 13 9H127Q132 9 132 14V20Q130 15 125 15H15Q10 15 8 20Z','#efd5b6')+
+      box(1.5,1.5,137,8,4,cap)+line('M9 4.5H33M38 4.5H42',milk,2)+
+      box(4,57,132,10,5,cushion)+line('M10 60H130',milk,1.5)+
+      line('M15 64H21M26 64H32M108 64H114M119 64H125',frame,1.6),ink,2)+
+      (chosen?line('M4.5 13V54M135.5 13V54','#fff693',3)+cast(gleam,9,7,.62)+cast(gleam,131,7,.62):'')];
+  }
   const TOYS={
+    kandang:hotelPen('#de8550','#ffbc77','#ff8e83'),
+    kandangpilih:hotelPen('#ffab18','#ffe754','#ffcd39',true),
+    kandangbonus:hotelPen('#349e99','#76dfca','#ffe2a3'),
+    kandangtutup:[140,70,outlined(
+      path('M38 9V58M70 9V58M102 9V58','none',' stroke-width="3.6"')+
+      line('M38 9V58M70 9V58M102 9V58',milk,1.6)+
+      box(4,55,132,5,2.5,'#85daca')+box(61,51,18,15,5,milk),ink,1.6)+cast(heart,70,58.5,.53)],
     luncur:[104,50,outlined(
       path('M6 8H98L92 33Q89 46 74 46H30Q15 46 12 33Z','#c57942')+
       path('M14 10H90L85 34Q83 40 74 40H30Q21 40 19 34Z','#f2ac59')+
@@ -1992,12 +2008,24 @@
       cast(lodge,109,22,.88)+path('M-120 64Q-14 59 77 47T256 52Q326 63 420 49V560H-120Z','#effaff')+
       path('M-120 43Q20 59 61 119Q19 94-120 96ZM420 88Q299 97 232 203Q324 134 420 159ZM-120 201Q31 243 96 357Q16 284-120 278ZM420 299Q306 318 221 438L420 378Z','#e1f3fc');
   }
-  const scenery=(id,tempat)=>svg('scenery',300,380,({cuci:bathroom,menara:skyline,ikan:kitchen,lift:cabin,umpet:storeroom,seluncur:()=>snowSlope(tempat)})[id](),'xMidYMid slice');
+  function catRoom(){
+    return box(-120,-180,540,740,0,'#c6e5df')+
+      repeat(14,i=>box(i*40-120,-180,17,510,0,'#d1ebe3')+
+        repeat(8,j=>paw(i*40-112,j*68-144+i%2*34,.65,'#b7dcd7')))+
+      box(-120,324,540,236,0,'#f6d6b4')+box(-120,313,540,13,0,'#fff0d1')+
+      repeat(8,i=>line('M-120 '+(327+i*32)+'h540m'+(-450-i%2*80)+' 0v32m160-32v32m160-32v32','#edc6a1',2))+
+      box(24,336,252,66,33,'#f1bca1')+box(30,342,240,54,27,'none',' stroke="#ffdbc0" stroke-width="3"');
+  }
+  const scenery=(id,tempat)=>svg('scenery',300,380,({kandang:catRoom,cuci:bathroom,menara:skyline,ikan:kitchen,lift:cabin,umpet:storeroom,seluncur:()=>snowSlope(tempat)})[id](),'xMidYMid slice');
 
   function gamecard(id){
     const face=c=>outlined(path('M4 16L6 2L16 7Q25 4 34 7L44 2L46 16Q47 25 36 25H14Q3 25 4 16Z',c)+
       dot(16,15,1.4,ink)+dot(34,15,1.4,ink)+line('M21 18q2 3 4 0q2 3 4 0'));
     const cards={
+      kandang:outlined(box(3,8,44,36,5,'#de8550')+box(6,12,38,28,3,milk)+
+        box(1,6,48,7,3,'#ffbc77')+line('M6 9h10',milk))+
+        cast(face('#ffad45'),2,17,.46)+cast(face('#ffad45'),25,17,.46)+
+        outlined(box(2,31,46,12,4,'#76dfca')+line('M13 32v10M37 32v10'))+cast(heart,25,37,.58),
       cuci:move(face('#ffad45'),'translate(3 4) scale(.88)')+outlined(
         path('M6 30H44L40 43Q39 47 33 47H17Q11 47 10 43Z','#65e1d9')+
         path('M5 32Q-1 30 4 25Q4 18 12 22Q17 18 21 25H30Q32 19 38 22Q42 15 46 24Q52 32 44 32Z','#fff')+
