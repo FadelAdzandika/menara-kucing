@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const { FIELD, RULES, demo } = window.Games;
-  const HINT = { menara: 'Tap untuk menjatuhkan kucing', ikan: 'Geser mangkuk ke kiri dan kanan', lift: 'Satu mukanya beda. Tap pelakunya!', umpet: 'Ada ekor atau telinga? Tap!', cuci: 'Gosok, bilas, lalu lap sampai kering', seluncur: 'Geser kucingnya, ambil ikannya', kandang: 'Tap satu kandang, lalu tap yang ada panahnya' };
+  const HINT = { menara: 'Tap untuk menjatuhkan kucing', ikan: 'Geser mangkuk ke kiri dan kanan', lift: 'Satu mukanya beda. Tap pelakunya!', umpet: 'Ada ekor atau telinga? Tap!', cuci: 'Gosok, bilas, lalu lap sampai kering', seluncur: 'Geser kucingnya, ambil ikannya', kandang: 'Tap satu kandang, lalu tap kandang tujuannya' };
   /** Tutorial tiga langkah, tampil bersama contoh main saat permainan pertama kali dibuka. */
   const TUTOR = {
     menara: ['Tap saat kucing pas di atas menara', 'Kalau goyang, seimbangkan sebelum roboh!', 'Meleset atau roboh tiga kali, permainan selesai'],
@@ -10,10 +10,10 @@
     lift: ['Ada yang kentut di dalam lift!', 'Cari satu kucing yang mukanya beda', 'Tap dia sebelum waktunya habis'],
     umpet: ['Kucing bersembunyi di balik benda', 'Cari ekor atau telinga yang kelihatan', 'Tap untuk menemukannya'],
     seluncur: ['Geser ke kiri dan kanan', 'Ambil ikan, lewati tanjakan untuk terbang', 'Tiga kali kena gundukan, permainan selesai'],
-    kandang: ['Tap satu kandang, lalu tap yang ada panahnya', 'Kucing di ujung hanya mau ke teman sejenis atau kandang kosong', 'Empat yang sama jadi sekandang. Tidak ada batas waktu!'],
+    kandang: ['Tap satu kandang, lalu tap kandang tujuannya', 'Kucing di ujung hanya mau ke teman sejenis atau kandang kosong', 'Empat yang sama jadi sekandang. Kalau buntu, 1 hati ditukar kandang tambahan'],
     cuci: ['Gosok lumpurnya pakai spons', 'Bilas busanya pakai air', 'Lap pakai handuk sampai kinclong'],
   };
-  const SAY = { pas: 'Pas!', luput: 'Meleset!', emas: '+3', ikan: '+1', sandal: 'Sandal Pak Kumis!', kena: 'Ketahuan!', salah: 'Bukan aku!', telat: 'Telat!', ketemu: 'Ketemu!', kosong: 'Kosong!', bersih: 'Kinclong!', air: 'Bilas!', lap: 'Keringkan!', goyang: 'Awas, goyang!', roboh: 'Yah, roboh!', lompat: 'Wuuus!', gubrak: 'Gedubrak!', hati: 'Nyawa bertambah!', pagi: 'Lereng Pagi!', senja: 'Hutan Senja!', malam: 'Desa Malam!', gua: 'Gua Es!', permen: 'Negeri Permen!', sekandang: 'Sekandang!', beda: 'Ujungnya beda kucing!', sesak: 'Kandangnya penuh!', mentok: 'Belum bisa pindah!', bantuan: 'Buntu? Ini kandang tambahan!', penuh: 'Yah, buntu!', kamar: 'Kamar berikutnya!' };
+  const SAY = { pas: 'Pas!', luput: 'Meleset!', emas: '+3', ikan: '+1', sandal: 'Sandal Pak Kumis!', kena: 'Ketahuan!', salah: 'Bukan aku!', telat: 'Telat!', ketemu: 'Ketemu!', kosong: 'Kosong!', bersih: 'Kinclong!', air: 'Bilas!', lap: 'Keringkan!', goyang: 'Awas, goyang!', roboh: 'Yah, roboh!', lompat: 'Wuuus!', gubrak: 'Gedubrak!', hati: 'Nyawa bertambah!', pagi: 'Lereng Pagi!', senja: 'Hutan Senja!', malam: 'Desa Malam!', gua: 'Gua Es!', permen: 'Negeri Permen!', sekandang: 'Sekandang!', beda: 'Ujungnya beda kucing!', sesak: 'Kandangnya penuh!', mentok: 'Belum bisa pindah!', bantuan: 'Buntu! 1 hati, 1 kandang', penuh: 'Yah, buntu!', kamar: 'Kamar berikutnya!' };
   const SOUND = { pas: 'buy', hap: 'tap', luput: 'no', ikan: 'tap', emas: 'coin', sandal: 'no', kena: 'coin', salah: 'no', telat: 'no', ketemu: 'coin', kosong: 'tap', busa: 'tap', bilas: 'care', bersih: 'coin', air: 'buy', lap: 'buy', goyang: 'no', roboh: 'no', lompat: 'buy', gubrak: 'no', hati: 'coin', pagi: 'build', senja: 'build', malam: 'build', gua: 'build', permen: 'build', pilih: 'tap', beda: 'no', sesak: 'no', mentok: 'no', taruh: 'tap', pindah: 'tap', sekandang: 'coin', bantuan: 'no', penuh: 'no', kamar: 'build' };
   let now = null; // permainan yang sedang tampil
 
