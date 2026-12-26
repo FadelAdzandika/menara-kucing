@@ -10,8 +10,12 @@
   const KEY = 'menara-meong-akun';
   root.Akun = buat({
     ada: web,
+    versi: () => window.Kabar[0].versi,
     baca() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } },
     tulis(isi) { try { if (isi) localStorage.setItem(KEY, JSON.stringify(isi)); else localStorage.removeItem(KEY); } catch (e) { /* penyimpanan diblokir: akun hanya berlaku sampai halaman ditutup */ } },
+    async umum() {
+      try { const r = await fetch('api/akun', { cache: 'no-store' }); return r.ok ? (await r.json()).surat : null; } catch (e) { return null; }
+    },
     async kirim(isi) {
       const body = JSON.stringify(isi);
       const batal = new AbortController();
@@ -27,11 +31,18 @@
   });
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  return function buat({ ada, baca, tulis, kirim, jam = Date.now }) {
+  return function buat({ ada, baca, tulis, kirim, umum = async () => null, versi = () => '', jam = Date.now }) {
     let diingat = null; // cadangan kalau browser memblokir penyimpanan
     let sibuk = false;
     let ganti = 0; // bertambah tiap kali pemain berbuat sesuatu
     let pilihan = null; // isi akun yang menunggu diputuskan: { data, rev, at }
+
+    let suratUmum = []; // untuk semua pemain, juga yang tanpa akun
+    let suratku = []; // hanya untuk akun ini
+    /** Isinya datang dari luar, jadi bentuknya dirapikan sebelum dipakai layar. */
+    const rapi = (daftar) => (Array.isArray(daftar) ? daftar : []).filter((x) => x && /^[a-z0-9]{8,20}$/.test(x.id) && typeof x.judul === 'string' && x.sampai > 0)
+      .map((x) => ({ id: String(x.id), judul: x.judul, isi: String(x.isi || ''), koin: Number(x.koin) || 0, hati: Number(x.hati) || 0, baju: String(x.baju || ''), at: Number(x.at) || 0, sampai: Number(x.sampai) }));
+    const titipan = (r) => { if (r.surat) suratku = rapi(r.surat); };
 
     const siapa = () => {
       const isi = baca() || diingat;
@@ -41,7 +52,7 @@
     const ubah = (bagian) => { const isi = siapa(); if (isi) catat({ ...isi, ...bagian }); };
     const capBaru = () => jam().toString(36) + Math.random().toString(36).slice(2, 10);
     const masih = (token) => { const isi = siapa(); return Boolean(isi && isi.token === token); };
-    const lepas = () => { pilihan = null; catat(null); };
+    const lepas = () => { pilihan = null; suratku = []; catat(null); };
 
     /** Satu permintaan dalam satu waktu; yang kedua diabaikan, bukan diantre. */
     const sendiri = (kerja) => async (...isi) => {
@@ -51,7 +62,8 @@
     };
 
     const terima = (r) => {
-      catat({ nama: r.nama, token: r.token, rev: 0, kotor: true, cap: [], at: 0 });
+      catat({ nama: r.nama, token: r.token, rev: 0, kotor: true, cap: [], at: 0, admin: Boolean(r.admin) });
+      titipan(r);
       pilihan = { data: r.data, rev: r.rev, at: r.at };
       return r;
     };
@@ -63,7 +75,7 @@
       const cap = capBaru();
       const saat = ganti;
       ubah({ cap: [...lama, cap].slice(-8) });
-      const r = await kirim({ aksi: 'simpan', token: isi.token, rev: isi.rev, data, cap });
+      const r = await kirim({ aksi: 'simpan', token: isi.token, rev: isi.rev, data, cap, versi: versi() });
       if (!masih(isi.token)) return { lewat: true };
       if (r.rev && !r.gagal) { ubah({ rev: r.rev, at: jam(), kotor: ganti !== saat, cap: [cap] }); return { ok: true }; }
       if (r.gagal === 'sesi') { lepas(); return r; }
@@ -84,8 +96,8 @@
       tandai() { ganti++; const isi = siapa(); if (isi && !isi.kotor) ubah({ kotor: true }); },
       daftar: sendiri(async (nama, sandi, data) => {
         const cap = capBaru();
-        const r = await kirim({ aksi: 'daftar', nama, sandi, data, cap });
-        if (!r.gagal) { pilihan = null; catat({ nama: r.nama, token: r.token, rev: r.rev, kotor: false, cap: [cap], at: jam() }); }
+        const r = await kirim({ aksi: 'daftar', nama, sandi, data, cap, versi: versi() });
+        if (!r.gagal) { pilihan = null; suratku = []; catat({ nama: r.nama, token: r.token, rev: r.rev, kotor: false, cap: [cap], at: jam() }); }
         return r;
       }),
       masuk: sendiri(async (nama, sandi) => { const r = await kirim({ aksi: 'masuk', nama, sandi }); return r.gagal ? r : terima(r); }),
@@ -100,11 +112,16 @@
         if (!masih(isi.token)) return { lewat: true };
         if (r.gagal === 'sesi') lepas();
         if (r.gagal) return r;
+        titipan(r);
+        if (Boolean(isi.admin) !== Boolean(r.admin)) ubah({ admin: Boolean(r.admin) });
         if (r.sama) return { sama: true };
         if ((isi.cap || []).includes(r.cap)) { ubah({ rev: r.rev }); return { sama: true }; }
         pilihan = { data: r.data, rev: r.rev, at: r.at };
         return isi.kotor ? { gagal: 'bentrok' } : { muat: true };
       }),
+      /** Mengambil surat untuk semua pemain. Gagal = yang lama tetap dipakai. */
+      async tengok() { if (!ada) return; const r = await umum(); if (r) suratUmum = rapi(r); },
+      surat: () => [...suratku, ...suratUmum].filter((x) => x.sampai > jam()).sort((a, b) => b.at - a.at),
       /** Hotel di akun menggantikan yang di perangkat ini. */
       pakaiAkun() {
         const p = pilihan;

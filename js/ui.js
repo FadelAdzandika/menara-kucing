@@ -524,7 +524,7 @@
     const news = E.tabNews(state);
     patch($('tabs'), TABS.map(([id, label]) => {
       const lock = E.tabLock(state, id === 'lain' ? 'main' : id);
-      return `<button data-key="${id}" class="tab${lock ? ' locked' : ''}" data-act="tab" data-id="${id}" aria-expanded="${activeTab() === id}"${lock ? ` aria-disabled="true" aria-label="${label}, terkunci. ${lock}"` : ''}>${icon(id)}${label}${id === 'lain' && (E.boxReady(state) || branchNew() || stampNow()) ? `<i class="dot"></i><span class="sr">, ada ${branchNew() ? 'cabang baru' : 'hadiah'}</span>` : ''}${id === 'album' && E.albumsReady(state).length ? '<i class="dot"></i><span class="sr">, ada hadiah</span>' : ''}${news.includes(id) ? `<i class="dot${isSpot('tab') && spot.tab === id ? ' top' : ''}"></i><span class="sr">, ada yang bisa dibeli</span>` : ''}</button>`;
+      return `<button data-key="${id}" class="tab${lock ? ' locked' : ''}" data-act="tab" data-id="${id}" aria-expanded="${activeTab() === id}"${lock ? ` aria-disabled="true" aria-label="${label}, terkunci. ${lock}"` : ''}>${icon(id)}${label}${id === 'lain' && (E.boxReady(state) || branchNew() || stampNow() || newLetters().length) ? `<i class="dot"></i><span class="sr">, ada ${branchNew() ? 'cabang baru' : 'hadiah'}</span>` : ''}${id === 'album' && E.albumsReady(state).length ? '<i class="dot"></i><span class="sr">, ada hadiah</span>' : ''}${news.includes(id) ? `<i class="dot${isSpot('tab') && spot.tab === id ? ' top' : ''}"></i><span class="sr">, ada yang bisa dibeli</span>` : ''}</button>`;
     }).join(''));
   }
 
@@ -617,6 +617,9 @@
     ajak: () => cardHTML('ajak', catSVG('oren', { mood: 'happy' }) + badge('heart'), 'Simpan hotelmu, yuk!',
       '<p>Sekarang hotelmu cuma ada di perangkat ini. Buat akun supaya tidak hilang dan bisa dibuka di HP lain. Cukup nickname dan password.</p>',
       '<button class="btn" data-act="akun" data-id="daftar">Buat akun</button><button class="btn plain" data-act="closeParty">Nanti saja</button><button class="link" data-act="akun" data-id="masuk">Sudah punya akun? Masuk</button>'),
+    surat: ({ letter, more }) => cardHTML('surat' + letter.id, `<span class="letter-pic">${icon('amplop')}</span>`, 'Ada surat!',
+      `<p class="ver own">${plain(letter.judul)}</p>${letterGain(letter)}${more ? `<p>Dan ${more} surat lagi di Kotak Surat.</p>` : ''}`,
+      '<button class="btn" data-act="suratBuka">Buka Kotak Surat</button><button class="btn plain" data-act="closeParty">Nanti saja</button>'),
     tutup: () => cardHTML('tutup', catSVG('oren', { mood: 'happy' }), 'Kamu sudah bisa!',
       `<ol class="loop">${LOOP.map(([ic, name, text]) => `<li>${icon(ic)}<b>${name}</b><span>${text}</span></li>`).join('')}</ol>
       <p><b>Tujuan berikutnya:</b> ${nextAim()}.</p><p>Bingung? Tap tanda <b>?</b> di kanan atas.</p>`,
@@ -906,9 +909,16 @@
       const peek = E.GAMES.slice(-4).map((g) => `<i class="play-${g.id}">${art('gamecard', 'gamecard', g.id)}</i>`).join('');
       const arcade = `<button class="arcade" data-key="mini" data-act="sheet" data-id="mini"><span class="peek" aria-hidden="true">${peek}</span><b>Minigame</b><small>${left ? `${E.GAMES.length} permainan, ${left} kali berhadiah` : `${E.GAMES.length} permainan, kejar rekormu`}</small>${icon('kanan')}</button>`;
       return ['Menu', `<section class="menu-part games" data-key="games">${arcade}</section>`
+        + mailCard()
         + branchCard()
         + quickRow()
         + menuFoot()];
+    },
+
+    /** Surat dari pengelola game. */
+    surat() {
+      const list = letters();
+      return ['Kotak Surat', list.length ? `<div class="letters">${list.map(letterHTML).join('')}</div>` : `<div class="no-letter">${icon('amplop')}<p>Belum ada surat.</p></div>`, TO_MENU];
     },
 
     /** Semua minigame. Permainan baru cukup ditambah di GAMES (engine), halamannya memanjang sendiri. */
@@ -1049,7 +1059,7 @@
       if (isi) {
         return ['Akun', `<div class="akun-siapa">${catSVG(state.pet ? E.petType(state.pet.look) : 'oren', { mood: 'happy', still: true })}<div><b class="own">${isi.nama}</b><span>${Akun.pilihan() ? 'Menunggu kamu memilih hotel' : isi.at ? `Terakhir tersimpan ${sejak(isi.at)}` : 'Belum tersimpan'}</span></div></div>
           <p>Hotelmu tersimpan otomatis ke akun ini. Di perangkat lain, masuk dengan nickname dan password yang sama.</p>${pesan}
-          <div class="actions"><button class="btn plain" data-act="akunKeluar">Keluar</button>${tombol('akunSimpan', '', 'Simpan sekarang')}</div><button class="link akun-link" data-act="akun" data-id="hapus">Hapus akun</button>`, balik];
+          <div class="actions"><button class="btn plain" data-act="akunKeluar">Keluar</button>${tombol('akunSimpan', '', 'Simpan sekarang')}</div>${isi.admin ? '<a class="btn plain admin-link" href="admin.html">Panel admin</a>' : ''}<button class="link akun-link" data-act="akun" data-id="hapus">Hapus akun</button>`, balik];
       }
       const baru = id !== 'masuk' && id !== 'pulih';
       const pilih = segment('akunBagian', [['daftar', 'Buat akun'], ['masuk', 'Masuk']], baru ? 'daftar' : 'masuk');
@@ -1306,6 +1316,32 @@
       return `<button class="chapter${p && p.ready ? ' ready' : ''}" data-key="${id}" data-act="${p && p.ready ? 'albumGift' : 'album'}" data-id="${id}"><span class="art">${item.art()}</span><b>${item.title}<small>${count}</small></b>${bar}${prize}</button>`;
     });
     return ['Album', `<p class="note">Tiap album yang penuh ada hadiahnya.</p><div class="pair album-grid">${cards.join('')}</div>`];
+  }
+
+  // ---------------------------------------------------------------- Kotak Surat
+
+  const letters = () => (state.guide ? [] : Akun.surat());
+  const newLetters = () => letters().filter((x) => !E.letterTaken(state, x.id));
+  /** Baju di suratnya, atau null. Bajunya bisa belum dikenal kalau gamenya masih versi lama. */
+  const wearIn = (x) => (x.baju && x.baju !== 'polos' && E.clothes(x.baju)) || null;
+  const hasGift = (x) => Boolean(x.koin || x.hati || wearIn(x));
+  function letterGain(x) {
+    const wear = wearIn(x);
+    const parts = [x.koin && `<span>${icon('coin')} ${fmt(x.koin)}</span>`, x.hati && `<span>${icon('heart')} ${fmt(x.hati)}</span>`, wear && `<span>Baju ${wear[1]}</span>`].filter(Boolean);
+    return parts.length ? `<p class="gain letter-gain">${parts.join(' ')}</p>` : '';
+  }
+  function letterHTML(x) {
+    const taken = E.letterTaken(state, x.id);
+    const wear = wearIn(x);
+    const gift = hasGift(x);
+    const fresh = sheet.fresh && sheet.fresh.includes(x.id);
+    return `<article class="letter${gift && !taken ? ' ready' : ''}" data-key="${x.id}"><header><span class="art">${wear ? wearPic(wear[0], { still: true }) : icon('amplop')}</span><div><b class="own">${plain(x.judul)}</b><small>${sejak(x.at)}</small></div>${fresh ? '<i class="new">Baru</i>' : ''}</header>${x.isi ? `<p class="own">${plain(x.isi)}</p>` : ''}${gift ? `<footer>${letterGain(x)}${taken ? `<span class="done">${icon('centang')} Sudah diambil</span>` : `<button class="btn" data-act="suratAmbil" data-id="${x.id}">Ambil</button>`}</footer>` : ''}</article>`;
+  }
+  /** Kartu di Menu, hanya kalau ada suratnya. */
+  function mailCard() {
+    const all = letters().length;
+    const fresh = newLetters().length;
+    return all ? `<section class="menu-part" data-key="surat"><button class="mailbox${fresh ? ' ready' : ''}" data-act="sheet" data-id="surat"><span class="art">${icon('amplop')}</span><b>Kotak Surat</b><small>${fresh ? `${fresh} surat baru` : 'Semua sudah dibaca'}</small>${icon('kanan')}</button></section>` : '';
   }
 
   /** Bagian paling bawah Menu: akun, bahasa, dan versi, dengan bentuk kartu yang sama seperti Koleksi. */
@@ -1863,6 +1899,12 @@
     if (!wasOpen) sheetOpener = document.activeElement;
     sheet = { kind, id };
     if (kind === 'pindah') moveCode = E.toCode(state, Date.now());
+    if (kind === 'surat') { // surat tanpa hadiah cukup dibuka
+      sheet.fresh = newLetters().map((x) => x.id);
+      newLetters().filter((x) => !hasGift(x)).forEach((x) => E.takeLetter(state, x));
+      parties = parties.filter((x) => x.kind !== 'surat');
+      save();
+    }
     if (kind === 'book') { toasts = []; showToast(); } // pesan lama tidak menutupi judul bab
     $('fx').textContent = ''; // angka melayang dari menara tidak ikut menutupi lembar
     $('sheet').hidden = false;
@@ -2882,6 +2924,14 @@
       if (sheet) closeSheet(); // kartunya baru tampil setelah lembarnya tertutup
       save();
     },
+    suratBuka() { hideParty(); openSheet('surat'); render(); },
+    suratAmbil(id, el) {
+      const result = E.takeLetter(state, letters().find((x) => x.id === id));
+      if (!attempt(result, el)) return;
+      play('buy');
+      toast(result.wear ? `Baju ${E.clothes(result.wear)[1]} ada di Kucingku` : `Hadiahnya sudah masuk ke hotelmu`);
+      save();
+    },
     toAlbum() { hideParty(); openSheet('album'); render(); },
     hiasDari(id) { const want = sheet.want; play('tap'); openSheet('hias', id); sheet.fromMenu = true; if (want) sheet.slot = want.slot; render(); if (want) $('sheet').querySelector(`.choice[data-key="${want.key}"]`).scrollIntoView({ block: 'nearest' }); },
     box(id, el) {
@@ -3046,7 +3096,7 @@
     focusNext = null;
     const room = el.closest('.room');
     ACTIONS[el.dataset.act](el.dataset.id, el);
-    if (!/^(akun|close|lang|news|(sheet|tab|album|book|slot|hias|hiasDari)$)/.test(el.dataset.act)) Akun.tandai(); // membuka menu belum dihitung bermain
+    if (!/^(akun|close|lang|news|suratBuka|(sheet|tab|album|book|slot|hias|hiasDari)$)/.test(el.dataset.act)) Akun.tandai(); // membuka menu belum dihitung bermain
     settleGuide();
     render();
     nextParty();
@@ -3149,7 +3199,30 @@
     else if (r.gagal === 'sesi') toast(pesanAkun('sesi'));
     else if (r.gagal && r.gagal !== 'sibuk') awanJeda = clock() + (r.gagal === 'internet' ? 60e3 : 300e3);
   }
-  function lihatAkun() { if (Akun.siapa() && !asleep) Akun.cek().then(hasilAkun); }
+  function lihatAkun() {
+    if (asleep) return;
+    if (Akun.siapa()) Akun.cek().then((r) => { hasilAkun(r); kabariSurat(); });
+    tengokSurat();
+  }
+
+  const SURAT = { key: 'menara-meong-surat', jeda: 10 * 60e3 };
+  let suratTerakhir = -Infinity;
+  function tengokSurat() {
+    if (!Akun.ada || clock() - suratTerakhir < SURAT.jeda) return;
+    suratTerakhir = clock();
+    Akun.tengok().then(kabariSurat);
+  }
+  /** Kartu "Ada surat!" muncul sekali per surat; sesudah itu suratnya menunggu di Menu. */
+  function kabariSurat() {
+    let tahu = [];
+    try { tahu = JSON.parse(localStorage.getItem(SURAT.key)) || []; } catch (e) { /* paling-paling dikabari lagi */ }
+    if (!Array.isArray(tahu)) tahu = [];
+    const baru = newLetters().filter((x) => !tahu.includes(x.id));
+    if (!baru.length || (sheet && sheet.kind === 'surat')) return;
+    try { localStorage.setItem(SURAT.key, JSON.stringify([...baru.map((x) => x.id), ...tahu].slice(0, 100))); } catch (e) { /* tidak wajib */ }
+    parties = parties.filter((x) => x.kind !== 'surat');
+    celebrate({ kind: 'surat', letter: baru[0], more: newLetters().length - 1 });
+  }
   function kirimAkun() {
     if (asleep || !Akun.siapa() || Akun.pilihan() || Akun.sibuk()) return;
     awanTerakhir = clock();
@@ -3176,6 +3249,7 @@
 
   /** Dipanggil tiap putaran, juga saat permainan dijeda. */
   function urusAkun(dt) {
+    tengokSurat();
     hitungAjakan(dt);
     if (!Akun.siapa()) { urusan = ''; return; }
     if (urusan && !party && !sheet && !Play.active()) {
@@ -3269,7 +3343,8 @@
     // Simpanan offline sudah berisi versi baru, jadi catatannya bisa dibaca sebelum halaman dibuka ulang.
     fetch('js/kabar.js').then((r) => r.text()).then((text) => JSON.parse(text.slice(text.indexOf('= [') + 2, text.lastIndexOf(']') + 1))[0])
       .then((kabar) => (kabar && Array.isArray(kabar.isi) ? { ...kabar, ...(Lang.on ? kabar.en : null) } : null)).catch(() => null)
-      .then((kabar) => { parties.unshift({ kind: 'update', at: 0, kabar }); });
+      // Nomornya sama = perubahan di belakang layar; cukup terpasang sendiri saat game dibuka lagi.
+      .then((kabar) => { if (!kabar || kabar.versi !== Kabar[0].versi) parties.unshift({ kind: 'update', at: 0, kabar }); });
   }
 
   /** Layar muat memudar setelah hotelnya siap, paling cepat sesudah sempat terbaca. */

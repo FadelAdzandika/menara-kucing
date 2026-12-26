@@ -597,6 +597,8 @@
       mail: null, // kartu pos yang belum dibuka: { id, name, type }
       cards: {}, // kartu pos yang sudah dikoleksi
       albumGifts: {}, // album penuh yang hadiahnya sudah diambil
+      letters: [], // id surat dari pengelola game yang sudah diambil
+      giftWear: {}, // baju yang didapat dari surat
       tripDay: 0, // hari liburan terakhir
       photos: {}, // foto kenangan menurut momennya
       snap: null, // kamera yang sedang muncul
@@ -2352,6 +2354,25 @@
     return { ok: true, id, coins: prize.coins, hearts: prize.hearts, wear: prize.wear };
   }
 
+  // ---------------------------------------------------------------- Kotak Surat
+
+  const LETTER = { coins: 1e6, hearts: 5000, keep: 150 }; // batas satu surat, dan berapa surat lama yang diingat
+  const letterId = (x) => typeof x === 'string' && /^[a-z0-9]{8,20}$/.test(x);
+  const letterTaken = (s, id) => s.letters.includes(id);
+  /** Surat dari pengelola game: hadiahnya masuk sekali. Koinnya tidak dihitung sebagai pendapatan hotel supaya misi tidak melompat. */
+  function takeLetter(s, letter) {
+    if (!letter || !letterId(letter.id)) return fail('Suratnya tidak terbaca');
+    if (letterTaken(s, letter.id)) return fail('Surat ini sudah diambil');
+    const coins = int(letter.koin, 0, LETTER.coins, 0);
+    const hearts = int(letter.hati, 0, LETTER.hearts, 0);
+    const wear = PET_LOOK.baju.list.slice(1).some((x) => x[0] === letter.baju) ? letter.baju : null;
+    s.letters = [letter.id, ...s.letters].slice(0, LETTER.keep);
+    s.coins = clamp(s.coins + coins, 0, MAX_COINS);
+    s.hearts += hearts;
+    if (wear) s.giftWear[wear] = 1;
+    return { ok: true, coins, hearts, wear };
+  }
+
   // ---------------------------------------------------------------- Stempel harian
 
   const stampOpen = (s) => !s.guide && grown(s) >= STAMP.floor;
@@ -2491,7 +2512,7 @@
   /** Jenis untuk digambar, misalnya 'milik-bulat-oranye-loreng-merah', ditambah bajunya kalau dipakai. */
   const petType = (look) => ['milik', ...PET_PARTS.filter((part) => part !== 'baju' || (look.baju && look.baju !== 'polos')).map((part) => look[part])].join('-');
   const clothes = (id) => PET_LOOK.baju.list.find((x) => x[0] === id);
-  const clothesOpen = (s, id) => { const [, , , level, card, album] = clothes(id); return album ? Boolean(s.albumGifts[album]) : card ? s.stamp.n >= card * STAMP.coins.length : s.level >= (level || 1); };
+  const clothesOpen = (s, id) => { const [, , , level, card, album] = clothes(id); if (s.giftWear[id]) return true; return album ? Boolean(s.albumGifts[album]) : card ? s.stamp.n >= card * STAMP.coins.length : s.level >= (level || 1); };
   /** Tampilan yang boleh dipakai: baju yang levelnya belum tercapai dilepas. */
   const wearable = (s, raw) => { const look = petLook(raw); return clothesOpen(s, look.baju) ? look : { ...look, baju: 'polos' }; };
 
@@ -3031,6 +3052,9 @@
     s.news = int(data.news, 0, NEWS, 0);
     const gifts = obj(data.albumGifts);
     Object.keys(ALBUMS).forEach((id) => { if (Object.hasOwn(gifts, id) && gifts[id]) s.albumGifts[id] = 1; });
+    s.letters = [...new Set((Array.isArray(data.letters) ? data.letters : []).filter(letterId))].slice(0, LETTER.keep);
+    const worn = obj(data.giftWear);
+    PET_LOOK.baju.list.slice(1).forEach(([id]) => { if (Object.hasOwn(worn, id) && worn[id]) s.giftWear[id] = 1; });
     // Simpanan sebelum ada level langsung berdiri di level yang pantas, tanpa rentetan kartu.
     const earned = levelFor(xpOf(s));
     s.level = data.level === undefined ? earned : int(data.level, 1, LEVEL.max, earned);
@@ -3058,7 +3082,7 @@
   return {
     BRANCHES, BRANCH_IDS, PLACE_IDS, ALL_CATS, WAVE, atBranch, hotelAt, owns, nextBranch, grown, floorList, facilityName, branchNeeds, branchOpen, branchReady, visit, emptyJar, jarLimit, jarTotal, findCount, pickWave,
     PET, PET_LOOK, PET_PARTS, HOTEL_LETTERS, KID, TRICKS, cleanName, renameHotel, petOpen, petLook, petType, adoptPet, petReady, patPet, petFloor, playKid,
-    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, NEWS, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
+    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, LETTER, letterTaken, takeLetter, NEWS, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
     toCode, fromCode,
     VERSION, MAX_FLOORS, MAX_QUEUE, MAX_ROOM_LEVEL, MAX_FACILITY_LEVEL, MAX_STAFF_LEVEL, OFFLINE_CAP, URGENT,
     WAGE_PERIOD, REPAIR_TAPS, RIOT_TAPS, FIRST_EVENT_AT, SULTAN_LEVEL, NEEDS, CATS, TRAITS, TRAIT_IDS, ROOM_LEVELS,

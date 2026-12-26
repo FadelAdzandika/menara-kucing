@@ -6,9 +6,9 @@
  */
 'use strict';
 
-const VERSION = '4f2c083ee38d';
+const VERSION = '01c93d476f26';
 // Sidik jari seluruh berkas di FILES. Kalau unduhannya tidak cocok, versi itu ditolak dan dicoba lagi nanti.
-const SUM = 'f480e6e983c4';
+const SUM = 'e69b89d2e258';
 const PREFIX = 'menara-meong-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
@@ -67,6 +67,7 @@ self.addEventListener('message', (event) => { if (event.data === 'ganti') self.s
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  if (/\/admin(\.html)?$/.test(new URL(request.url).pathname)) return; // panel admin selalu dari server
   const wanted = request.mode === 'navigate' ? './' : request;
   event.respondWith(caches.open(CACHE)
     .then((cache) => cache.match(wanted, { ignoreSearch: true }))

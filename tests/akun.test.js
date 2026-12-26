@@ -80,7 +80,8 @@ test('akun: alamatnya hanya menerima POST JSON dan diam-diam saja soal kesalahan
     const res = { setHeader() {}, end(x) { Object.keys(env).forEach((k) => { if (lama[k] === undefined) delete process.env[k]; }); ok([res.statusCode, JSON.parse(x)]); } };
     api({ headers: { 'content-type': 'application/json' }, ...req }, res);
   });
-  assert.equal((await kirim({ method: 'GET' }))[0], 405);
+  assert.equal((await kirim({ method: 'PUT' }))[0], 405);
+  assert.deepEqual(await kirim({ method: 'GET' }), [503, { gagal: 'server' }]);
   assert.equal((await kirim({ method: 'POST', headers: { 'content-type': 'text/plain' } }))[0], 415);
   assert.deepEqual(await kirim({ method: 'POST', body: {} }), [503, { gagal: 'server' }]);
 });

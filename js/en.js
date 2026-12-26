@@ -2070,7 +2070,6 @@
     "Baju {}": "{} outfit",
     "Hadiah kalau penuh": "Reward when full",
     "Album penuh!": "Album full!",
-    "Sudah diambil": "Already claimed",
     "Baju {} ada di Kucingku": "The {} outfit is in My Cat",
     "Hadiah diambil": "Reward claimed",
     "Ambil hadiah!": "Claim reward!",
@@ -2106,6 +2105,19 @@
     "{} dari {} penuh": "{} of {} full",
     "Ganti suasana": "New look",
     "Kirim ke teman": "Send to a friend",
+    "Ada surat!": "You've got mail!",
+    "Buka Kotak Surat": "Open Mailbox",
+    "Kotak Surat": "Mailbox",
+    "Belum ada surat.": "No mail yet.",
+    "Dan {} surat lagi di Kotak Surat.": "And {} more in your Mailbox.",
+    "{} surat baru": "{} new",
+    "Semua sudah dibaca": "All read",
+    "Sudah diambil": "Claimed",
+    "Hadiahnya sudah masuk ke hotelmu": "The gift is now in your hotel",
+    "Surat ini sudah diambil": "This letter was already claimed",
+    "Suratnya tidak terbaca": "This letter can't be read",
+    "Panel admin": "Admin panel",
+    "Baru": "New",
   };
 
   const KEY = 'menara-meong-bahasa';

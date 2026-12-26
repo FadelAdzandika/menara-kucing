@@ -1,6 +1,7 @@
 /*
  * Akun Menara Meong: nickname dan password untuk membawa hotel ke perangkat lain.
  * Satu alamat, POST /api/akun dengan { aksi, ... }. Simpanan game disimpan apa adanya; yang memeriksa isinya tetap engine di perangkat pemain.
+ * Aksi berawalan "admin" hanya untuk akun yang di Redis punya `peran` = admin (HSET mm:akun:<nama> peran admin); lihat LANJUTAN.md.
  * Butuh dua environment variable dari Upstash (atau versi KV_ dari Vercel). Password dan kode pemulihan hanya disimpan sebagai hasil acakan.
  */
 'use strict';
@@ -12,7 +13,10 @@ const DATA = 200000; // huruf; simpanan hotel penuh jauh di bawah ini
 const SESI = 180 * 86400; // detik, diperpanjang tiap kali dipakai
 const HURUF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // tanpa I, O, 0, 1 supaya kode tidak salah baca
 // [paling banyak, dalam berapa detik]. Batas per alamat dibuat longgar karena satu operator seluler bisa berbagi alamat.
-const BATAS = { daftar: [40, 3600], masukNama: [10, 900], masukAlamat: [60, 900], pulihNama: [6, 3600], pulihAlamat: [30, 3600] };
+const BATAS = { daftar: [40, 3600], masukNama: [10, 900], masukAlamat: [60, 900], pulihNama: [6, 3600], pulihAlamat: [30, 3600], admin: [8, 900] };
+const ADMIN = 2 * 3600; // detik; panel admin minta password lagi sesudahnya
+const SURAT = { banyak: 20, judul: 40, isi: 300, koin: 1e6, hati: 5000, hari: 30 };
+const HALAMAN = 25;
 
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 const acak = (n) => crypto.randomBytes(n).toString('base64url');
@@ -25,7 +29,10 @@ const rapikan = (kode) => String(kode).toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 // Skrip berjalan utuh di Redis, jadi dua perangkat yang menyimpan bersamaan tidak saling menimpa.
 const DAFTAR = "if redis.call('EXISTS',KEYS[1])==1 then return 0 end redis.call('HSET',KEYS[1],unpack(ARGV)) return 1";
-const SIMPAN = "local a=redis.call('HMGET',KEYS[1],'gen','rev') if not a[1] or a[1]~=ARGV[1] then return -1 end if a[2]~=ARGV[2] then return 0 end local r=tonumber(a[2])+1 redis.call('HSET',KEYS[1],'data',ARGV[3],'cap',ARGV[4],'at',ARGV[5],'rev',tostring(r)) return r";
+const SIMPAN = "local a=redis.call('HMGET',KEYS[1],'gen','rev') if not a[1] or a[1]~=ARGV[1] then return -1 end if a[2]~=ARGV[2] then return 0 end local r=tonumber(a[2])+1 redis.call('HSET',KEYS[1],'data',ARGV[3],'cap',ARGV[4],'at',ARGV[5],'rev',tostring(r),'ringkas',ARGV[6]) redis.call('ZADD',KEYS[2],ARGV[5],ARGV[7]) return r";
+// Surat pribadi disimpan di akunnya. Ditulis hanya kalau belum berubah sejak dibaca.
+const TITIP = "if redis.call('EXISTS',KEYS[1])==0 then return -1 end local s=redis.call('HGET',KEYS[1],'surat') or '' if s~=ARGV[1] then return 0 end redis.call('HSET',KEYS[1],'surat',ARGV[2]) return 1";
+const KODE = "if redis.call('EXISTS',KEYS[1])==0 then return 0 end redis.call('HSET',KEYS[1],'kode',ARGV[1]) return 1";
 const GANTI = "local a=redis.call('HGET',KEYS[1],'gen') if not a or a~=ARGV[1] then return 0 end redis.call('HSET',KEYS[1],'gen',tostring(tonumber(a)+1),'garam',ARGV[2],'kunci',ARGV[3],'kode',ARGV[4]) return tonumber(a)+1";
 
 class Tolak extends Error {
@@ -36,17 +43,38 @@ function upstash(env) {
   const url = env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL;
   const token = env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN;
   if (!url || !token) return null;
-  return async (...perintah) => {
-    const r = await fetch(url.trim(), { method: 'POST', headers: { Authorization: `Bearer ${token.trim()}`, 'Content-Type': 'application/json' }, body: JSON.stringify(perintah.map(String)) });
-    const isi = await r.json();
-    if (!r.ok || isi.error) throw new Error('redis: ' + (isi.error || r.status));
-    return isi.result;
+  const tanya = async (alamat, isi) => {
+    const r = await fetch(alamat, { method: 'POST', headers: { Authorization: `Bearer ${token.trim()}`, 'Content-Type': 'application/json' }, body: JSON.stringify(isi) });
+    const jawab = await r.json();
+    if (!r.ok || jawab.error) throw new Error('redis: ' + (jawab.error || r.status));
+    return jawab;
   };
+  const redis = async (...perintah) => (await tanya(url.trim(), perintah.map(String))).result;
+  /** Beberapa perintah dalam satu perjalanan. */
+  redis.banyak = async (daftar) => (daftar.length ? (await tanya(url.trim().replace(/\/+$/, '') + '/pipeline', daftar.map((p) => p.map(String)))).map((x) => { if (x.error) throw new Error('redis: ' + x.error); return x.result; }) : []);
+  return redis;
 }
 
 function buat(redis, awalan = 'mm:') {
   const kAkun = (nama) => awalan + 'akun:' + nama.toLowerCase();
   const kSesi = (token) => awalan + 'sesi:' + sha(token);
+  const kAdmin = (token) => awalan + 'admin:' + sha(token);
+  const kAktif = awalan + 'aktif'; // nama akun menurut simpanan terakhirnya
+  const kLahir = awalan + 'lahir'; // nama akun menurut hari dibuatnya
+  const kSurat = awalan + 'surat'; // surat untuk semua pemain
+  const kCatatan = awalan + 'catatan'; // yang pernah dilakukan admin
+
+  const angka = (x, besar = 1e12) => Math.min(besar, Math.max(0, Math.floor(Number(x)) || 0));
+  /** Ringkasan kecil untuk panel admin, supaya simpanan penuh pemain tidak perlu dibaca lagi. */
+  function ringkas(data, versi) {
+    let d = {};
+    try { d = JSON.parse(data) || {}; } catch (e) { /* tetap disimpan apa adanya */ }
+    const kota = d.place && d.place !== 'kota' && d.others ? d.others.kota : d;
+    return JSON.stringify({ level: angka(d.level, 999), lantai: angka(kota && kota.floors, 99), koin: angka(d.coins), hati: angka(d.hearts), versi: /^\d{1,3}\.\d{1,3}$/.test(versi) ? versi : '' });
+  }
+  const daftarSurat = (teks) => { try { const x = JSON.parse(teks || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
+  const berlaku = (surat) => surat.filter((x) => x && x.sampai > Date.now()).sort((x, y) => y.at - x.at);
+  const suratSemua = async () => berlaku(daftarSurat(`[${(await redis('HVALS', kSurat) || []).join(',')}]`));
 
   async function batasi(jenis, siapa) {
     const [banyak, detik] = BATAS[jenis];
@@ -67,7 +95,8 @@ function buat(redis, awalan = 'mm:') {
     for (let i = 0; i < isi.length; i += 2) a[isi[i]] = isi[i + 1];
     return a;
   }
-  const kirim = (a) => ({ nama: a.nama, data: a.data, rev: Number(a.rev), cap: a.cap, at: Number(a.at) });
+  const titipan = (a) => ({ surat: berlaku(daftarSurat(a.surat)), ...(a.peran === 'admin' ? { admin: true } : {}) });
+  const kirim = (a) => ({ nama: a.nama, data: a.data, rev: Number(a.rev), cap: a.cap, at: Number(a.at), ...titipan(a) });
   async function sesiBaru(nama, gen) {
     const token = acak(32);
     await redis('SET', kSesi(token), `${nama.toLowerCase()}:${gen}`, 'EX', SESI);
@@ -88,15 +117,144 @@ function buat(redis, awalan = 'mm:') {
     return a;
   }
 
+  /** Izin panel: token pendek yang dibuat setelah password dicek ulang, dan perannya dibaca lagi tiap kali. */
+  async function izin({ admin }) {
+    if (typeof admin !== 'string' || admin.length < 20 || admin.length > 100) throw new Tolak('izin', 403);
+    const isi = await redis('GET', kAdmin(admin));
+    if (!isi) throw new Tolak('izin', 403);
+    const [nama, gen] = String(isi).split(':');
+    const [punya, peran] = await redis('HMGET', kAkun(nama), 'gen', 'peran');
+    if (punya !== gen || peran !== 'admin') throw new Tolak('izin', 403);
+    return nama;
+  }
+  const catat = (siapa, teks) => redis.banyak([['LPUSH', kCatatan, JSON.stringify({ at: Date.now(), siapa, teks })], ['LTRIM', kCatatan, 0, 59]]);
+
+  /** Akun yang dibuat sebelum ada panel didaftarkan sekali. */
+  async function lengkapi() {
+    if (await redis('GET', awalan + 'aktif:siap')) return;
+    let c = '0';
+    do {
+      const [lanjut, isi] = await redis('SCAN', c, 'MATCH', awalan + 'akun:*', 'COUNT', 500);
+      c = String(lanjut);
+      const waktu = await redis.banyak(isi.map((k) => ['HMGET', k, 'at', 'sejak']));
+      await redis.banyak(isi.flatMap((k, i) => { const n = k.slice((awalan + 'akun:').length); return [['ZADD', kAktif, 'NX', angka(waktu[i][0], 1e14), n], ['ZADD', kLahir, 'NX', angka(waktu[i][1], 1e14), n]]; }));
+    } while (c !== '0');
+    await redis('SET', awalan + 'aktif:siap', 1);
+  }
+  async function pemain(nama) {
+    const isi = await redis.banyak(nama.map((n) => ['HMGET', kAkun(n), 'nama', 'at', 'sejak', 'ringkas']));
+    const kurang = nama.filter((_, i) => isi[i][0] && !isi[i][3]);
+    const data = await redis.banyak(kurang.map((n) => ['HGET', kAkun(n), 'data']));
+    return nama.map((n, i) => {
+      const [asli, at, sejak, r] = isi[i];
+      return asli ? { nama: asli, at: angka(at, 1e14), sejak: angka(sejak, 1e14), ...JSON.parse(r || ringkas(data[kurang.indexOf(n)])) } : null;
+    }).filter(Boolean);
+  }
+
+  const AKSI_ADMIN = {
+    async adminMasuk({ nama, sandi }, alamat) {
+      if (typeof nama !== 'string' || !NAMA.test(nama) || typeof sandi !== 'string' || sandi.length > SANDI.max) throw new Tolak('salah', 401);
+      await batasi('admin', alamat);
+      const a = await baca(nama);
+      const coba = await kunci(sandi, a ? a.garam : 'garam-kosong');
+      if (!a || !sama(coba, a.kunci) || a.peran !== 'admin') throw new Tolak('salah', 401); // jawabannya sama, supaya tidak ketahuan nama mana yang admin
+      const token = acak(32);
+      await redis('SET', kAdmin(token), `${nama.toLowerCase()}:${a.gen}`, 'EX', ADMIN);
+      return { nama: a.nama, admin: token };
+    },
+    async adminKeluar({ admin }) {
+      if (typeof admin === 'string') await redis('DEL', kAdmin(admin));
+      return {};
+    },
+    async adminRingkas(isi) {
+      await izin(isi);
+      await lengkapi();
+      const kini = Date.now();
+      const [semua, baru, sehari, seminggu, akhir] = await redis.banyak([['ZCARD', kAktif], ['ZCOUNT', kLahir, kini - 864e5, '+inf'], ['ZCOUNT', kAktif, kini - 864e5, '+inf'], ['ZCOUNT', kAktif, kini - 7 * 864e5, '+inf'], ['ZREVRANGE', kAktif, 0, 99]]);
+      const orang = await pemain(akhir);
+      const versi = {};
+      orang.forEach((x) => { const v = x.versi || 'lama'; versi[v] = (versi[v] || 0) + 1; });
+      return { semua, baru, sehari, seminggu, versi, dilihat: orang.length, terbaru: orang.slice(0, 5) };
+    },
+    async adminDaftar(isi) {
+      await izin(isi);
+      await lengkapi();
+      const dari = angka(isi.dari, 1e6);
+      const cari = typeof isi.cari === 'string' ? isi.cari.trim().toLowerCase().slice(0, 16) : '';
+      if (!cari) {
+        const [nama, banyak] = await redis.banyak([['ZREVRANGE', kAktif, dari, dari + HALAMAN - 1], ['ZCARD', kAktif]]);
+        return { pemain: await pemain(nama), banyak, dari };
+      }
+      const cocok = (await redis('ZREVRANGE', kAktif, 0, -1)).filter((n) => n.includes(cari));
+      return { pemain: await pemain(cocok.slice(dari, dari + HALAMAN)), banyak: cocok.length, dari };
+    },
+    /** Kode pemulihan baru untuk pemain yang lupa password. Password lama dan perangkat yang masih masuk tidak terganggu. */
+    async adminKode(isi) {
+      const siapa = await izin(isi);
+      periksaNama(isi.nama);
+      const kode = kodeBaru();
+      if (!await redis('EVAL', KODE, 1, kAkun(isi.nama), sha(rapikan(kode)))) throw new Tolak('takada', 404);
+      await catat(siapa, `Membuat kode pemulihan untuk ${isi.nama}`);
+      return { nama: isi.nama, kode };
+    },
+    /** kepada kosong = semua pemain. id dibuat panel, jadi tombol yang tertekan dua kali tetap mengirim satu surat. */
+    async adminKirim(isi) {
+      const siapa = await izin(isi);
+      const { id, kepada } = isi;
+      const teks = (x, n) => (typeof x === 'string' ? x.replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').trim().slice(0, n) : '');
+      if (typeof id !== 'string' || !/^[a-z0-9]{8,20}$/.test(id)) throw new Tolak('data');
+      const surat = { id, judul: teks(isi.judul, SURAT.judul), isi: teks(isi.isi, SURAT.isi), koin: angka(isi.koin, SURAT.koin), hati: angka(isi.hati, SURAT.hati),
+        baju: typeof isi.baju === 'string' && /^[a-z]{2,20}$/.test(isi.baju) ? isi.baju : '', at: Date.now(), sampai: Date.now() + Math.max(1, angka(isi.hari, SURAT.hari)) * 864e5 };
+      if (!surat.judul) throw new Tolak('judul');
+      const hadiah = [surat.koin && surat.koin + ' koin', surat.hati && surat.hati + ' hati', surat.baju && 'baju ' + surat.baju].filter(Boolean).join(', ') || 'tanpa hadiah';
+      if (kepada) {
+        periksaNama(kepada);
+        for (let kali = 0; ; kali++) {
+          const lama = await redis('HGET', kAkun(kepada), 'surat') || '';
+          const ada = berlaku(daftarSurat(lama));
+          if (ada.some((x) => x.id === id)) return { id };
+          const r = await redis('EVAL', TITIP, 1, kAkun(kepada), lama, JSON.stringify([surat, ...ada].slice(0, SURAT.banyak)));
+          if (r === -1) throw new Tolak('takada', 404);
+          if (r) break;
+          if (kali > 3) throw new Error('surat berebut');
+        }
+      } else {
+        const ada = await suratSemua();
+        if (ada.some((x) => x.id === id)) return { id };
+        if (ada.length >= SURAT.banyak) throw new Tolak('penuh');
+        const semua = daftarSurat(`[${(await redis('HVALS', kSurat) || []).join(',')}]`);
+        const basi = semua.filter((x) => !ada.some((y) => y.id === x.id)).map((x) => x.id);
+        await redis.banyak([['HSET', kSurat, id, JSON.stringify(surat)], ...(basi.length ? [['HDEL', kSurat, ...basi]] : [])]);
+      }
+      await catat(siapa, `Mengirim "${surat.judul}" ke ${kepada || 'semua pemain'} (${hadiah})`);
+      return { id };
+    },
+    async adminSurat(isi) {
+      await izin(isi);
+      return { surat: await suratSemua(), catatan: (await redis('LRANGE', kCatatan, 0, 59)).map((x) => JSON.parse(x)) };
+    },
+    /** Yang sudah mengambil hadiahnya tetap memilikinya. */
+    async adminTarik(isi) {
+      const siapa = await izin(isi);
+      const lama = typeof isi.id === 'string' && daftarSurat(`[${await redis('HGET', kSurat, isi.id) || ''}]`)[0];
+      if (!lama) return {};
+      await redis('HDEL', kSurat, isi.id);
+      await catat(siapa, `Menarik "${lama.judul}"`);
+      return {};
+    },
+  };
+
   const AKSI = {
-    async daftar({ nama, sandi, data, cap: c }, alamat) {
+    ...AKSI_ADMIN,
+    async daftar({ nama, sandi, data, cap: c, versi }, alamat) {
       periksaNama(nama); periksaSandi(sandi); periksaData(data);
       await batasi('daftar', alamat);
       const garam = acak(16);
       const kode = kodeBaru();
       const jadi = await redis('EVAL', DAFTAR, 1, kAkun(nama), 'nama', nama, 'garam', garam, 'kunci', await kunci(sandi, garam), 'kode', sha(rapikan(kode)),
-        'gen', 1, 'rev', 1, 'cap', cap(c), 'data', data, 'at', Date.now(), 'sejak', Date.now());
+        'gen', 1, 'rev', 1, 'cap', cap(c), 'data', data, 'at', Date.now(), 'sejak', Date.now(), 'ringkas', ringkas(data, versi));
       if (!jadi) throw new Tolak('dipakai', 409);
+      await redis.banyak([['ZADD', kAktif, Date.now(), nama.toLowerCase()], ['ZADD', kLahir, Date.now(), nama.toLowerCase()]]);
       return { nama, token: await sesiBaru(nama, 1), kode, rev: 1 };
     },
     async masuk({ nama, sandi }, alamat) {
@@ -122,18 +280,18 @@ function buat(redis, awalan = 'mm:') {
       return { ...kirim(a), token: await sesiBaru(a.nama, gen), kode: baru };
     },
     /** rev = simpanan terakhir yang dikenal perangkat ini. Kalau di akun sudah lebih baru, tidak ada yang ditimpa dan isinya dikirim balik. */
-    async simpan({ token, rev, data, cap: c }) {
+    async simpan({ token, rev, data, cap: c, versi }) {
       periksaData(data);
       if (!Number.isInteger(rev)) throw new Tolak('data');
       const { nama, gen } = await pemilik(token);
-      const r = await redis('EVAL', SIMPAN, 1, kAkun(nama), gen, rev, data, cap(c), Date.now());
+      const r = await redis('EVAL', SIMPAN, 2, kAkun(nama), kAktif, gen, rev, data, cap(c), Date.now(), ringkas(data, versi), nama);
       if (r === -1) throw new Tolak('sesi', 401);
       if (!r) throw new Tolak('bentrok', 409, kirim(await akunDari(token)));
       return { rev: r };
     },
     async ambil({ token, rev }) {
       const a = await akunDari(token);
-      return Number(a.rev) === rev ? { nama: a.nama, rev, sama: true } : kirim(a);
+      return Number(a.rev) === rev ? { nama: a.nama, rev, sama: true, ...titipan(a) } : kirim(a);
     },
     async keluar({ token }) {
       if (typeof token === 'string') await redis('DEL', kSesi(token));
@@ -144,29 +302,37 @@ function buat(redis, awalan = 'mm:') {
       await batasi('masukNama', a.nama.toLowerCase() + '|' + alamat);
       if (typeof sandi !== 'string' || sandi.length > SANDI.max || !sama(await kunci(sandi, a.garam), a.kunci)) throw new Tolak('salah', 401);
       await redis('DEL', kAkun(a.nama), kSesi(token));
+      await redis.banyak([['ZREM', kAktif, a.nama.toLowerCase()], ['ZREM', kLahir, a.nama.toLowerCase()]]);
       return {};
     },
   };
 
-  return async (isi, alamat) => {
+  const jalan = async (isi, alamat) => {
     if (!isi || typeof isi !== 'object' || !Object.hasOwn(AKSI, isi.aksi)) throw new Tolak('aksi');
     return AKSI[isi.aksi](isi, alamat);
   };
+  jalan.surat = suratSemua;
+  return jalan;
 }
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const balas = (status, isi) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(isi)); };
-  if (req.method !== 'POST') return balas(405, { gagal: 'aksi' });
-  if (!/^application\/json/.test(req.headers['content-type'] || '')) return balas(415, { gagal: 'aksi' });
+  if (req.method !== 'POST' && req.method !== 'GET') return balas(405, { gagal: 'aksi' });
+  if (req.method === 'POST' && !/^application\/json/.test(req.headers['content-type'] || '')) return balas(415, { gagal: 'aksi' });
   const redis = upstash(process.env);
   if (!redis) return balas(503, { gagal: 'server' });
+  const layani = buat(redis, process.env.VERCEL_ENV === 'production' ? 'mm:' : 'mm-uji:'); // penyimpanan uji (pratinjau PR) dipisah dari milik pemain
   try {
+    if (req.method === 'GET') { // surat untuk semua pemain; disimpan sebentar di Vercel supaya database tidak ditanya tiap kali game dibuka
+      const surat = await layani.surat();
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');
+      return balas(200, { surat });
+    }
     let isi;
     try { isi = req.body; if (typeof isi === 'string') isi = JSON.parse(isi); } catch (e) { throw new Tolak('data'); }
     const alamat = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '-').split(',')[0].trim();
-    // Penyimpanan uji (pratinjau PR) dipisah dari milik pemain.
-    return balas(200, await buat(redis, process.env.VERCEL_ENV === 'production' ? 'mm:' : 'mm-uji:')(isi, alamat));
+    return balas(200, await layani(isi, alamat));
   } catch (e) {
     if (e instanceof Tolak) return balas(e.status, { gagal: e.alasan, ...e.isi });
     console.error('akun', e.message); // tanpa isi permintaan: ada password di dalamnya
@@ -174,4 +340,4 @@ module.exports = async (req, res) => {
   }
 };
 module.exports.buat = buat;
-module.exports.skrip = { DAFTAR, SIMPAN, GANTI };
+module.exports.skrip = { DAFTAR, SIMPAN, GANTI, TITIP, KODE };
