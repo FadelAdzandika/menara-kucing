@@ -185,13 +185,13 @@
 
   // Minigame (aturannya di js/games.js): bebas dimainkan, tapi hanya beberapa pertama tiap hari yang dibayar.
   // coins dan max = kali bayaran rata-rata; target = nilai yang membayar dua kali coins.
-  const GAME = { paid: 3, hearts: 1, coins: 0.5, max: 1.5 };
+  const GAME = { paid: 3, hearts: 1, coins: 0.5, max: 1.5, tip: 0.04, tips: 10 }; // tip = nilai satu koin yang tertangkap di Tangkap Ikan, paling banyak tips keping
   const GAMES = [
     { id: 'menara', name: 'Menara Kucing', how: 'Tumpuk kucing tidur setinggi mungkin', unit: 'tingkat', target: 12 },
-    { id: 'ikan', name: 'Tangkap Ikan', how: 'Tadah ikan yang lompat dari panci', unit: 'poin', target: 35 },
-    { id: 'lift', name: 'Siapa yang Kentut?', how: 'Cari pelakunya sebelum lift terbuka', unit: 'pelaku', target: 8 },
-    { id: 'umpet', name: 'Petak Umpet', how: 'Cari kucing dari ekor dan telinganya', unit: 'kucing', target: 22 },
-    { id: 'cuci', name: 'Cuci Kucing', how: 'Gosok, bilas, lalu lap sampai kinclong', unit: 'kucing', target: 10 },
+    { id: 'ikan', name: 'Tangkap Ikan', how: 'Tadah ikan dan koin, hindari bomnya', unit: 'poin', target: 75 },
+    { id: 'lift', name: 'Siapa yang Kentut?', how: 'Cari pelakunya sebelum lift terbuka', unit: 'pelaku', target: 12 },
+    { id: 'umpet', name: 'Petak Umpet', how: 'Cari kucing dari ekor dan telinganya', unit: 'kucing', target: 35 },
+    { id: 'cuci', name: 'Cuci Kucing', how: 'Gosok, bilas, lalu lap sampai kinclong', unit: 'kucing', target: 16 },
     { id: 'seluncur', name: 'Kucing Seluncur', how: 'Meluncur sejauh mungkin, ambil ikannya', unit: 'poin', target: 100 },
     { id: 'kandang', name: 'Kucing Sekandang', how: 'Kumpulkan kucing yang sama', unit: 'poin', target: 24 },
     { id: 'capit', name: 'Mesin Capit', how: 'Jepit boneka pakai capit kaki kucing', unit: 'poin', target: 20 },
@@ -2170,22 +2170,23 @@
   const gameNew = (s, id) => !s.games.seen[id] && !s.games.best[id];
   /** Sisa permainan yang masih dibayar hari ini. */
   const gamesPaid = (s) => (s.games.day === shiftDay(s) ? Math.max(0, GAME.paid - s.games.played) : GAME.paid);
-  /** got = boneka yang terjepit, hanya dari Mesin Capit. */
+  /** got = boneka yang terjepit di Mesin Capit, atau jumlah koin yang tertadah di Tangkap Ikan. */
   function finishGame(s, id, score, got) {
     const game = GAMES.find((g) => g.id === id);
     if (!game) return fail('Permainan tidak dikenal');
     const paid = gamesPaid(s) > 0;
     const coins = paid ? Math.max(1, Math.round(eventUnit(s) * Math.min(GAME.max, GAME.coins * (1 + score / game.target)))) : 0;
     const hearts = paid ? GAME.hearts : 0;
+    const tips = paid && id === 'ikan' && Number.isFinite(got) ? Math.ceil(eventUnit(s) * GAME.tip * Math.min(GAME.tips, Math.max(0, got))) : 0;
     if (s.games.day !== shiftDay(s)) Object.assign(s.games, { day: shiftDay(s), played: 0 });
     if (paid) s.games.played++;
     const record = score > s.games.best[id];
     if (record) s.games.best[id] = score;
-    addCoins(s, coins);
+    addCoins(s, coins + tips);
     s.hearts += hearts;
     const dolls = DOLLS.filter((d) => id === 'capit' && Array.isArray(got) && got.includes(d.id) && !s.dolls[d.id]).map((d) => d.id);
     dolls.forEach((d) => { s.dolls[d] = 1; });
-    return { ok: true, id, score, coins, hearts, record, best: s.games.best[id], left: gamesPaid(s), dolls };
+    return { ok: true, id, score, coins, tips, hearts, record, best: s.games.best[id], left: gamesPaid(s), dolls };
   }
 
   function openMail(s) {

@@ -712,7 +712,6 @@
     "Isinya koin, dan seekor kucing yang tidak mau keluar.": "Inside: coins, and a cat that refuses to leave.",
     "Cat dinding baru, bisa dipakai di semua kamar.": "A new wall paint, usable in every room.",
     "Hiasan yang tidak dijual di toko, bisa dipasang di semua kamar.": "A decoration not sold in the shop, usable in every room.",
-    "Koin!": "Coins!",
     "Semua isi kotak sudah terkumpul!": "You've collected everything from the boxes!",
     "Pasang di kamar": "Use in a room",
     "Nanti saja": "Later",
@@ -2340,6 +2339,19 @@
     "Siapa paling jago?": "Who's the best?",
     "Kirim gambar": "Send a picture",
     "Dapat!": "Got it!",
+    "Tadah ikan dan koin, hindari bom": "Catch fish and coins, dodge the bombs",
+    "Tiga kali kena bom selesai. Hati menambah nyawa": "Three bombs and it's over. Hearts give a life back",
+    "Tadah ikan dan koin, hindari bomnya": "Catch fish and coins, dodge the bombs",
+    "Duar!": "Boom!",
+    "Koin!": "Coin!",
+    "Waktunya habis!": "Time's up!",
+    "Cepat, hampir habis!": "Hurry, almost out!",
+    "Naik level!": "Level up!",
+    "Tap dia sebelum waktunya habis. Tiga kali salah, permainan selesai": "Tap it before time runs out. Three mistakes and it's over",
+    "Tap untuk menemukannya. Salah tap memotong waktu": "Tap to find them. Wrong taps cost time",
+    "Lap pakai handuk sampai kinclong, sebelum waktunya habis": "Dry with a towel until shiny, before time runs out",
+    "Empat yang sama jadi sekandang. Waktunya penuh lagi tiap level": "Four of a kind fill a crate. The timer refills every level",
+    "Koin yang tertadah: {} +{}": "Coins caught: {} +{}",
   };
 
   const KEY = 'menara-meong-bahasa';

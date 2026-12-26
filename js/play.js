@@ -6,16 +6,16 @@
   /** Tutorial tiga langkah, tampil bersama contoh main saat permainan pertama kali dibuka. */
   const TUTOR = {
     menara: ['Tap saat kucing pas di atas menara', 'Kalau goyang, seimbangkan sebelum roboh!', 'Meleset atau roboh tiga kali, permainan selesai'],
-    ikan: ['Geser mangkuk ke kiri dan kanan', 'Tadah ikannya, yang emas bernilai 3', 'Sandal tidak bernilai, biarkan jatuh'],
-    lift: ['Ada yang kentut di dalam lift!', 'Cari satu kucing yang mukanya beda', 'Tap dia sebelum waktunya habis'],
-    umpet: ['Kucing bersembunyi di balik benda', 'Cari ekor atau telinga yang kelihatan', 'Tap untuk menemukannya'],
+    ikan: ['Geser mangkuk ke kiri dan kanan', 'Tadah ikan dan koin, hindari bom', 'Tiga kali kena bom selesai. Hati menambah nyawa'],
+    lift: ['Ada yang kentut di dalam lift!', 'Cari satu kucing yang mukanya beda', 'Tap dia sebelum waktunya habis. Tiga kali salah, permainan selesai'],
+    umpet: ['Kucing bersembunyi di balik benda', 'Cari ekor atau telinga yang kelihatan', 'Tap untuk menemukannya. Salah tap memotong waktu'],
     seluncur: ['Geser ke kiri dan kanan', 'Ambil ikan, lewati tanjakan untuk terbang', 'Tiga kali kena gundukan, permainan selesai'],
-    kandang: ['Tap satu kandang, lalu tap kandang tujuannya', 'Kucing di ujung hanya mau ke teman sejenis atau kandang kosong', 'Empat yang sama jadi sekandang. Kalau buntu, 1 hati ditukar kandang tambahan'],
+    kandang: ['Tap satu kandang, lalu tap kandang tujuannya', 'Kucing di ujung hanya mau ke teman sejenis atau kandang kosong', 'Empat yang sama jadi sekandang. Waktunya penuh lagi tiap level'],
     capit: ['Geser capitnya ke atas boneka', 'Lepas jarimu, capitnya turun dan menjepit', 'Tiga kali meleset, permainan selesai'],
-    cuci: ['Gosok lumpurnya pakai spons', 'Bilas busanya pakai air', 'Lap pakai handuk sampai kinclong'],
+    cuci: ['Gosok lumpurnya pakai spons', 'Bilas busanya pakai air', 'Lap pakai handuk sampai kinclong, sebelum waktunya habis'],
   };
-  const SAY = { dapat: 'Dapat!', langka: 'Kucing emas! +3', pas: 'Pas!', luput: 'Meleset!', emas: '+3', ikan: '+1', sandal: 'Sandal Pak Kumis!', kena: 'Ketahuan!', salah: 'Bukan aku!', telat: 'Telat!', ketemu: 'Ketemu!', kosong: 'Kosong!', bersih: 'Kinclong!', air: 'Bilas!', lap: 'Keringkan!', goyang: 'Awas, goyang!', roboh: 'Yah, roboh!', lompat: 'Wuuus!', gubrak: 'Gedubrak!', hati: 'Nyawa bertambah!', pagi: 'Lereng Pagi!', senja: 'Hutan Senja!', malam: 'Desa Malam!', gua: 'Gua Es!', permen: 'Negeri Permen!', sekandang: 'Sekandang!', beda: 'Ujungnya beda kucing!', sesak: 'Kandangnya penuh!', mentok: 'Belum bisa pindah!', bantuan: 'Buntu! 1 hati, 1 kandang', penuh: 'Yah, buntu!', kamar: 'Kamar berikutnya!' };
-  const SOUND = { turun: 'tap', jepit: 'buy', dapat: 'coin', langka: 'build', pas: 'buy', hap: 'tap', luput: 'no', ikan: 'tap', emas: 'coin', sandal: 'no', kena: 'coin', salah: 'no', telat: 'no', ketemu: 'coin', kosong: 'tap', busa: 'tap', bilas: 'care', bersih: 'coin', air: 'buy', lap: 'buy', goyang: 'no', roboh: 'no', lompat: 'buy', gubrak: 'no', hati: 'coin', pagi: 'build', senja: 'build', malam: 'build', gua: 'build', permen: 'build', pilih: 'tap', beda: 'no', sesak: 'no', mentok: 'no', taruh: 'tap', pindah: 'tap', sekandang: 'coin', bantuan: 'no', penuh: 'no', kamar: 'build' };
+  const SAY = { dapat: 'Dapat!', langka: 'Kucing emas! +3', pas: 'Pas!', luput: 'Meleset!', emas: '+3', ikan: '+1', sandal: 'Sandal Pak Kumis!', bom: 'Duar!', koin: 'Koin!', kena: 'Ketahuan!', salah: 'Bukan aku!', telat: 'Telat!', waktu: 'Waktunya habis!', cepat: 'Cepat, hampir habis!', ketemu: 'Ketemu!', kosong: 'Kosong!', bersih: 'Kinclong!', air: 'Bilas!', lap: 'Keringkan!', goyang: 'Awas, goyang!', roboh: 'Yah, roboh!', lompat: 'Wuuus!', gubrak: 'Gedubrak!', hati: 'Nyawa bertambah!', pagi: 'Lereng Pagi!', senja: 'Hutan Senja!', malam: 'Desa Malam!', gua: 'Gua Es!', permen: 'Negeri Permen!', sekandang: 'Sekandang!', beda: 'Ujungnya beda kucing!', sesak: 'Kandangnya penuh!', mentok: 'Belum bisa pindah!', bantuan: 'Buntu! 1 hati, 1 kandang', penuh: 'Yah, buntu!', kamar: 'Naik level!' };
+  const SOUND = { turun: 'tap', jepit: 'buy', dapat: 'coin', langka: 'build', pas: 'buy', hap: 'tap', luput: 'no', ikan: 'tap', emas: 'coin', sandal: 'no', bom: 'no', koin: 'coin', kena: 'coin', salah: 'no', telat: 'no', waktu: 'no', cepat: 'no', ketemu: 'coin', kosong: 'tap', busa: 'tap', bilas: 'care', bersih: 'coin', air: 'buy', lap: 'buy', goyang: 'no', roboh: 'no', lompat: 'buy', gubrak: 'no', hati: 'coin', pagi: 'build', senja: 'build', malam: 'build', gua: 'build', permen: 'build', pilih: 'tap', beda: 'no', sesak: 'no', mentok: 'no', taruh: 'tap', pindah: 'tap', sekandang: 'coin', bantuan: 'no', penuh: 'no', kamar: 'build' };
   let now = null; // permainan yang sedang tampil
 
   const readyHTML = ({ id, paint, icon }) => `<div class="g-ready"><span class="art" aria-hidden="true">${paint('gamecard', id)}</span><b>${HINT[id]}</b><span class="g-go btn">Tap untuk mulai</span><button class="link" data-g="how">${icon('buku')} Cara main</button></div>`;
@@ -47,7 +47,7 @@
     const rules = RULES[options.id];
     const { box, icon } = options;
     box.innerHTML = `<div class="g-head"><div class="g-title"><b>${options.title}</b><div class="g-say" aria-live="polite"></div></div><span class="g-lives" role="img"></span><span class="g-round" hidden></span><span class="g-points"><span class="g-score" aria-live="polite">0</span>${options.best() ? `<small class="g-best">Rekor ${options.best()}</small>` : ''}</span><button class="icon-btn" data-g="close" aria-label="Keluar dari permainan">${icon('tutup')}</button></div>
-      <div class="g-bar"${['menara', 'seluncur', 'kandang', 'capit'].includes(options.id) ? ' hidden' : ''}><i></i></div><div class="g-area"><div class="g-field" tabindex="0" role="application" aria-label="${HINT[options.id]}"><div class="g-back">${options.paint('scenery', options.id)}</div><div class="g-items"></div></div><div class="g-start"${ready ? ' hidden' : ''}>${ready ? '' : readyHTML(options)}</div><div class="g-end" hidden></div></div><p class="g-hint">${HINT[options.id]}</p>`;
+      <div class="g-bar"><i></i></div><div class="g-area"><div class="g-field" tabindex="0" role="application" aria-label="${HINT[options.id]}"><div class="g-back">${options.paint('scenery', options.id)}</div><div class="g-items"></div></div><div class="g-start"${ready ? ' hidden' : ''}>${ready ? '' : readyHTML(options)}</div><div class="g-end" hidden></div></div><p class="g-hint">${HINT[options.id]}</p>`;
     box.hidden = false;
     box.parentElement.classList.add('playing');
     box.dataset.game = options.id;
@@ -191,7 +191,7 @@
     if (score.textContent !== String(s.score)) score.textContent = s.score;
     const st = rules.status(s);
     const lives = now.box.querySelector('.g-lives');
-    if (st.kind === 'lives' && lives.left !== st.left) {
+    if (lives.left !== st.left) {
       lives.left = st.left;
       lives.innerHTML = now.icon('heart').repeat(st.left);
       lives.setAttribute('aria-label', `Kesempatan ${st.left}`);
@@ -203,14 +203,13 @@
     }
     if (st.tag) {
       const room = now.box.querySelector('.g-round');
-      if (room.textContent !== st.tag) { room.hidden = false; room.textContent = st.tag; room.setAttribute('aria-label', `Kamar ${st.tag.replace('/', ' dari ')}`); }
+      if (room.textContent !== st.tag) { room.hidden = false; room.textContent = st.tag; }
     }
-    if (st.kind === 'round') {
-      const round = now.box.querySelector('.g-round');
-      const text = `${st.round}/${st.rounds}`;
-      if (round.textContent !== text) { round.hidden = false; round.textContent = text; round.setAttribute('aria-label', `Ronde ${st.round} dari ${st.rounds}`); }
-    }
-    now.box.querySelector('.g-bar i').style.transform = `scaleX(${Math.max(0, st.left / st.of)})`;
+    const bar = now.box.querySelector('.g-bar');
+    bar.hidden = st.time === undefined;
+    if (bar.hidden) return;
+    bar.classList.toggle('hurry', st.time < 0.25);
+    bar.firstChild.style.transform = `scaleX(${Math.max(0, st.time)})`;
   }
 
   function finish() {

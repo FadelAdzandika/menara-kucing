@@ -10,6 +10,12 @@
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 
+  // Semua minigame tanpa batas: berakhir karena nyawa habis, bukan karena ronde atau waktu total, dan kesulitannya naik terus.
+  /** Panas kesulitan: 0 sampai 1 selama pemanasan, sesudahnya merambat terus makin pelan. */
+  const rise = (h) => (h <= 1 ? h : 1 + Math.log(h) * 0.35);
+  /** Waktu satu ronde: mulai dari from, turun mendekati to. */
+  const shrink = ([from, to], round, keep) => to + (from - to) * keep ** round;
+
   // ---------------------------------------------------------------- Menara Kucing
 
   const STACK = { lives: 3, layer: 38, reach: 54, neat: 9, mat: 80, swing: 96, slow: 1.7, faster: 0.055, fast: 3.4, hang: 160, gravity: 1500,
@@ -51,7 +57,7 @@
       s.tilt = Math.abs(menara.lean(s)) >= STACK.wild ? s.tilt + dt : 0;
       if (s.tilt >= STACK.tip && !s.drop && s.lives) menara.topple(s);
       const top = s.cats[s.cats.length - 1];
-      s.t += dt * Math.min(STACK.fast, STACK.slow + s.score * STACK.faster);
+      s.t += dt * (STACK.slow + (STACK.fast - STACK.slow) * rise(s.score * STACK.faster / (STACK.fast - STACK.slow)));
       const ease = 1 - Math.exp(-dt * 5);
       const calm = s.wobble;
       s.beat += dt * STACK.beat;
@@ -80,7 +86,7 @@
       s.score++;
       s.news.push(neat ? 'pas' : 'hap');
     },
-    status: (s) => ({ kind: 'lives', left: s.lives, of: STACK.lives }),
+    status: (s) => ({ left: s.lives }),
     scene(s) {
       const at = (x, h) => ({ x: FIELD.w / 2 + x - s.cam.x, y: FIELD.h - 26 - (h - s.cam.y) });
       const list = [{ id: 'kasur', art: ['toy', 'kasur'], w: 180, ...at(0, -14) }];
@@ -100,24 +106,45 @@
 
   // bowl = bibir mangkuk, reach = sejauh mana bibirnya menangkap. Di bawah bibir (sampai low), yang tertutup badan mangkuk (body) ikut terambil supaya tidak tampak tembus.
   // Yang tertangkap melompat masuk dalam sink detik: merapat, mendatar, dan mengecil ke titik deep, jadi tidak ada ekor yang keluar dari mangkuk.
-  const FISH = { time: 30, reach: 60, bowl: 326, late: 18, low: 360, body: 46, deep: 344, inside: 12, small: 0.5, sink: 0.2, first: 0.4, every: [0.72, 0.4], fall: [150, 235], kinds: { ikan: 1, emas: 3, sandal: 0 } };
+  // Tanpa waktu: hanya bom yang mengurangi hati, ikan yang lolos tidak apa-apa. Panasnya t / warm, jadi terus naik selama bertahan; mix memakai batas akhir di 1, lalu lajunya masih bertambah sedikit demi sedikit.
+  // bomb = [awal, akhir] peluang bom, apart = jarak detik antarbom supaya selalu ada celah, grab = bibir yang kena bom (lebih sempit dari reach, jadi yang nyaris kena dimaafkan).
+  const FISH = { lives: 3, warm: 110, bomb: [0.1, 0.46], apart: [1.5, 0.5], grab: 46, calm: 4, heal: 16, safe: 0.9, boom: 0.5, coin: 0.09, gold: 0.1, reach: 60, bowl: 326, late: 18, low: 360, body: 46, deep: 344, inside: 12, small: 0.5, sink: 0.2, first: 0.4, every: [0.72, 0.3], fall: [150, 400], kinds: { ikan: 1, emas: 3, koin: 1, hati: 0, bom: 0 } };
   const ikan = {
-    create: ({ rng }) => ({ id: 'ikan', score: 0, left: FISH.time, over: false, x: FIELD.w / 2, items: [], next: FISH.first, oops: 0, gulp: 0, n: 0, rng, news: [] }),
-    move(s, x) { s.x = clamp(x, 34, FIELD.w - 34); },
+    create: ({ rng }) => ({ id: 'ikan', score: 0, lives: FISH.lives, got: 0, t: 0, over: false, x: FIELD.w / 2, items: [], boom: null, next: FISH.first, bombAt: 0, healAt: FISH.heal, oops: 0, gulp: 0, n: 0, rng, news: [] }),
+    move(s, x) { if (s.lives) s.x = clamp(x, 34, FIELD.w - 34); },
+    heat: (s) => rise(s.t / FISH.warm),
+    /** Benda berikutnya. Hati hanya jatuh kalau ada yang hilang, dan tidak sering. */
+    kind(s) {
+      const heat = Math.min(1, ikan.heat(s));
+      const mix = ([a, b]) => a + (b - a) * heat;
+      if (s.lives < FISH.lives && s.t >= s.healAt) { s.healAt = s.t + FISH.heal * (1 + heat); return 'hati'; }
+      const r = s.rng();
+      if (s.t >= FISH.calm && s.t >= s.bombAt && r < mix(FISH.bomb)) { s.bombAt = s.t + mix(FISH.apart); return 'bom'; }
+      return r > 1 - FISH.gold ? 'emas' : r > 1 - FISH.gold - FISH.coin ? 'koin' : 'ikan';
+    },
+    /** Kena bom: satu hati hilang, lalu sebentar kebal supaya tidak kena dua kali beruntun. */
+    blast(s, f) {
+      s.lives--;
+      s.oops = FISH.safe;
+      s.boom = { id: s.n++, x: f.x, y: FISH.bowl, t: 0 };
+      s.healAt = Math.max(s.healAt, s.t + FISH.heal / 2);
+      s.news.push('bom');
+    },
     step(s, dt) {
       if (s.over) return;
-      s.left = Math.max(0, s.left - dt);
+      s.t += dt;
       s.oops = Math.max(0, s.oops - dt);
       s.gulp = Math.max(0, s.gulp - dt);
-      if (!s.left) { s.over = true; return; }
-      const heat = 1 - s.left / FISH.time;
-      const mix = ([a, b]) => a + (b - a) * heat;
+      if (s.boom && (s.boom.t += dt) >= FISH.boom) s.boom = null;
+      if (!s.lives) { if (!s.oops) s.over = true; return; } // ledakan terakhir sempat terlihat
+      const heat = ikan.heat(s);
+      const mix = ([a, b], h = heat) => a + (b - a) * h;
       s.next -= dt;
-      // Yang jatuh setelah waktunya habis tidak dimunculkan.
-      if (s.next <= 0 && s.left > 1.6) {
-        const r = s.rng();
-        s.items.push({ id: s.n++, kind: r < 0.12 ? 'sandal' : r < 0.22 ? 'emas' : 'ikan', x: 30 + s.rng() * (FIELD.w - 60), y: -10, v: mix(FISH.fall) * (0.85 + s.rng() * 0.3), spin: (s.rng() - 0.5) * 240, r: 0 });
-        s.next = mix(FISH.every);
+      if (s.next <= 0) {
+        const kind = ikan.kind(s);
+        const steady = kind === 'bom' || kind === 'hati'; // jatuh lurus dan tegak supaya mudah dikenali
+        s.items.push({ id: s.n++, kind, x: 30 + s.rng() * (FIELD.w - 60), y: -10, v: mix(FISH.fall) * (steady ? 0.9 : 0.85 + s.rng() * 0.3), spin: steady ? 0 : (s.rng() - 0.5) * 240, r: 0 });
+        s.next = mix(FISH.every, Math.min(1, heat));
       }
       s.items = s.items.filter((f) => {
         if (f.in) {
@@ -134,40 +161,46 @@
         f.y += f.v * dt;
         f.r += f.spin * dt;
         const off = Math.abs(f.x - s.x);
+        if (f.kind === 'bom') {
+          if (f.y < FISH.bowl || f.y >= FISH.bowl + FISH.late || off > FISH.grab || s.oops) return f.y < FIELD.h + 40;
+          ikan.blast(s, f);
+          return false;
+        }
         if (f.y >= FISH.bowl && f.y < FISH.low && off <= (f.y < FISH.bowl + FISH.late ? FISH.reach : FISH.body)) {
           f.in = 1e-6;
           f.from = { dx: f.x - s.x, y: f.y, r: f.r };
           s.score += FISH.kinds[f.kind];
           s.gulp = 0.16;
-          if (f.kind === 'sandal') s.oops = 0.7;
+          if (f.kind === 'koin') s.got++;
+          if (f.kind === 'hati') s.lives = Math.min(FISH.lives, s.lives + 1);
           s.news.push(f.kind);
         }
         return f.y < FIELD.h + 40;
       });
     },
-    status: (s) => ({ kind: 'time', left: s.left, of: FISH.time }),
+    status: (s) => ({ left: s.lives }),
     scene: (s) => s.items.map((f) => ({ id: 'f' + f.id, art: ['toy', f.kind], w: 46, x: f.x, y: f.y + 16, r: f.r, z: f.z, mid: true }))
-      .concat({ id: 'mangkuk', art: ['toy', s.oops ? 'mangkuksandal' : 'mangkuk'], w: 104, front: true, x: s.x, y: FIELD.h - 8 + Math.sin(s.gulp / 0.16 * Math.PI) * 5, r: s.oops ? Math.sin(s.oops * 40) * 6 : 0 }),
+      .concat({ id: 'mangkuk', art: ['toy', s.oops ? 'mangkukgosong' : 'mangkuk'], w: 104, front: true, x: s.x, y: FIELD.h - 8 + Math.sin(s.gulp / 0.16 * Math.PI) * 5, r: s.oops ? Math.sin(s.oops * 40) * 6 : 0 }, s.boom ? [{ id: 'd' + s.boom.id, art: ['toy', 'duar'], w: 96, front: true, mid: true, x: s.boom.x, y: s.boom.y + 30, z: 0.6 + 0.6 * Math.sin(Math.min(1, s.boom.t / FISH.boom) * Math.PI * 0.75) }] : []),
   };
 
   // ---------------------------------------------------------------- Siapa yang Kentut?
 
   // Tiap babak satu pelaku berwajah beda. [wajah pelaku, wajah yang lain], makin lama makin mirip.
   const TELLS = [['happy', 'sad'], ['ok', 'sad'], ['happy', 'meh'], ['sleep', 'meh'], ['meh', 'sad'], ['ok', 'happy']];
-  const LIFT = { rounds: 10, time: [6, 3], reveal: 1.4 };
+  const LIFT = { lives: 3, time: [6, 1.5], keep: 0.94, reveal: 1.4 }; // time = waktu ronde pertama dan batas tercepatnya
   const deal = (s) => {
     const { rng, round } = s;
     const count = Math.min(6, 3 + Math.floor(round / 2));
     const [guilty, rest] = TELLS[round < 3 ? round : Math.floor(rng() * TELLS.length)];
     s.culprit = Math.floor(rng() * count);
     s.cats = Array.from({ length: count }, (_, i) => ({ type: pick(s.types, rng), look: i === s.culprit ? guilty : rest }));
-    s.of = s.left = LIFT.time[0] + (LIFT.time[1] - LIFT.time[0]) * (round / (LIFT.rounds - 1));
+    s.of = s.left = shrink(LIFT.time, round, LIFT.keep);
     s.open = 0;
     s.picked = null;
   };
   const lift = {
     create({ types, rng }) {
-      const s = { id: 'lift', score: 0, round: 0, over: false, types, rng, news: [] };
+      const s = { id: 'lift', score: 0, lives: LIFT.lives, round: 0, over: false, types, rng, news: [] };
       deal(s);
       return s;
     },
@@ -175,22 +208,23 @@
       if (s.over || s.open || !s.cats[i]) return;
       s.picked = i;
       s.open = LIFT.reveal;
-      if (i === s.culprit) s.score++;
+      if (i === s.culprit) s.score++; else s.lives--;
       s.news.push(i === s.culprit ? 'kena' : 'salah');
     },
     step(s, dt) {
       if (s.over) return;
       if (!s.open) {
         s.left = Math.max(0, s.left - dt);
-        if (!s.left) { s.open = LIFT.reveal; s.news.push('telat'); }
+        if (!s.left) { s.lives--; s.open = LIFT.reveal; s.news.push('telat'); }
         return;
       }
       s.open -= dt;
       if (s.open > 0) return;
-      if (++s.round >= LIFT.rounds) { s.open = LIFT.reveal; s.over = true; return; }
+      if (!s.lives) { s.open = LIFT.reveal; s.over = true; return; }
+      s.round++;
       deal(s);
     },
-    status: (s) => ({ kind: 'round', left: s.left, of: s.of, round: Math.min(s.round + 1, LIFT.rounds), rounds: LIFT.rounds }),
+    status: (s) => ({ left: s.lives, time: s.left / s.of }),
     /** Letak tiap kucing: satu baris sampai tiga ekor, selebihnya dua baris. */
     place(count, i) {
       const front = Math.ceil(count / 2);
@@ -206,26 +240,27 @@
 
   // ---------------------------------------------------------------- Petak Umpet
 
-  // Tiap babak beberapa kucing mengintip dari sembilan benda. Salah tap tidak dihukum: bendanya cuma kosong.
-  const HIDE = { time: 30, kinds: ['kardus', 'pot', 'koper', 'keranjang', 'tirai', 'tong'], rows: [140, 250, 365], most: 3, pause: 0.7, zonk: 0.6 };
+  // Tiap babak beberapa kucing mengintip dari sembilan benda, dan waktunya diisi lagi. Salah tap hanya memotong sedikit waktu; waktu habis = satu nyawa.
+  const HIDE = { lives: 3, time: [6, 0.6], each: [1.6, 0.5], keep: 0.95, slip: 0.8, kinds: ['kardus', 'pot', 'koper', 'keranjang', 'tirai', 'tong'], rows: [140, 250, 365], most: 5, pause: 0.7, zonk: 0.6 };
   const shuffled = (list, rng) => list.map((x) => [rng(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const conceal = (s) => {
     const { rng } = s;
-    const cats = shuffled([0, 1, 2, 3, 4, 5, 6, 7, 8], rng).slice(0, Math.min(HIDE.most, 1 + Math.floor(s.round / 2)));
+    const cats = shuffled([0, 1, 2, 3, 4, 5, 6, 7, 8], rng).slice(0, Math.min(HIDE.most, 1 + Math.floor(s.round / 3)));
     const kinds = shuffled(HIDE.kinds.concat(HIDE.kinds), rng);
     s.spots = kinds.slice(0, 9).map((kind, i) => ({ kind, type: cats.includes(i) ? pick(s.types, rng) : '', found: false, zonk: 0 }));
+    s.of = s.left = shrink(HIDE.time, s.round, HIDE.keep) + cats.length * shrink(HIDE.each, s.round, HIDE.keep);
     s.open = 0;
   };
   const umpet = {
     create({ types, rng }) {
-      const s = { id: 'umpet', score: 0, round: 0, left: HIDE.time, over: false, types, rng, news: [] };
+      const s = { id: 'umpet', score: 0, lives: HIDE.lives, round: 0, over: false, types, rng, news: [] };
       conceal(s);
       return s;
     },
     choose(s, i) {
       const spot = s.spots[i];
       if (s.over || s.open || !spot || spot.found || spot.zonk) return;
-      if (!spot.type) { spot.zonk = HIDE.zonk; s.news.push('kosong'); return; }
+      if (!spot.type) { spot.zonk = HIDE.zonk; s.left = Math.max(0.05, s.left - HIDE.slip); s.news.push('kosong'); return; }
       spot.found = true;
       s.score++;
       s.news.push('ketemu');
@@ -233,16 +268,19 @@
     },
     step(s, dt) {
       if (s.over) return;
-      s.left = Math.max(0, s.left - dt);
-      if (!s.left) { s.over = true; return; }
+      if (!s.open) {
+        s.left = Math.max(0, s.left - dt);
+        if (!s.left) { s.lives--; s.open = HIDE.pause * 2; s.spots.forEach((x) => { if (x.type) x.found = true; }); s.news.push('waktu'); }
+      }
       s.spots.forEach((x) => { x.zonk = Math.max(0, x.zonk - dt); });
       if (!s.open) return;
       s.open -= dt;
       if (s.open > 0) return;
+      if (!s.lives) { s.over = true; return; }
       s.round++;
       conceal(s);
     },
-    status: (s) => ({ kind: 'time', left: s.left, of: HIDE.time }),
+    status: (s) => ({ left: s.lives, time: s.left / s.of }),
     scene: (s) => s.spots.map((x, i) => ({
       id: `u${s.round}-${i}`, art: ['hideout', x.kind, x.found ? 'ketemu' : x.zonk ? 'zonk' : x.type ? 'intip' : 'kosong'].concat(x.type || []), w: 90, tap: i,
       x: 54 + (i % 3) * 96, y: HIDE.rows[Math.floor(i / 3)],
@@ -252,8 +290,8 @@
   // ---------------------------------------------------------------- Cuci Kucing
 
   // Tiga tahap, alatnya berganti sendiri: gosok lumpur pakai spons, bilas busa pakai air, lap pakai handuk.
-  // Tidak ada cara salah, yang dihitung hanya berapa kucing yang kinclong.
-  const WASH = { time: 45, reach: 32, rub: 42, first: 3, most: 6, steps: 3, pause: 0.75, enter: 0.25, shine: 0.45,
+  // Tiap kucing punya waktunya sendiri. Belum kinclong saat waktunya habis = satu nyawa, lalu kucing berikutnya.
+  const WASH = { lives: 3, each: [3.2, 0.45], keep: 0.925, reach: 32, rub: 42, first: 3, most: 6, steps: 3, pause: 0.75, enter: 0.25, shine: 0.45,
     spots: [[108, 162], [192, 160], [150, 142], [98, 200], [202, 202], [150, 206], [118, 238], [182, 240], [150, 252]] };
   const TOOLS = [null, 'handuk', 'semprot', 'spons']; // menurut tahapnya
   const soak = (s) => {
@@ -262,12 +300,14 @@
     s.spots = shuffled(WASH.spots, rng).slice(0, Math.min(WASH.most, WASH.first + Math.floor(s.score / 2)))
       .map(([x, y]) => ({ x: x + (rng() - 0.5) * 10, y: y + (rng() - 0.5) * 8, r: (rng() - 0.5) * 40, dirt: WASH.steps, rubbed: 0, shine: 0 }));
     s.phase = WASH.steps;
+    s.of = s.left = s.spots.length * shrink(WASH.each, s.score, WASH.keep);
+    s.fled = false;
     s.open = 0;
     s.enter = WASH.enter;
   };
   const cuci = {
     create({ types, rng }) {
-      const s = { id: 'cuci', score: 0, n: 0, left: WASH.time, over: false, x: 246, y: 60, types, rng, news: [] };
+      const s = { id: 'cuci', score: 0, lives: WASH.lives, n: 0, over: false, x: 246, y: 60, types, rng, news: [] };
       soak(s);
       return s;
     },
@@ -303,21 +343,24 @@
     },
     step(s, dt) {
       if (s.over) return;
-      s.left = Math.max(0, s.left - dt);
-      if (!s.left) { s.over = true; return; }
+      if (!s.open && !s.enter) {
+        s.left = Math.max(0, s.left - dt);
+        if (!s.left) { s.lives--; s.fled = true; s.open = WASH.pause; s.news.push('waktu'); }
+      }
       s.enter = Math.max(0, s.enter - dt);
       s.spots.forEach((d) => { d.shine = Math.max(0, d.shine - dt); });
       if (!s.open) return;
       s.open -= dt;
       if (s.open > 0) return;
+      if (!s.lives) { s.open = 0; s.over = true; return; }
       s.n++;
       soak(s);
     },
-    status: (s) => ({ kind: 'time', left: s.left, of: WASH.time }),
+    status: (s) => ({ left: s.lives, time: s.left / s.of }),
     scene(s) {
       const drop = -70 * s.enter / WASH.enter;
-      const hop = s.open ? -Math.abs(Math.sin(s.open / WASH.pause * Math.PI * 2)) * 14 : 0;
-      return [{ id: 'm' + s.n, art: ['cat', s.type, s.open ? 'happy' : 'meh', 'sit'], w: 210, x: FIELD.w / 2, y: 322 + drop + hop }]
+      const hop = s.open && !s.fled ? -Math.abs(Math.sin(s.open / WASH.pause * Math.PI * 2)) * 14 : 0;
+      return [{ id: 'm' + s.n, art: ['cat', s.type, s.fled ? 'sad' : s.open ? 'happy' : 'meh', 'sit'], w: 210, x: FIELD.w / 2, y: 322 + drop + hop }]
         .concat(s.spots.map((d, i) => ({ id: `n${s.n}-${i}`, art: ['toy', ['kilau', 'basah', 'busa', 'lumpur'][d.dirt]], w: 52, x: d.x, y: d.y + 22 + drop + hop, r: d.dirt ? d.r : 0, on: d.dirt || d.shine })).filter((d) => d.on))
         .concat({ id: 'bak', art: ['toy', 'bak'], w: 260, x: FIELD.w / 2, y: 372, front: true }, { id: 'alat', art: ['toy', TOOLS[s.phase] || 'handuk'], w: s.phase === 3 ? 58 : 70, x: s.x, y: s.y + (s.phase === 2 ? 38 : 26), r: Math.sin((s.x + s.y) / 14) * (s.phase === 2 ? 3 : 9), front: true });
     },
@@ -371,7 +414,7 @@
       const was = s.x;
       if (!s.fall) s.x += (s.goal - s.x) * (1 - Math.exp(-dt * LEAN));
       s.tilt += ((dt ? (s.x - was) / dt : 0) * 0.07 - s.tilt) * (1 - Math.exp(-dt * 10));
-      const pace = (SLIDE.speed[0] + (SLIDE.speed[1] - SLIDE.speed[0]) * Math.min(1, s.far / SLIDE.full)) * (s.fall ? 0.3 : 1);
+      const pace = (SLIDE.speed[0] + (SLIDE.speed[1] - SLIDE.speed[0]) * rise(s.far / SLIDE.full)) * (s.fall ? 0.3 : 1);
       s.v += (pace - s.v) * (1 - Math.exp(-dt * 6));
       s.fall = Math.max(0, s.fall - dt);
       s.safe = Math.max(0, s.safe - dt);
@@ -405,7 +448,7 @@
         return f.y > 30;
       });
     },
-    status: (s) => ({ kind: 'lives', left: s.lives, of: SLIDE.lives, far: Math.floor(s.far / SLIDE.meter), place: SLIDE.places[placeAt(s.far)][0] }),
+    status: (s) => ({ left: s.lives, far: Math.floor(s.far / SLIDE.meter), place: SLIDE.places[placeAt(s.far)][0] }),
     scene(s) {
       const up = Math.sin(s.air / SLIDE.air * Math.PI) * SLIDE.high + Math.abs(Math.sin(s.fall / SLIDE.fall * Math.PI * 2)) * 12;
       const y = SLIDE.y + 10 - up;
@@ -423,9 +466,10 @@
 
   // ---------------------------------------------------------------- Kucing Sekandang
 
-  // Tanpa waktu. Tap satu kandang, lalu kandang tujuan: kucing sejenis di pinggirnya pindah bersama.
-  // rooms = jumlah jenis kucing tiap kamar; free = kandang kosong; nyawa = kandang bantuan yang datang sendiri saat buntu.
-  const HOME = { size: 4, rooms: [2, 3, 4, 4, 5, 5], free: [1, 1, 2, 1, 1, 1], lives: 3, bonus: 2, w: 140, gap: 34, fast: 9, shut: 0.45, rest: 1.2, end: 1.6, look: 6000,
+  // Tap satu kandang, lalu kandang tujuan: kucing sejenis di pinggirnya pindah bersama. Levelnya tanpa batas, waktunya penuh lagi tiap level.
+  // rooms = jumlah jenis kucing tiap level (yang terakhir dipakai seterusnya); free = kandang kosong; nyawa = kandang bantuan saat buntu, atau waktu tambahan saat habis.
+  // time = detik dasar dan tambahan tiap jenis kucing; sesudah levelnya berhenti membesar, waktunya menyusut sampai cut bagian. heal = tiap berapa level satu nyawa kembali.
+  const HOME = { size: 4, rooms: [2, 3, 4, 4, 5, 5, 6], free: [1, 1, 2, 1, 1, 1, 1], time: [20, 12], cut: [1, 0.3], keep: 0.94, heal: 5, hurry: 8, lives: 3, w: 140, gap: 34, fast: 9, shut: 0.45, rest: 1.2, end: 1.6, look: 6000,
     types: ['oren', 'belang', 'kecap', 'telon', 'persia', 'siam', 'sphynx'] };
   const outer = (list) => list[list.length - 1];
   /** Berapa kucing yang pindah dari a ke b; 0 = tidak boleh. Isi kandang diurut dari dinding ke pinggir. */
@@ -473,8 +517,11 @@
   const typesIn = (s) => s.cages.map((c) => c.cats.map((x) => x.type));
   /** Kandang yang bisa dituju dari kandang ke-i. */
   const goalsOf = (s, i) => { const all = typesIn(s); return i < 0 ? [] : all.map((_, j) => j).filter((j) => j !== i && moving(all[i], all[j])); };
+  const stage = (list, room) => list[Math.min(room, list.length - 1)];
   const kandang = {
     solve,
+    /** Lama satu level dalam detik. */
+    limit: (room) => (HOME.time[0] + HOME.time[1] * stage(HOME.rooms, room)) * shrink(HOME.cut, Math.max(0, room - HOME.rooms.length + 1), HOME.keep),
     create({ types, rng }) {
       const known = HOME.types.filter((t) => types.includes(t));
       const s = { id: 'kandang', score: 0, lives: HOME.lives, room: 0, over: false, picked: -1, rest: 0, ending: 0, cages: [], n: 0, t: 0, types: known.concat(HOME.types.filter((t) => !known.includes(t))), rng, news: [] };
@@ -482,11 +529,12 @@
       return s;
     },
     fill(s) {
-      const kinds = shuffled(s.types.slice(0, 6), s.rng).slice(0, HOME.rooms[s.room]);
+      const kinds = shuffled(s.types.slice(0, 6), s.rng).slice(0, stage(HOME.rooms, s.room));
+      s.of = s.left = kandang.limit(s.room);
       let deck;
       do {
         const cats = shuffled(kinds.flatMap((t) => Array(HOME.size).fill(t)), s.rng);
-        deck = kinds.map((_, i) => cats.slice(i * HOME.size, (i + 1) * HOME.size)).concat(Array.from({ length: HOME.free[s.room] }, () => []));
+        deck = kinds.map((_, i) => cats.slice(i * HOME.size, (i + 1) * HOME.size)).concat(Array.from({ length: stage(HOME.free, s.room) }, () => []));
       } while (deck.some(settled) || !solve(deck));
       s.picked = -1;
       s.cages = deck.map((list, i) => ({ id: s.room + '-' + i, cats: list.map((type) => ({ id: s.n++, type })), done: false, shut: 0, bonus: false }));
@@ -539,14 +587,24 @@
         if (!c.shut) { s.score++; s.news.push('sekandang'); }
       });
       if (s.ending) { s.ending = Math.max(0, s.ending - dt); if (!s.ending) s.over = true; return; }
-      if (!s.rest) return;
+      if (!s.rest) {
+        const before = s.left;
+        s.left = Math.max(0, s.left - dt);
+        if (before > HOME.hurry && s.left <= HOME.hurry) s.news.push('cepat');
+        if (s.left) return;
+        s.news.push('waktu');
+        s.lives = Math.max(0, s.lives - 1);
+        if (s.lives) s.left = s.of; else { s.picked = -1; s.ending = HOME.end; }
+        return;
+      }
       s.rest = Math.max(0, s.rest - dt);
       if (s.rest) return;
-      if (s.room + 1 < HOME.rooms.length) { s.room++; kandang.fill(s); s.news.push('kamar'); return; }
-      s.score += s.lives * HOME.bonus;
-      s.over = true;
+      s.room++;
+      kandang.fill(s);
+      s.news.push('kamar');
+      if (s.room % HOME.heal === 0 && s.lives < HOME.lives) { s.lives++; s.news.push('hati'); }
     },
-    status: (s) => ({ kind: 'lives', left: s.lives, of: HOME.lives, tag: `${s.room + 1}/${HOME.rooms.length}` }),
+    status: (s) => ({ left: s.lives, time: s.left / s.of, tag: `Lv ${s.room + 1}` }),
     scene(s) {
       const list = s.cages.map((c, i) => ({ id: 'r' + c.id, art: ['toy', s.picked === i ? 'kandangpilih' : c.bonus ? 'kandangbonus' : 'kandang'], w: HOME.w, tap: i, ...kandang.place(s, i) }));
       s.cages.forEach((c, i) => {
@@ -561,11 +619,11 @@
 
   // ---------------------------------------------------------------- Mesin Capit
 
-  // Tanpa waktu. Geser untuk membidik, lepas untuk menjepit. Meleset atau dapat sandal = satu nyawa.
+  // Geser untuk membidik, lepas untuk menjepit. Meleset atau dapat sandal = satu nyawa.
   // reach = jarak tepat yang masih terjepit, makin sempit; sway = goyangan tumpukan, makin lebar; gold = peluang kucing emas.
-  const CLAW = { lives: 3, base: 77, first: 112, edge: 34, gap: 51, tier: 38, w: 58, claw: 96, rest: 128, chute: 50, reach: [16, 9], full: 24, sway: 16, calm: 3, gold: 0.05, sandal: 0.12, trap: 8, worth: 3, down: 0.42, shut: 0.14, up: 0.42, carry: 0.4, drop: 0.3, fall: 0.45 };
+  const CLAW = { lives: 3, base: 77, first: 112, edge: 34, gap: 51, tier: 38, w: 58, claw: 96, rest: 128, chute: 50, reach: [16, 9], tight: 5, full: 24, sway: 16, calm: 3, gold: 0.05, sandal: 0.12, trap: 8, worth: 3, down: 0.42, shut: 0.14, up: 0.42, carry: 0.4, drop: 0.3, fall: 0.45 };
   const DOLLS = ['sarden', 'tikus', 'onigiri', 'benang', 'kepiting', 'salju', 'kerang', 'cupcake', 'roket', 'hantu', 'kaktus', 'emas'];
-  const heatOf = (s) => Math.min(1, s.score / CLAW.full);
+  const heatOf = (s) => rise(s.score / CLAW.full);
   const capit = {
     create({ rng }) {
       const s = { id: 'capit', score: 0, lives: CLAW.lives, over: false, w: FIELD.w, h: FIELD.h, x: 170, goal: 170, phase: 'aim', left: 0, t: 0, held: null, n: 0, pile: [], got: [], rng, news: [] };
@@ -606,7 +664,7 @@
     },
     /** Boneka yang akan terjepit di x: yang paling atas lebih dulu. */
     under(s, x) {
-      const reach = CLAW.reach[0] + (CLAW.reach[1] - CLAW.reach[0]) * heatOf(s);
+      const reach = Math.max(CLAW.tight, CLAW.reach[0] + (CLAW.reach[1] - CLAW.reach[0]) * heatOf(s));
       return s.pile.filter((d) => !d.fall).map((d) => ({ d, ...capit.at(s, d) })).filter((p) => Math.abs(p.x - x) <= reach).sort((a, b) => b.row - a.row || Math.abs(a.x - x) - Math.abs(b.x - x))[0] || null;
     },
     move(s, x) { s.goal = clamp(x, 84, s.w - CLAW.edge); },
@@ -672,7 +730,7 @@
         next('back', CLAW.carry);
       } else { s.x = 84; next('aim', 0); }
     },
-    status: (s) => ({ kind: 'lives', left: s.lives }),
+    status: (s) => ({ left: s.lives }),
     scene(s) {
       const list = s.pile.map((d) => { const p = capit.at(s, d); return { id: 'b' + d.id, row: p.row, art: d.kind === 'sandal' ? ['toy', 'sandal'] : ['capit', 'boneka', d.kind], w: d.kind === 'sandal' ? CLAW.w - 10 : CLAW.w, x: p.x, y: p.y, r: d.r * (1 - d.fall), mid: true }; }).sort((a, b) => b.row - a.row);
       const y = capit.clawY(s);
@@ -715,8 +773,10 @@
       return { x: 236, y: 250, down: pressing(m) };
     },
     ikan(s, m, dt) {
-      const goal = s.items.filter((f) => f.kind !== 'sandal' && !f.in && f.y < FISH.bowl).sort((a, b) => b.y - a.y)[0];
-      glide(m, goal ? goal.x : s.x, 330, 210 * dt);
+      const bom = s.items.find((f) => f.kind === 'bom' && f.y > 130 && f.y < FISH.bowl + FISH.late);
+      const goal = s.items.filter((f) => f.kind !== 'bom' && !f.in && f.y < FISH.bowl && !(bom && Math.abs(f.x - bom.x) < 74)).sort((a, b) => b.y - a.y)[0];
+      const away = bom && Math.abs(s.x - bom.x) < 74 ? bom.x + (bom.x < FIELD.w / 2 ? 100 : -100) : null;
+      glide(m, away !== null ? away : goal ? goal.x : s.x, 330, 230 * dt);
       ikan.move(s, m.x);
       return { x: s.x, y: 330, down: true };
     },
