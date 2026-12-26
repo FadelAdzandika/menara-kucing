@@ -143,7 +143,7 @@
     { id: 'kecil', name: 'Hotel Mungil' },
   ];
 
-  const NEWS = 4; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
+  const NEWS = 5; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
 
   // Pelangi: muncul saat hujan reda, sekali tiap Hari Hujan. Di gunung yang turun salju, jadi tidak ada pelangi.
   const RAINBOW = { from: 14, to: 18.5, hearts: 2, coins: 1 }; // jam, dan coins = kali bayaran rata-rata

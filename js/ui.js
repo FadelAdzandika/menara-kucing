@@ -36,17 +36,20 @@
 
   // ================================================================ Format
 
-  const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
-  const decimal = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
+  const Lang = window.Lang; // terjemahan Inggris, diam saja dalam mode Indonesia
+  const LOCALE = Lang.on ? 'en-US' : 'id-ID';
+  const UNIT = Lang.on ? { rb: 'K', jt: 'M', m: 'B' } : { rb: ' rb', jt: ' jt', m: ' M' };
+  const number = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
+  const decimal = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
   function fmt(n) {
-    if (n >= 1e9) return decimal.format(n / 1e9) + ' M';
-    if (n >= 1e6) return decimal.format(n / 1e6) + ' jt';
+    if (n >= 1e9) return decimal.format(n / 1e9) + UNIT.m;
+    if (n >= 1e6) return decimal.format(n / 1e6) + UNIT.jt;
     return number.format(n);
   }
   /** Bentuk pendek untuk HUD, dibulatkan ke bawah supaya tidak menjanjikan koin yang tidak ada. */
   function fmtShort(n) {
     if (n < 1e5) return number.format(n);
-    const [unit, name] = n >= 1e9 ? [1e9, ' M'] : n >= 1e6 ? [1e6, ' jt'] : [1e3, ' rb'];
+    const [unit, name] = n >= 1e9 ? [1e9, UNIT.m] : n >= 1e6 ? [1e6, UNIT.jt] : [1e3, UNIT.rb];
     return decimal.format(Math.floor(n / unit * 10) / 10) + name;
   }
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -102,6 +105,7 @@
     sultan: `<path d="M3 7l5 4 4-7 4 7 5-4-2 12H5z" fill="#ffc93c" ${S}/><circle cx="12" cy="14.5" r="1.8" fill="#d62f55"/>`,
     penakut: `<path d="M5 21V11a7 7 0 0 1 14 0v10l-3.5-2.500L12 21l-3.5-2.500z" fill="#d7e9ff" ${S}/><circle cx="9.5" cy="11" r="1.3" fill="${INK}"/><circle cx="14.5" cy="11" r="1.3" fill="${INK}"/><path d="M10.5 15.500q1.5-1.5 3 0" fill="none" ${S}/>`,
   };
+  ICONS.bahasa = `<circle ${LINE} cx="12" cy="12" r="9"/><path ${LINE} d="M3 12h18M12 3c-6 5-6 13 0 18 6-5 6-13 0-18Z"/>`;
   ICONS.pamer = '<rect x="3" y="4" width="18" height="17" rx="3" fill="#ffe3a8" stroke="#25263c" stroke-width="2"/><path d="M6 17l4-5 3 3 2-2 3 4Z" fill="#2f9e8f"/><circle cx="16" cy="9" r="2" fill="#eb5260"/>';
   const icon = (name) => `<svg class="ico${name === 'tapak' ? ' tapak' : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -150,6 +154,7 @@
         const [kind, ...args] = key.split('/');
         const box = document.createElement('template');
         box.innerHTML = PAINTERS[kind](...args);
+        Lang.dom(box.content, true);
         prints.set(key, box.content);
       }
       el.replaceChildren(document.importNode(prints.get(key), true));
@@ -205,6 +210,7 @@
     el.patched = html;
     const next = document.createElement('template');
     next.innerHTML = html;
+    Lang.dom(next.content);
     patchChildren(el, next.content);
     return true;
   }
@@ -260,7 +266,7 @@
     const weather = E.weatherId(state) || '';
     if ((app.dataset.tema || '') !== weather) app.dataset.tema = weather;
     const clock = $('clock-text');
-    const time = `${fest ? E.FESTS[fest].short : theme ? SKY_NAME[weather] || E.THEMES[theme].short : `Hari ${day}`} · ${String(hour).padStart(2, '0')}.${String(minute).padStart(2, '0')}`;
+    const time = `${fest ? E.FESTS[fest].short : theme ? SKY_NAME[weather] || E.THEMES[theme].short : `Hari ${day}`} · ${String(hour).padStart(2, '0')}${Lang.on ? ':' : '.'}${String(minute).padStart(2, '0')}`;
     if (clock.textContent !== time) clock.textContent = time;
     patch($('coins'), `${icon('coin')}<div><span class="sr">Koin</span><span class="num">${fmtShort(state.coins)}</span></div>`);
     const rank = E.levelInfo(state);
@@ -565,7 +571,7 @@
   }
 
   /** Kartu panduan dan pelajaran memakai bingkai yang sama dengan perayaan, jadi tidak mungkin bertumpuk. */
-  const Kabar = window.Kabar;
+  const Kabar = Lang.on ? window.Kabar.map((k) => ({ ...k, ...k.en })) : window.Kabar;
   const plain = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const freshList = (list) => `<ul class="fresh">${list.slice(0, 5).map((x) => `<li>${icon('centang')}<span>${plain(x)}</span></li>`).join('')}</ul>`;
   /**
@@ -573,6 +579,7 @@
    * Tambahkan di atas dan naikkan NEWS di engine.js. Pemain yang melewatkan satu versi melihat semua yang belum dikenalnya.
    */
   const WHATS_NEW = [
+    [5, 'inggris', () => catSVG('turis', { mood: 'happy' }), 'Bahasa Inggris', () => 'Game ini sekarang bisa dimainkan dalam bahasa Inggris. Ganti bahasanya kapan saja di Pengaturan, atau di bagian bawah Menu.'],
     [4, 'seluncur', () => art('cover', 'gamecard', 'seluncur'), 'Minigame Kucing Seluncur', () => 'Meluncur di salju naik kardus. Geser ke kiri dan kanan untuk mengambil ikan. Kalau kamu punya Kucingku, dia yang meluncur.'],
     [3, 'teman', () => duoArt('jilat'), 'Teman untuk Kucingku', () => `Mulai Level ${E.PAL.level}, Kucingku bisa punya teman. Buat di Menu, bagian Kucingku, lalu lihat tingkah mereka berdua.`],
     [3, 'bintang', () => art('sky-card', 'rasi', 'tapak'), 'Bintang jatuh', () => 'Beberapa malam ada bintang jatuh di depan hotel. Tap, buat satu permintaan, dan tunggu pagi.'],
@@ -588,10 +595,13 @@
 
   const newsPages = () => WHATS_NEW.filter(([at]) => (state.news < E.NEWS ? at > state.news : at === E.NEWS)).slice(0, 6); // paling banyak enam halaman
 
+  /** Tombol kecil ke bahasa yang satunya, selalu ditulis dalam bahasa tujuannya. */
+  const langLink = () => `<button class="link lang-link" data-key="bahasa" data-act="lang" data-id="${Lang.on ? 'id' : 'en'}" lang="${Lang.on ? 'id' : 'en'}">${icon('bahasa')}<span>${Lang.on ? 'Bahasa Indonesia' : 'English'}</span></button>`;
+
   const CARDS = {
     sambut: () => cardHTML('sambut', catSVG('oren', { mood: 'happy' }), 'Selamat datang, Bos!',
       `<p>Kamu pemilik hotel kucing. Terima tamu, rawat mereka, lalu bangun menara sampai ${E.MAX_FLOORS} lantai.</p>`,
-      '<button class="btn" data-act="guideNext">Mulai panduan</button><button class="link" data-act="skipGuide">Lewati</button>'),
+      '<button class="btn" data-act="guideNext">Mulai panduan</button><button class="link" data-act="skipGuide">Lewati</button>' + langLink()),
     tutup: () => cardHTML('tutup', catSVG('oren', { mood: 'happy' }), 'Kamu sudah bisa!',
       `<ol class="loop">${LOOP.map(([ic, name, text]) => `<li>${icon(ic)}<b>${name}</b><span>${text}</span></li>`).join('')}</ol>
       <p><b>Tujuan berikutnya:</b> ${nextAim()}.</p><p>Bingung? Tap tanda <b>?</b> di kanan atas.</p>`,
@@ -882,7 +892,7 @@
         + branchCard()
         + quickRow()
         + `<section class="menu-part finds" data-key="finds"><h3>Koleksi</h3><div class="find-row">${finds.join('')}</div></section>`
-        + `<button class="link ver-link" data-key="versi" data-act="sheet" data-id="versi" data-arg="lain">Versi ${Kabar[0].versi}, lihat yang berubah</button>`];
+        + `<button class="link ver-link" data-key="versi" data-act="sheet" data-id="versi" data-arg="lain">Versi ${Kabar[0].versi}, lihat yang berubah</button>` + langLink()];
     },
 
     /** Semua minigame. Permainan baru cukup ditambah di GAMES (engine), halamannya memanjang sendiri. */
@@ -997,7 +1007,8 @@
     book: (id) => (BOOK[id] ? bookChapter(id) : bookList()),
 
     menu() {
-      return ['Pengaturan', `<div class="row"><div class="body"><b>Buku Panduan</b><span>Semua penjelasan, dari dasar sampai fitur lanjutan</span></div><button class="btn" data-act="book">Buka buku</button></div>
+      return ['Pengaturan', `<div class="row lang-row"><div class="body"><b>Bahasa</b></div>${segment('lang', [['id', 'Indonesia'], ['en', 'English']], Lang.on ? 'en' : 'id')}</div>
+        <div class="row"><div class="body"><b>Buku Panduan</b><span>Semua penjelasan, dari dasar sampai fitur lanjutan</span></div><button class="btn" data-act="book">Buka buku</button></div>
         <div class="row"><div class="body"><b>Musik</b><span>${state.music ? 'Lagunya ikut waktu dan tempat' : 'Sedang mati'}</span></div><button class="btn plain" data-act="music">${state.music ? 'Matikan musik' : 'Nyalakan musik'}</button></div>
         <div class="row"><div class="body"><b>Efek suara</b><span>${state.mute ? 'Sedang mati' : 'Sedang menyala'}</span></div><button class="btn plain" data-act="mute">${state.mute ? 'Nyalakan efek' : 'Matikan efek'}</button></div>
         <div class="row"><div class="body"><b>Tips saat main</b><span>${state.tips ? 'Kartu singkat saat ada hal baru' : 'Sedang mati'}</span></div><button class="btn plain" data-act="tips">${state.tips ? 'Matikan tips' : 'Nyalakan tips'}</button></div>
@@ -1131,7 +1142,7 @@
         const [title, text] = await Promise.all(['fonts/bungee.woff2', 'fonts/plus-jakarta-sans.woff2'].map(fontData));
         css = `<style>@font-face{font-family:Bungee;src:url(${title})}@font-face{font-family:'Plus Jakarta Sans';font-weight:200 800;src:url(${text})}</style>`;
       } catch (e) { /* tanpa font sendiri kartunya tetap terbaca */ }
-      const svg = Art.showcard({ place, name: hotelTitle(place), floors: state.floors, day: E.clock(state).day, happy: state.stats.happy, cats: [...new Set(guests.concat(known))].slice(0, 4), fav: fav.type, favName: fav.name })
+      const svg = Lang.svg(Art.showcard({ place, name: hotelTitle(place), floors: state.floors, day: E.clock(state).day, happy: state.stats.happy, cats: [...new Set(guests.concat(known))].slice(0, 4), fav: fav.type, favName: fav.name }))
         .replace(/<svg ([^>]*)>/, (all, rest) => `<svg width="1080" height="1350" ${rest}>${css}`);
       const img = new Image();
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -1338,7 +1349,7 @@
     }).join('')}</div>`;
   }
 
-  const starText = (n) => n.toFixed(1).replace('.', ',');
+  const starText = (n) => (Lang.on ? n.toFixed(1) : n.toFixed(1).replace('.', ','));
   const stars = (n) => `<span class="stars" role="img" aria-label="${n} dari 5 bintang">${[1, 2, 3, 4, 5].map((i) => `<i${i <= n ? ' class="on"' : ''}>★</i>`).join('')}</span>`;
   const reviewText = (r) => reviews[r.about][r.line % reviews[r.about].length];
 
@@ -1788,7 +1799,14 @@
     nextParty();
   }
 
+  /** Nama yang ditulis pemain sendiri, tidak ikut diterjemahkan. */
+  function ownWords() {
+    const own = Object.values(state.names).concat(state.pet ? state.pet.name : '', state.pal ? state.pal.name : '', sheet && sheet.draft ? sheet.draft : '');
+    return own.concat(own.map((x) => String(x || '').toUpperCase()));
+  }
+
   function render() {
+    if (Lang.on) Lang.keep(ownWords());
     spot = E.spotlight(state, { selected, pointing: Boolean(tip) });
     renderHud();
     renderMission();
@@ -2202,6 +2220,7 @@
     const node = document.createElement('div');
     node.className = 'float ' + cls;
     node.innerHTML = html;
+    Lang.dom(node); // sebelum lebarnya diukur
     $('fx').appendChild(node);
     node.style.left = Math.min(app.width - node.offsetWidth - 6, Math.max(6, r.left - app.left + r.width / 2 - node.offsetWidth / 2)) + 'px';
     node.style.top = y - app.top + 'px';
@@ -2607,7 +2626,7 @@
       if (!shareCard) { attempt({ ok: false, reason: 'Gambarnya belum siap' }, el); return; }
       play('tap');
       if (canShare()) {
-        navigator.share({ files: [shareCard.file], title: hotelTitle(state.place), text: 'Ini hotel kucingku! Main juga: https://menara-kucing.vercel.app' }).catch(() => {});
+        navigator.share({ files: [shareCard.file], title: hotelTitle(state.place), text: Lang.t('Ini hotel kucingku! Main juga: https://menara-kucing.vercel.app') }).catch(() => {});
         return;
       }
       const link = document.createElement('a');
@@ -2666,6 +2685,13 @@
     /** Dari kartu naik level langsung ke lemari baju. */
     tryWear() { hideParty(); openSheet('kucingku'); sheet.slot = 'baju'; render(); },
     updateGame() { save(); location.reload(); },
+    /** Bahasa dipasang saat halaman dimuat, jadi gantinya lewat muat ulang. Hotelnya disimpan dulu. */
+    lang(id) {
+      if (id === (Lang.on ? 'en' : 'id')) return;
+      if (!Lang.choose(id)) { toast('Browser memblokir penyimpanan, jadi pilihan bahasa tidak tersimpan'); return; }
+      save();
+      location.reload();
+    },
     playHere() { location.reload(); },
     snap(id, el) {
       const result = E.takePhoto(state);
@@ -2997,7 +3023,7 @@
     offered = true;
     // Simpanan offline sudah berisi versi baru, jadi catatannya bisa dibaca sebelum halaman dibuka ulang.
     fetch('js/kabar.js').then((r) => r.text()).then((text) => JSON.parse(text.slice(text.indexOf('= [') + 2, text.lastIndexOf(']') + 1))[0])
-      .then((kabar) => (kabar && Array.isArray(kabar.isi) ? kabar : null)).catch(() => null)
+      .then((kabar) => (kabar && Array.isArray(kabar.isi) ? { ...kabar, ...(Lang.on ? kabar.en : null) } : null)).catch(() => null)
       .then((kabar) => { parties.unshift({ kind: 'update', at: 0, kabar }); });
   }
 
