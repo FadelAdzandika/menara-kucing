@@ -446,8 +446,8 @@ function buat(redis, awalan = 'mm:') {
       const [asli, data, ikan] = await redis.banyak([['HGET', kAkun(dia), 'nama'], ['HGET', kAkun(dia), 'data'], ['HGET', kIkan(dia), aku]]);
       let d = {};
       try { d = JSON.parse(data) || {}; } catch (e) { /* digambar sebagai hotel kosong */ }
-      const kamar = (Array.isArray(d.rooms) ? d.rooms : []).slice(0, 40).filter((r) => r && typeof r === 'object').map((r) => ({ id: r.id, floor: r.floor, level: r.level, decor: r.decor, paint: r.paint, cat: r.cat && !r.cat.away ? { id: r.cat.id, type: r.cat.type, trait: r.cat.trait, name: r.cat.name } : null }));
-      return { nama: asli, dititipi: angka(ikan) === hariIni(), hotel: { level: d.level, floors: d.floors, rooms: kamar, facilities: d.facilities, names: { kota: d.names && d.names.kota }, pet: d.pet && { name: d.pet.name, look: d.pet.look } } };
+      const kamar = (Array.isArray(d.rooms) ? d.rooms : []).slice(0, 40).filter((r) => r && typeof r === 'object').map((r) => ({ id: r.id, floor: r.floor, level: r.level, decor: r.decor, paint: r.paint, doll: r.doll, cat: r.cat && !r.cat.away ? { id: r.cat.id, type: r.cat.type, trait: r.cat.trait, name: r.cat.name } : null }));
+      return { nama: asli, dititipi: angka(ikan) === hariIni(), hotel: { level: d.level, floors: d.floors, rooms: kamar, facilities: d.facilities, dolls: d.dolls, names: { kota: d.names && d.names.kota }, pet: d.pet && { name: d.pet.name, look: d.pet.look } } };
     },
     /** Titip ikan: sekali sehari untuk tiap teman. */
     async temanIkan({ token, nama }) {

@@ -2915,3 +2915,52 @@ test('Mesin Capit: boneka baru dicatat sekali dan hanya dari permainannya', () =
   assert.deepEqual(E.finishGame(s, 'capit', 1).dolls, []);
   assert.deepEqual(E.restore(JSON.stringify(E.toSave(s, 0)), 0).dolls, { tikus: 1, emas: 1 });
 });
+
+test('boneka: satu boneka satu kamar, bisa dilepas, dan simpanan rusak tidak menggandakannya', () => {
+  const s = E.newState(0);
+  s.guide = null;
+  assert.equal(E.placeDoll(s, '1A', 'tikus').ok, false, 'belum punya');
+  s.dolls.tikus = 1; s.dolls.emas = 1;
+  assert.equal(E.placeDoll(s, '9Z', 'tikus').ok, false);
+  assert.equal(E.placeDoll(s, '1A', '__proto__').ok, false);
+  assert.deepEqual(E.placeDoll(s, '1A', 'tikus'), { ok: true, on: true, moved: false });
+  assert.deepEqual(E.placeDoll(s, '1B', 'tikus'), { ok: true, on: true, moved: true });
+  assert.deepEqual(s.rooms.map((r) => r.doll), [null, 'tikus']);
+  E.placeDoll(s, '1B', 'emas');
+  assert.deepEqual(E.restore(JSON.stringify(E.toSave(s, 0)), 0).rooms.map((r) => r.doll), [null, 'emas']);
+  assert.equal(E.placeDoll(s, '1B', 'emas').on, false);
+  const bad = E.toSave(s, 0);
+  bad.rooms[0].doll = 'tikus'; bad.rooms[1].doll = 'tikus';
+  assert.deepEqual(E.restore(bad, 0).rooms.map((r) => r.doll), ['tikus', null]);
+  bad.rooms[0].doll = 'roket'; bad.rooms[1].doll = { x: 1 };
+  assert.deepEqual(E.restore(bad, 0).rooms.map((r) => r.doll), [null, null]);
+  delete bad.rooms[0].doll; delete bad.dolls;
+  assert.deepEqual(E.restore(bad, 0).rooms.map((r) => r.doll), [null, null], 'simpanan lama');
+  assert.equal(E.peekHotel({ floors: 1, rooms: [{ id: '1A', doll: 'emas' }], dolls: { emas: 1 } }, 0).rooms[0].doll, 'emas');
+});
+
+test('penjaga cabang: dibayar sekali, celengan terisi lebih cepat dan muat lebih lama', () => {
+  const s = E.newState(0);
+  s.guide = null;
+  assert.equal(E.hireGuard(s, 'pantai').ok, false, 'cabangnya belum ada');
+  while (s.floors < 5) { s.coins = 1e6; s.hearts = 1e4; assert.ok(E.buildFloor(s).ok); }
+  s.coins = 1e6;
+  assert.ok(E.visit(s, 'pantai').ok);
+  const slow = [E.jarRate(s, 'kota'), E.jarLimit(s, 'kota')];
+  assert.ok(slow[0] > 0);
+  s.coins = E.GUARD.cost.kota - 1;
+  assert.equal(E.hireGuard(s, 'kota').ok, false);
+  s.coins = E.GUARD.cost.kota;
+  assert.ok(E.hireGuard(s, 'kota').ok);
+  assert.equal(s.coins, 0);
+  assert.equal(E.hireGuard(s, 'kota').ok, false, 'tidak bisa dua kali');
+  assert.equal(E.jarRate(s, 'kota'), slow[0] * E.GUARD.rate);
+  assert.ok(Math.abs(E.jarLimit(s, 'kota') - slow[1] * 4) < 5);
+  const back = E.restore(JSON.stringify(E.toSave(s, 0)), 0);
+  assert.deepEqual(back.guards, { kota: 1 });
+  E.applyOffline(back, 6 * 3600 * 1000);
+  assert.ok(Math.abs(back.others.kota.jar - E.jarRate(back, 'kota') * 6 * 3600) < 5, 'enam jam terisi semua');
+  E.applyOffline(back, 60 * 3600 * 1000);
+  assert.equal(back.others.kota.jar, E.jarLimit(back, 'kota'));
+  assert.deepEqual(E.restore({ ...E.toSave(s, 0), guards: { kota: 0, x: 1, __proto__: { pantai: 1 } } }, 0).guards, {});
+});

@@ -120,7 +120,7 @@ test('minigame: semuanya tanpa batas, punya tiga nyawa, dan selesai karena nyawa
   Object.entries(G.RULES).forEach(([id, r]) => {
     const s = r.create({ types: TYPES, rng: E.makeRng(4) });
     assert.deepEqual([s.lives, r.status(s).left], [3, 3], id);
-    if (['menara', 'capit'].includes(id)) return; // dua ini menunggu tap, jadi tidak pernah berakhir sendiri
+    if (['menara', 'capit', 'pulang'].includes(id)) return; // tiga ini menunggu tap, jadi tidak pernah berakhir sendiri
     assert.equal(run(id, 4, () => {}).s.lives, 0, id);
   });
 });
@@ -424,7 +424,7 @@ test('hadiah: tiga permainan pertama tiap hari dibayar, rekor selalu tersimpan',
   assert.ok(Number.isSafeInteger(bad.games.best.lift));
   const old = E.toSave(s, 0);
   delete old.games;
-  assert.deepEqual(E.restore(old, 0).games.best, { menara: 0, ikan: 0, lift: 0, umpet: 0, capit: 0, cuci: 0, seluncur: 0, kandang: 0 });
+  assert.deepEqual(E.restore(old, 0).games.best, { menara: 0, ikan: 0, lift: 0, umpet: 0, capit: 0, cuci: 0, seluncur: 0, kandang: 0, pulang: 0 });
 });
 
 test('Mesin Capit: tiga kali meleset selesai, bidikan tepat selalu dapat', () => {
@@ -451,4 +451,50 @@ test('Mesin Capit: tiga kali meleset selesai, bidikan tepat selalu dapat', () =>
     for (let i = 0; i < 3; i++) { assert.equal(s.over, false); capit.release(s); jalan(s, 400); s.pile = []; }
     assert.ok(s.over && s.lives === 0);
   }
+});
+
+test('pulang: tap maju, geser menghindar, nabrak mundur, dan tempatnya berganti tanpa batas', () => {
+  const { pulang } = G.RULES;
+  const W = G.WALK;
+  const jalan = (s, t) => { for (let i = 0; i < t * 60 && !s.over; i++) pulang.step(s, 1 / 60); };
+  for (const [w, h] of [[300, 380], [300, 580], [560, 380]]) {
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = pulang.create({ types: ['oren', 'siam'], rng: E.makeRng(seed) });
+      pulang.size(s, w, h);
+      jalan(s, 30);
+      assert.deepEqual([s.row, s.lives, s.score], [0, W.lives, 0], 'baris awal aman selama apa pun');
+      pulang.move(s, -999); jalan(s, 1); assert.ok(s.x >= W.edge);
+      pulang.move(s, 9999); jalan(s, 1); assert.ok(s.x <= w - W.edge);
+      pulang.move(s, NaN); assert.ok(Number.isFinite(s.goal));
+      const places = [];
+      for (let n = 0; n < 9; n++) {
+        places.push(s.place);
+        assert.ok(s.lanes.length === 5 && s.lanes.every((l) => l.row !== W.safe));
+        assert.ok(s.fish.every((f) => f.x > 0 && f.x < w));
+        const before = s.score;
+        for (let i = 0; i < W.rows; i++) { s.safe = 9; pulang.jump(s); jalan(s, W.hop + 0.05); }
+        assert.ok(s.rest && s.score >= before + W.home);
+        const at = s.score; pulang.jump(s); pulang.move(s, 40); assert.deepEqual([s.row, s.score], [W.rows, at], 'saat merayakan, tap tidak dihitung');
+        jalan(s, W.rest + 0.05);
+        assert.equal(s.row, 0);
+        pulang.scene(s).forEach((it) => assert.ok(Number.isFinite(it.x) && Number.isFinite(it.y) && it.w > 0));
+      }
+      assert.deepEqual(places.slice(0, 5), [...W.places, W.places[0]]);
+      for (let n = W.lives - 1; n >= 0; n--) {
+        s.safe = 0; s.lives = n + 1; s.row = s.from = 1; s.hop = 0;
+        const lane = s.lanes.find((l) => l.row === 1);
+        s.x = s.goal = pulang.at(s, lane, lane.list[0]);
+        pulang.step(s, 1 / 60);
+        assert.deepEqual([s.lives, s.row], [n, 0], 'nabrak = satu nyawa dan mundur');
+        assert.equal(s.over, false, 'kagetnya ditampilkan dulu');
+        jalan(s, W.hurt + 0.05);
+      }
+      assert.equal(s.over, true);
+    }
+  }
+  const s = pulang.create({ types: ['oren'], rng: E.makeRng(3) });
+  s.safe = 9; pulang.jump(s); pulang.jump(s); pulang.jump(s); jalan(s, 1);
+  assert.equal(s.row, 2, 'tap saat melompat disimpan satu');
+  const speed = (homes) => { const x = pulang.create({ types: ['oren'], rng: E.makeRng(5) }); x.homes = homes; pulang.lay(x); return Math.max(...x.lanes.map((l) => Math.abs(l.v))); };
+  assert.ok(speed(0) < speed(8) && speed(8) < speed(40) && speed(40) < speed(400), 'makin lama makin cepat');
 });

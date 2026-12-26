@@ -748,6 +748,128 @@
     },
   };
 
+  // ---------------------------------------------------------------- Pulang ke Kandang
+
+  // Tap = maju selangkah, geser = ke kiri atau kanan. Barisnya dihitung dari bawah: 0 dan 4 aman, 7 = kandang.
+  // speed = satuan per detik, gap = jarak antarrintangan, keduanya dari awal ke panas penuh (warm = kucing yang sudah diantar), lalu merambat terus.
+  const WALK = { lives: 3, rows: 7, safe: 4, places: ['lobi', 'dapur', 'pantai', 'gunung'], warm: 14, speed: [26, 62], vary: 0.25, gap: [215, 140], tight: 118, hop: 0.15, hurt: 0.7, calm: 1.1, rest: 1.1,
+    hit: 34, slick: 31, edge: 24, home: 3, fish: 2, grab: 27, heal: 3, lean: 18,
+    movers: { lobi: ['tamu', 'troli', 'robot'], dapur: ['koki', 'hidangan', 'panci'], pantai: ['selancar', 'kepiting', 'bola'], gunung: ['ski', 'luncur', 'salju'] }, // yang bergerak
+    slicks: { lobi: 'basah', dapur: 'kuah', pantai: 'ombak', gunung: 'es' } }; // yang diam di tempat, dilewati dari samping
+  const WIDE = { tamu: 1.35, koki: 1.35, selancar: 1.35, ski: 1.35, troli: 1.26, hidangan: 1.26, kepiting: 1.26, luncur: 1.26, robot: 1.09, panci: 1.09, bola: 1.09, salju: 1.09 };
+  const pulang = {
+    tallest: 580,
+    create({ types, rng, rider }) {
+      const s = { id: 'pulang', score: 0, lives: WALK.lives, over: false, homes: 0, row: 0, from: 0, hop: 0, next: false, hurt: 0, safe: 0, rest: 0, x: FIELD.w / 2, goal: FIELD.w / 2, w: FIELD.w, h: FIELD.h, t: 0, n: 0, lanes: [], fish: [], place: WALK.places[0], type: rider || pick(types, rng), types, rng, news: [] };
+      pulang.lay(s);
+      return s;
+    },
+    /** Lapangan mengikuti bentuk layar. */
+    size(s, w, h) { const wide = w !== s.w; Object.assign(s, { w, h }); if (wide) { s.x = clamp(s.x, WALK.edge, w - WALK.edge); s.goal = s.x; pulang.lay(s); } },
+    top: (s) => Math.round(s.h * 0.19),
+    tall: (s) => (s.h - pulang.top(s)) / WALK.rows,
+    /** Letak kaki di sebuah baris. */
+    y: (s, row) => (row >= WALK.rows ? pulang.top(s) - 3 : s.h - (row + 0.13) * pulang.tall(s)),
+    /** Menyusun rintangan satu perjalanan. */
+    lay(s) {
+      const { rng } = s;
+      const heat = rise(s.homes / WALK.warm);
+      const still = s.homes ? pick([1, 2, 3, 5, 6], rng) : 3;
+      const gap = Math.max(WALK.tight, WALK.gap[0] + (WALK.gap[1] - WALK.gap[0]) * heat);
+      s.lanes = [];
+      for (let row = 1; row < WALK.rows; row++) {
+        if (row === WALK.safe) continue;
+        const slick = row === still;
+        const dir = row % 2 ? 1 : -1;
+        const n = slick ? Math.max(1, Math.round(s.w / 190)) : Math.ceil((s.w + 100) / gap);
+        const loop = slick ? s.w : n * gap;
+        const start = rng() * loop;
+        const v = slick ? 0 : dir * (WALK.speed[0] + (WALK.speed[1] - WALK.speed[0]) * heat) * (1 - WALK.vary + rng() * WALK.vary * 2);
+        s.lanes.push({ row, dir, slick, v, loop, list: Array.from({ length: n }, (_, i) => ({ id: s.n++, name: slick ? WALK.slicks[s.place] : pick(WALK.movers[s.place], rng), x: slick ? 40 + (i + 0.15 + rng() * 0.7) * (s.w - 80) / n : start + i * gap })) });
+      }
+      s.lanes.reverse(); // yang jauh digambar lebih dulu
+      s.fish = s.lanes.slice().sort(() => rng() - 0.5).slice(0, WALK.fish).map((lane) => {
+        const free = Array.from({ length: 8 }, () => WALK.edge + 10 + rng() * (s.w - WALK.edge * 2 - 20)).find((x) => !lane.slick || lane.list.every((o) => Math.abs(o.x - x) > 62));
+        return free === undefined ? null : { id: s.n++, row: lane.row, x: free, kind: 'ikan' };
+      }).filter(Boolean);
+      if (s.fish.length && s.lives < WALK.lives && s.homes % WALK.heal === 0) s.fish[0].kind = 'hati';
+    },
+    /** Letak sebuah rintangan, dengan ahead detik ke depan. Yang keluar di satu sisi masuk lagi dari sisi lain. */
+    at: (s, lane, o, ahead = 0) => (lane.slick ? o.x : (((o.x + lane.v * (s.t + ahead) + 50) % lane.loop) + lane.loop) % lane.loop - 50),
+    blocked: (s, row, x, ahead = 0, more = 0) => { const lane = s.lanes.find((l) => l.row === row); return Boolean(lane) && lane.list.some((o) => Math.abs(pulang.at(s, lane, o, ahead) - x) < (lane.slick ? WALK.slick : WALK.hit) + more); },
+    move(s, x) { if (Number.isFinite(x) && !s.rest && !s.hurt) s.goal = clamp(x, WALK.edge, s.w - WALK.edge); },
+    /** Maju selangkah. Tap saat masih melompat disimpan satu, supaya tap cepat tidak hilang. */
+    jump(s) {
+      if (s.over || !s.lives || s.rest || s.hurt || s.row >= WALK.rows) return;
+      if (s.hop) { s.next = true; return; }
+      s.from = s.row++;
+      s.hop = WALK.hop;
+      s.news.push('langkah');
+    },
+    step(s, dt) {
+      if (s.over) return;
+      s.t += dt;
+      s.safe = Math.max(0, s.safe - dt);
+      if (s.rest) {
+        s.rest = Math.max(0, s.rest - dt);
+        if (s.rest) return;
+        Object.assign(s, { row: 0, from: 0, hop: 0, next: false, x: s.w / 2, goal: s.w / 2, place: WALK.places[s.homes % WALK.places.length], type: pick(s.types, s.rng) });
+        pulang.lay(s);
+        s.news.push(s.place);
+        return;
+      }
+      if (s.hurt) {
+        s.hurt = Math.max(0, s.hurt - dt);
+        if (!s.hurt) { s.from = s.row; if (!s.lives) s.over = true; }
+        return;
+      }
+      s.x += (s.goal - s.x) * (1 - Math.exp(-dt * WALK.lean));
+      if (s.hop) {
+        s.hop = Math.max(0, s.hop - dt);
+        if (!s.hop) {
+          s.from = s.row;
+          if (s.row >= WALK.rows) { s.score += WALK.home; s.homes++; s.rest = WALK.rest; s.news.push('pulang'); return; }
+          if (s.next) { s.next = false; pulang.jump(s); }
+        }
+      }
+      const row = s.hop > WALK.hop / 2 ? s.from : s.row;
+      s.fish = s.fish.filter((f) => {
+        if (f.row !== row || Math.abs(f.x - s.x) > WALK.grab) return true;
+        if (f.kind === 'hati') s.lives = Math.min(WALK.lives, s.lives + 1); else s.score++;
+        s.news.push(f.kind);
+        return false;
+      });
+      if (s.safe || !pulang.blocked(s, row, s.x)) return;
+      s.lives--;
+      Object.assign(s, { hurt: WALK.hurt, safe: WALK.hurt + WALK.calm, from: row, row: Math.max(0, row - 1), hop: 0, next: false, goal: s.x });
+      s.news.push('tabrak');
+    },
+    status: (s) => ({ left: s.lives, place: s.place }),
+    scene(s) {
+      const tall = pulang.tall(s);
+      const top = pulang.top(s);
+      const list = [{ id: 'rumah', art: ['pulang', 'home', s.rest ? 1 : '', s.rest ? s.type : ''], w: Math.round(top * 1.12), x: s.w / 2, y: top - 3 }];
+      s.lanes.forEach((lane) => {
+        const y = pulang.y(s, lane.row);
+        lane.list.forEach((o) => { const x = pulang.at(s, lane, o); if (x > -60 && x < s.w + 60) list.push({ id: 'o' + o.id, art: ['pulang', 'obstacle', o.name, lane.dir < 0 ? 1 : ''], w: Math.round((WIDE[o.name] || 1.2) * tall), x, y: y + 1 }); });
+      });
+      s.fish.forEach((f) => list.push({ id: 'i' + f.id, art: f.kind === 'hati' ? ['toy', 'hati'] : ['pulang', 'fish'], w: Math.round(tall * 0.52), x: f.x, y: pulang.y(s, f.row) - tall * 0.12 }));
+      if (s.rest) return list;
+      const p = s.hurt ? 1 - Math.max(0, s.hurt - WALK.hurt * 0.6) / (WALK.hurt * 0.4) : s.hop ? 1 - s.hop / WALK.hop : 1;
+      const arc = s.hurt || s.hop ? Math.sin(p * Math.PI) * tall * 0.3 : 0;
+      const a = pulang.y(s, s.from);
+      return list.concat({ id: 'k' + s.homes, art: ['pulang', 'player', s.type, s.hurt ? 'kaget' : s.hop ? 'lompat' : 'diam'], w: Math.round(tall * 0.98), x: s.x, y: a + (pulang.y(s, s.row) - a) * p - arc, r: s.hurt ? Math.sin(s.hurt * 34) * 9 : 0, front: true });
+    },
+    /** Tempat terdekat untuk mulai melangkah supaya sampai ke baris aman berikutnya, kalau tiap langkah butuh pace detik. */
+    path(s, pace, more = 6) {
+      const last = s.row < WALK.safe ? WALK.safe : WALK.rows;
+      const free = (x) => { for (let row = s.row + 1, t = 0; row < last; row++, t += pace) for (let d = 0.05; d < pace + 0.1; d += 0.06) if (pulang.blocked(s, row, x, t + d, more)) return false; return true; };
+      const spots = [s.x];
+      for (let d = 12; d < s.w; d += 12) [s.x - d, s.x + d].forEach((x) => { if (x > WALK.edge && x < s.w - WALK.edge) spots.push(x); });
+      return spots.find(free);
+    },
+  };
+
   // ---------------------------------------------------------------- Contoh main untuk tutorial
 
   /**
@@ -814,6 +936,19 @@
       seluncur.move(s, m.x);
       return { x: m.x, y: m.y, down: true };
     },
+    /** Berhenti di baris aman, geser ke tempat yang kosong, lalu tap sampai baris aman berikutnya. */
+    pulang(s, m, dt) {
+      const hand = () => ({ x: clamp(s.x + 26, 0, s.w), y: Math.min(s.h - 8, pulang.y(s, s.row) + 4), down: m.wait > 0.12 || Math.abs(s.goal - s.x) > 3 });
+      if (s.rest || s.hurt || s.hop || m.wait > 0) return hand();
+      const home = s.row === 0 || s.row === WALK.safe;
+      if (home && (m.look = (m.look || 0) - dt) > 0) return hand();
+      const x = home ? pulang.path(s, 0.3) : s.x;
+      if (x === undefined) return hand();
+      if (Math.abs(x - s.x) > 3) { pulang.move(s, x); m.look = 0.35; return hand(); }
+      pulang.jump(s);
+      m.wait = 0.3;
+      return hand();
+    },
   };
   /** Contoh main yang berulang sendiri. types dan rng sama seperti create. */
   function demo(id, options) {
@@ -829,6 +964,6 @@
     return { step: d.step, now: () => d.s, point: () => d.hand };
   }
 
-  const RULES = { menara, ikan, lift, umpet, cuci, seluncur, kandang, capit };
-  return { FIELD, RULES, STACK, FISH, LIFT, TELLS, HIDE, WASH, SLIDE, HOME, CLAW, DOLLS, demo };
+  const RULES = { menara, ikan, lift, umpet, cuci, seluncur, kandang, capit, pulang };
+  return { FIELD, RULES, STACK, FISH, LIFT, TELLS, HIDE, WASH, SLIDE, HOME, CLAW, WALK, DOLLS, demo };
 });

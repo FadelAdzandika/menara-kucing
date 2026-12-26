@@ -1471,6 +1471,58 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
   #party .burst > .view { height: 84px; }
   #party .burst > .loot { width: 82px; height: 82px; }
 }
+/* ---------- Studio foto ---------- */
+.foto-bingkai { position: relative; flex: none; aspect-ratio: 360 / 246; max-height: 24vh; margin: 0 auto; overflow: hidden; border: 3px solid var(--tinta); border-radius: 14px; background: #f9d789; }
+.foto-bingkai > span, .studio-pic > span { position: absolute; inset: 0; }
+.foto-bingkai svg, .studio-pic svg { display: block; width: 100%; height: 100%; }
+.sheet-body .foto-judul { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 12px 0 6px; }
+.foto-judul small { font-size: 13px; font-weight: 700; color: var(--tinta-lembut); text-align: right; }
+.foto-baris { display: flex; gap: 6px; margin: 0 -12px; padding: 0 12px 3px; overflow-x: auto; scrollbar-width: none; }
+.foto-baris::-webkit-scrollbar { display: none; }
+.foto-baris .tile { flex: 1 0 74px; justify-content: center; padding: 5px 4px; }
+.foto-baris .tile b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.foto-baris .tile.on, .boneka-pilih .tile.on { border-color: var(--tosca); background: var(--tosca-pucat); box-shadow: inset 0 0 0 1px var(--tosca); }
+.foto-baris .cat { width: 44px; height: 44px; }
+.foto-baris .ajak { flex: 2 0 130px; border-style: dashed; }
+.foto-baris.latar .tile { flex-basis: 48px; padding: 3px; }
+.foto-baris.latar .latar { display: block; width: 100%; height: 46px; overflow: hidden; border-radius: 8px; }
+.foto-baris.latar svg { display: block; width: auto; height: 100%; aspect-ratio: 360 / 246; margin-left: 50%; transform: translateX(-50%); }
+.foto-baris.pose .tile { flex-basis: 70px; padding: 3px 1px; overflow: hidden; }
+.foto-baris .duo { display: block; width: 100%; max-width: 104px; }
+.foto-baris .duo svg { display: block; width: 100%; height: auto; }
+.foto-kaki { position: sticky; bottom: -18px; z-index: 2; margin: 8px -12px -18px; padding: 10px 12px 18px; background: linear-gradient(#f3faf600, #f3faf6 12px); }
+.foto-kaki .btn, .actions .btn:has(> .ico) { flex-direction: row; gap: 8px; }
+.foto-kaki .btn { width: 100%; min-height: 50px; font: 400 18px/1 var(--display); }
+.foto-hasil { display: grid; place-items: center; min-height: 300px; margin: 0 0 14px; padding: 26px 18px; border-radius: 14px; background: radial-gradient(circle, #fff2ae, #ffce60 75%); overflow: hidden; }
+.foto-hasil img { display: block; width: auto; max-width: 100%; max-height: 46vh; border-radius: 8px; transform: rotate(-3deg); box-shadow: 0 6px 0 #9b582c55; }
+.foto-lagi { width: 100%; margin-top: 10px; }
+.studio-pic { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; border-radius: 10px; }
+.studio-pic .latar svg { width: 150%; margin-left: -25%; }
+.burst > .foto-cover { width: 150px; }
+@media (max-height: 500px) { .foto-hasil { min-height: 0; padding: 12px; } .foto-hasil img { max-height: 60vh; } .foto-bingkai { max-height: 50vh; } }
+/* ---------- Boneka di kamar ---------- */
+.boneka-kamar { position: absolute; right: 3%; bottom: 8%; width: 29%; pointer-events: none; }
+.boneka-kamar svg, .boneka-pic svg { display: block; width: 100%; height: auto; }
+.geser .boneka-kamar { right: auto; left: 3%; }
+.boneka-pic { display: block; width: 48px; height: 48px; margin: 0 auto; }
+.boneka-pic svg { height: 100%; }
+.boneka-lihat { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; gap: 12px; margin-bottom: 8px; }
+.boneka-lihat .mini { width: 140px; aspect-ratio: 150 / 120; }
+.boneka-lihat p { margin: 0; }
+.boneka-lihat p b, .boneka-lihat p span { display: block; }
+.boneka-lihat p span { margin-top: 3px; font-size: 13px; color: var(--tinta-lembut); }
+.boneka-pilih { display: flex; gap: 7px; margin: 0 -12px; padding: 0 12px 4px; overflow-x: auto; scrollbar-width: none; }
+.boneka-pilih::-webkit-scrollbar { display: none; }
+.boneka-pilih .tile { flex: 0 0 82px; gap: 2px; padding: 6px 3px; font-size: 12px; }
+.boneka-pilih .tile small { font-size: 12px; color: var(--tinta-lembut); }
+.boneka-no .boneka-pic { width: 36px; height: 36px; }
+/* ---------- Penjaga cabang ---------- */
+.branch .jaga { display: flex; align-items: center; gap: 10px; margin: 0 12px 12px; padding: 8px 10px; border-radius: 12px; background: #eef7f3; font-size: 13px; line-height: 1.3; }
+.branch .jaga.ada { background: var(--tosca-pucat); }
+.branch .jaga .cat { flex: none; width: 40px; height: 40px; }
+.branch .jaga > span:not(.cat) { flex: 1; min-width: 0; }
+.branch .jaga b { display: block; font-size: 14px; }
+.branch .jaga .btn { flex: none; max-width: 46%; }
 /* ---------- Komik hotel ---------- */
 #sheet.baca { inset: 0; max-height: none; z-index: 26; background: #fff6df; padding: 0 0 env(safe-area-inset-bottom); }
 #sheet.baca .awning, #sheet.baca .paused { display: none; }
@@ -1662,6 +1714,10 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .foto-besar svg { display: block; width: 100%; height: auto; }
 @media (orientation: landscape) and (max-height: 500px) { #party .burst > .foto-besar { width: 118px; } }
 /* ---------- Mesin Capit ---------- */
+.play-pulang { --cover: #71d6c6; --paper: #e3f6ef; }
+#game[data-game="pulang"] { --cover: #71d6c6; --paper: #e3f6ef; }
+#game[data-game="pulang"] .g-back { box-shadow: none; }
+#game[data-game="pulang"] .g-back svg { overflow: hidden; }
 .play-capit { --cover: #ffb3d1; --paper: #ffe9f2; }
 #game[data-game="capit"] { --cover: #ffb3d1; --paper: #ffe9f2; }
 #game[data-game="capit"] .g-back { box-shadow: none; }
@@ -1984,6 +2040,8 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 <script src="js/art.js"></script>
 <script src="js/capit.js"></script>
 <script src="js/komik.js"></script>
+<script src="js/pulang.js"></script>
+<script src="js/studio.js"></script>
 <script>muat(0.55)</script>
 <script src="js/kabar.js"></script>
 <script src="js/music.js"></script>

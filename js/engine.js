@@ -143,7 +143,7 @@
     { id: 'kecil', name: 'Hotel Mungil' },
   ];
 
-  const NEWS = 9; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
+  const NEWS = 10; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
 
   // Pelangi: muncul saat hujan reda, sekali tiap Hari Hujan. Di gunung yang turun salju, jadi tidak ada pelangi.
   const RAINBOW = { from: 14, to: 18.5, hearts: 2, coins: 1 }; // jam, dan coins = kali bayaran rata-rata
@@ -195,6 +195,7 @@
     { id: 'seluncur', name: 'Kucing Seluncur', how: 'Meluncur sejauh mungkin, ambil ikannya', unit: 'poin', target: 100 },
     { id: 'kandang', name: 'Kucing Sekandang', how: 'Kumpulkan kucing yang sama', unit: 'poin', target: 24 },
     { id: 'capit', name: 'Mesin Capit', how: 'Jepit boneka pakai capit kaki kucing', unit: 'poin', target: 20 },
+    { id: 'pulang', name: 'Pulang ke Kandang', how: 'Antar kucing pulang, hindari rintangan', unit: 'poin', target: 30 },
   ];
   const DOLLS = [ // boneka Mesin Capit; id sama dengan DOLLS di games.js
     { id: 'sarden', name: 'Ikan sarden' }, { id: 'tikus', name: 'Tikus kain' }, { id: 'onigiri', name: 'Onigiri kucing' }, { id: 'benang', name: 'Bola benang' },
@@ -427,6 +428,8 @@
     gunung: { name: 'Cabang Gunung', from: 5, after: { id: 'pantai', floors: 3 }, hearts: 900, cost: 60000, floors: SNOW_FLOORS, factor: [0, 7, 9, 11], cats: SNOW_CATS, finds: SNOW_FINDS, save: 'snow' },
   };
   const BRANCH_IDS = Object.keys(BRANCHES);
+  /** Penjaga cabang: dibayar sekali tiap hotel. Selama hotel itu ditinggal, celengannya terisi rate kali lebih cepat dan muat sampai cap detik. */
+  const GUARD = { rate: 2, cap: 8 * 3600, cost: { kota: 40000, pantai: 30000, gunung: 60000 } };
   const PLACE_IDS = ['kota', ...BRANCH_IDS];
 
   // slow = pengurangan laju turunnya kebutuhan, per level
@@ -563,6 +566,7 @@
     cat: null,
     decor: { lantai: null, dinding: null, pojok: null },
     paint: null, // null = warna asli lantainya
+    doll: null, // boneka Mesin Capit yang dipajang
   });
 
   function newState(now) {
@@ -609,6 +613,7 @@
       tos: [], // [nama teman, hari] tos terakhir dari teman yang hatinya sudah diambil
       tosDay: 0, // hari terakhir menyapa kucing teman yang mampir
       dolls: {}, // boneka Mesin Capit yang sudah didapat
+      guards: {}, // hotel yang sudah punya penjaga cabang
       comics: {}, // bab komik yang sudah dibaca
       giftWear: {}, // baju yang didapat dari surat
       tripDay: 0, // hari liburan terakhir
@@ -1202,6 +1207,18 @@
     }
     room.decor[d.slot] = id;
     return { ok: true, bought: status === 'shop' };
+  }
+
+  /** Boneka hanya hiasan dan tiap boneka cuma satu: dipajang di kamar lain berarti pindah ke sana. Boneka yang sama = dilepas. */
+  function placeDoll(s, roomId, id) {
+    const room = getRoom(s, roomId);
+    if (!room) return fail('Kamar tidak ditemukan');
+    if (!Object.hasOwn(s.dolls, id)) return fail('Bonekanya belum kamu punya');
+    const off = room.doll === id;
+    const from = allRooms(s).find((r) => r.doll === id && r !== room) || null;
+    if (from) from.doll = null;
+    room.doll = off ? null : id;
+    return { ok: true, on: !off, moved: Boolean(from) };
   }
 
   function removeDecor(s, roomId, slot) {
@@ -2448,7 +2465,7 @@
   /** Hotel teman untuk dilihat saja. Isinya dari server, jadi dibersihkan seperti simpanan. */
   function peekHotel(data, now) {
     const d = obj(data);
-    try { return restore(JSON.stringify({ ...toSave(newState(now), now), level: d.level, floors: d.floors, rooms: d.rooms, facilities: d.facilities, names: obj(d.names), pet: d.pet, queue: [], guide: null }), now); } catch (e) { return null; }
+    try { return restore(JSON.stringify({ ...toSave(newState(now), now), level: d.level, floors: d.floors, rooms: d.rooms, facilities: d.facilities, names: obj(d.names), pet: d.pet, dolls: obj(d.dolls), queue: [], guide: null }), now); } catch (e) { return null; }
   }
 
   // ---------------------------------------------------------------- Stempel harian
@@ -2670,12 +2687,23 @@
   const HOTEL_KEYS = ['floors', 'rooms', 'facilities', 'queue', 'nextGuest'];
   const hotelOf = (s) => Object.fromEntries(HOTEL_KEYS.map((k) => [k, s[k]]));
   const newBranch = (id) => ({ floors: 1, rooms: [makeRoom(1, 0, id), makeRoom(1, 1, id)], facilities: { dapur: 0, salon: 0, mainan: 0, klinik: 0 }, queue: [], nextGuest: 1.5, jar: 0 });
-  const jarLimit = (s, place) => (s.others[place] ? Math.floor(roomRate(s, s.others[place].rooms) * OFFLINE_CAP) : 0);
+  /** Isi celengan per detik di hotel yang sedang ditinggal. */
+  const jarRate = (s, place) => (s.others[place] ? roomRate(s, s.others[place].rooms) * (s.guards[place] ? GUARD.rate : 1) : 0);
+  const jarLimit = (s, place) => Math.floor(jarRate(s, place) * (s.guards[place] ? GUARD.cap : OFFLINE_CAP));
   const fillJars = (s, seconds) => Object.keys(s.others).forEach((place) => {
     const h = s.others[place];
-    h.jar = Math.min(jarLimit(s, place), h.jar + seconds * roomRate(s, h.rooms));
+    h.jar = Math.min(jarLimit(s, place), h.jar + seconds * jarRate(s, place));
   });
   const jarTotal = (s) => resting(s).reduce((n, h) => n + Math.floor(h.jar), 0);
+
+  function hireGuard(s, place) {
+    if (!owns(s, place) || !Object.hasOwn(GUARD.cost, place)) return fail('Cabangnya belum dibuka');
+    if (s.guards[place]) return fail('Sudah ada penjaganya');
+    const paid = spend(s, GUARD.cost[place]);
+    if (!paid.ok) return paid;
+    s.guards[place] = 1;
+    return { ok: true, place };
+  }
 
   /** Mengambil isi celengan satu hotel yang sedang ditinggal. Sisa pecahannya tetap di dalam. */
   function emptyJar(s, place) {
@@ -2799,7 +2827,7 @@
     const coins = Math.floor(seconds * offlineRate(s));
     s.lastSeen = now;
     const before = jarTotal(s);
-    fillJars(s, seconds);
+    fillJars(s, Math.min(away, GUARD.cap)); // yang tanpa penjaga tetap berhenti di batas celengannya
     addCoins(s, coins);
     return { away, seconds, coins, jar: jarTotal(s) - before, capped: away > OFFLINE_CAP };
   }
@@ -2973,6 +3001,9 @@
     const box = obj(data.box);
     s.box = { day: Math.min(shiftDay(s), int(box.day, 0, 1e12, 0)), n: int(box.n, 0, 1e9, 0), dry: int(box.dry, 0, BOX.dry, 0) };
 
+    const shown = new Set(); // boneka yang sudah punya tempat
+    const guards = obj(data.guards);
+    Object.keys(GUARD.cost).forEach((id) => { if (Object.hasOwn(guards, id) && guards[id]) s.guards[id] = 1; });
     const readRooms = (list, floors, place) => Array.from({ length: floors * 2 }, (_, i) => {
         const room = makeRoom(Math.floor(i / 2) + 1, i % 2, place);
         const saved = obj((Array.isArray(list) ? list : []).map(obj).find((r) => r.id === room.id));
@@ -2986,6 +3017,7 @@
           if (d && d.slot === slot && s.owned.includes(d.id)) room.decor[slot] = d.id;
         });
         room.paint = s.paints.includes(saved.paint) ? saved.paint : null;
+        if (Object.hasOwn(obj(data.dolls), saved.doll) && DOLLS.some((d) => d.id === saved.doll) && !shown.has(saved.doll)) { room.doll = saved.doll; shown.add(saved.doll); }
         return room;
     });
     const readQueue = (list) => (Array.isArray(list) ? list : []).slice(0, MAX_QUEUE).map((raw2) => {
@@ -3174,7 +3206,7 @@
     ROOM_FLOOR_FACTOR, MOODS, EVENT_HEARTS, INSPECT, VIRAL_SPEED, LESSONS, TIP_GAP,
     MAX_REGULARS, REGULAR, BONDS, SEASONS, SEASON_DAYS, seasonOn, seasonId, SNAP, MOMENTS, takePhoto, NAP, NAPS, tuckIn, NEIGHBOR, neighborHome, giftReady, greetNeighbor, GAME, GAMES, gameNew, gamesPaid, finishGame, FEST, FESTS, festId, festOffer, throwFest, DRAMA, DRAMAS, readDrama, endDrama, TRIP, PLACES, POSTCARDS, openMail, STICKERS, ORNAMENTS, stickerCount, ornaments, REVIEW, REVIEW_TOPICS, rating, THEMES, THEME_FLOOR, themeOn, themeId, morning, greet, shiftDay, SECRET, SECRETS, isHidden, nextSecret, secretFriends, friendOf, DECOR, DECOR_FLOOR, DECOR_MOOD, LIKE_MOOD, SLOTS, SLOT_IDS, MISSION_SET,
     getDecor, regularOf, roomDecor, bondOf, regularChance, releaseRegular, whereIs, guestPay,
-    likedDecor, decorMood, decorOpen, decorStatus, placeDecor, removeDecor, PAINTS, getPaint, paintStatus, paintRoom, BOX, BOX_ONLY, boxReady, boxPool, openBox,
+    likedDecor, decorMood, decorOpen, decorStatus, placeDecor, removeDecor, placeDoll, allRooms, GUARD, hireGuard, jarRate, PAINTS, getPaint, paintStatus, paintRoom, BOX, BOX_ONLY, boxReady, boxPool, openBox,
     makeRng, newState, tick, catType, catRank, getRoom, isHome, albumCount, unlockedCats, nextCat, missionAt,
     basePay, moodMultiplier, payout, heartsFor, moodFace, isViral, barbarNextDoor, decayRate, moodIssues, moodTarget,
     urgentNeed, averageClean, eventUnit, moodCause, nextGoal, roomIssue, rankRooms, nextVacancy,

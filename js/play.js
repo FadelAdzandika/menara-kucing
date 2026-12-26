@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const { FIELD, RULES, demo } = window.Games;
-  const HINT = { menara: 'Tap untuk menjatuhkan kucing', ikan: 'Geser mangkuk ke kiri dan kanan', lift: 'Satu mukanya beda. Tap pelakunya!', umpet: 'Ada ekor atau telinga? Tap!', cuci: 'Gosok, bilas, lalu lap sampai kering', seluncur: 'Geser kucingnya, ambil ikannya', kandang: 'Tap satu kandang, lalu tap kandang tujuannya', capit: 'Geser untuk membidik, lepas untuk menjepit' };
+  const HINT = { menara: 'Tap untuk menjatuhkan kucing', ikan: 'Geser mangkuk ke kiri dan kanan', lift: 'Satu mukanya beda. Tap pelakunya!', umpet: 'Ada ekor atau telinga? Tap!', cuci: 'Gosok, bilas, lalu lap sampai kering', seluncur: 'Geser kucingnya, ambil ikannya', kandang: 'Tap satu kandang, lalu tap kandang tujuannya', capit: 'Geser untuk membidik, lepas untuk menjepit', pulang: 'Tap untuk maju, geser ke kiri atau kanan' };
   /** Tutorial tiga langkah, tampil bersama contoh main saat permainan pertama kali dibuka. */
   const TUTOR = {
     menara: ['Tap saat kucing pas di atas menara', 'Kalau goyang, seimbangkan sebelum roboh!', 'Meleset atau roboh tiga kali, permainan selesai'],
@@ -12,10 +12,11 @@
     seluncur: ['Geser ke kiri dan kanan', 'Ambil ikan, lewati tanjakan untuk terbang', 'Tiga kali kena gundukan, permainan selesai'],
     kandang: ['Tap satu kandang, lalu tap kandang tujuannya', 'Kucing di ujung hanya mau ke teman sejenis atau kandang kosong', 'Empat yang sama jadi sekandang. Waktunya penuh lagi tiap level'],
     capit: ['Geser capitnya ke atas boneka', 'Lepas jarimu, capitnya turun dan menjepit', 'Tiga kali meleset, permainan selesai'],
+    pulang: ['Tap layarnya, kucing maju selangkah', 'Geser ke kiri atau kanan untuk menghindar', 'Antar sampai kandang. Tiga kali nabrak, permainan selesai'],
     cuci: ['Gosok lumpurnya pakai spons', 'Bilas busanya pakai air', 'Lap pakai handuk sampai kinclong, sebelum waktunya habis'],
   };
-  const SAY = { dapat: 'Dapat!', langka: 'Kucing emas! +3', pas: 'Pas!', luput: 'Meleset!', emas: '+3', ikan: '+1', sandal: 'Sandal Pak Kumis!', bom: 'Duar!', koin: 'Koin!', kena: 'Ketahuan!', salah: 'Bukan aku!', telat: 'Telat!', waktu: 'Waktunya habis!', cepat: 'Cepat, hampir habis!', ketemu: 'Ketemu!', kosong: 'Kosong!', bersih: 'Kinclong!', air: 'Bilas!', lap: 'Keringkan!', goyang: 'Awas, goyang!', roboh: 'Yah, roboh!', lompat: 'Wuuus!', gubrak: 'Gedubrak!', hati: 'Nyawa bertambah!', pagi: 'Lereng Pagi!', senja: 'Hutan Senja!', malam: 'Desa Malam!', gua: 'Gua Es!', permen: 'Negeri Permen!', sekandang: 'Sekandang!', beda: 'Ujungnya beda kucing!', sesak: 'Kandangnya penuh!', mentok: 'Belum bisa pindah!', bantuan: 'Buntu! 1 hati, 1 kandang', penuh: 'Yah, buntu!', kamar: 'Naik level!' };
-  const SOUND = { turun: 'tap', jepit: 'buy', dapat: 'coin', langka: 'build', pas: 'buy', hap: 'tap', luput: 'no', ikan: 'tap', emas: 'coin', sandal: 'no', bom: 'no', koin: 'coin', kena: 'coin', salah: 'no', telat: 'no', waktu: 'no', cepat: 'no', ketemu: 'coin', kosong: 'tap', busa: 'tap', bilas: 'care', bersih: 'coin', air: 'buy', lap: 'buy', goyang: 'no', roboh: 'no', lompat: 'buy', gubrak: 'no', hati: 'coin', pagi: 'build', senja: 'build', malam: 'build', gua: 'build', permen: 'build', pilih: 'tap', beda: 'no', sesak: 'no', mentok: 'no', taruh: 'tap', pindah: 'tap', sekandang: 'coin', bantuan: 'no', penuh: 'no', kamar: 'build' };
+  const SAY = { dapat: 'Dapat!', langka: 'Kucing emas! +3', pas: 'Pas!', luput: 'Meleset!', emas: '+3', ikan: '+1', sandal: 'Sandal Pak Kumis!', bom: 'Duar!', koin: 'Koin!', kena: 'Ketahuan!', salah: 'Bukan aku!', telat: 'Telat!', waktu: 'Waktunya habis!', cepat: 'Cepat, hampir habis!', ketemu: 'Ketemu!', kosong: 'Kosong!', bersih: 'Kinclong!', air: 'Bilas!', lap: 'Keringkan!', goyang: 'Awas, goyang!', roboh: 'Yah, roboh!', lompat: 'Wuuus!', gubrak: 'Gedubrak!', hati: 'Nyawa bertambah!', pagi: 'Lereng Pagi!', senja: 'Hutan Senja!', malam: 'Desa Malam!', gua: 'Gua Es!', permen: 'Negeri Permen!', sekandang: 'Sekandang!', beda: 'Ujungnya beda kucing!', sesak: 'Kandangnya penuh!', mentok: 'Belum bisa pindah!', bantuan: 'Buntu! 1 hati, 1 kandang', penuh: 'Yah, buntu!', kamar: 'Naik level!', pulang: 'Sampai rumah! +3', tabrak: 'Aduh, nabrak!', lobi: 'Lobi hotel!', dapur: 'Dapur!', pantai: 'Pantai!', gunung: 'Gunung salju!' };
+  const SOUND = { turun: 'tap', jepit: 'buy', dapat: 'coin', langka: 'build', pas: 'buy', hap: 'tap', luput: 'no', ikan: 'tap', emas: 'coin', sandal: 'no', bom: 'no', koin: 'coin', kena: 'coin', salah: 'no', telat: 'no', waktu: 'no', cepat: 'no', ketemu: 'coin', kosong: 'tap', busa: 'tap', bilas: 'care', bersih: 'coin', air: 'buy', lap: 'buy', goyang: 'no', roboh: 'no', lompat: 'buy', gubrak: 'no', hati: 'coin', pagi: 'build', senja: 'build', malam: 'build', gua: 'build', permen: 'build', pilih: 'tap', beda: 'no', sesak: 'no', mentok: 'no', taruh: 'tap', pindah: 'tap', sekandang: 'coin', bantuan: 'no', penuh: 'no', kamar: 'build', langkah: 'tap', pulang: 'coin', tabrak: 'no', lobi: 'build', dapur: 'build', pantai: 'build', gunung: 'build' };
   let now = null; // permainan yang sedang tampil
 
   const readyHTML = ({ id, paint, icon }) => `<div class="g-ready"><span class="art" aria-hidden="true">${paint('gamecard', id)}</span><b>${HINT[id]}</b><span class="g-go btn">Tap untuk mulai</span><button class="link" data-g="how">${icon('buku')} Cara main</button></div>`;
@@ -76,18 +77,21 @@
     let { w, h } = FIELD;
     if (now.rules.size && area.width && area.height) { // lapangannya sendiri yang menyesuaikan, jadi layar tinggi tidak menyisakan ruang kosong
       const tall = area.height / area.width;
-      if (tall > h / w) h = Math.min(500, Math.round(w * tall)); else w = Math.min(560, Math.round(h / tall));
+      if (tall > h / w) h = Math.min(now.rules.tallest || 500, Math.round(w * tall)); else w = Math.min(560, Math.round(h / tall));
       if (now.w !== w || now.h !== h) {
         Object.assign(now, { w, h });
         now.rules.size(now.s, w, h);
         now.field.style.width = w + 'px';
         now.field.style.height = h + 'px';
-        now.box.querySelector('.g-field > .g-back').innerHTML = now.paint('scenery', now.id, w + 'x' + h);
+        now.box.querySelector('.g-field > .g-back').innerHTML = backdrop();
       }
     }
     now.scale = Math.min(area.width / w, area.height / h) * (now.rules.size ? 0.97 : 1);
     now.field.style.transform = `translate(-50%, -50%) scale(${now.scale})`;
   }
+
+  /** Latar: tempatnya berganti di beberapa permainan, ukurannya di permainan yang mengikuti bentuk layar. */
+  const backdrop = () => now.paint('scenery', now.id, ...(now.rules.size && now.w ? [now.w + 'x' + now.h, now.place] : [now.place]));
 
   /** Kalau ada yang gagal di tengah permainan, kembali ke menu; layar yang macet tidak bisa ditutup pemain. */
   function loop(time) {
@@ -174,11 +178,11 @@
     if (now.place === place) return;
     const first = now.place === undefined;
     now.place = place;
-    if (first && place === 'pagi') return;
+    if (first && (place === 'pagi' || place === 'lobi')) return;
     const back = now.box.querySelector('.g-field > .g-back');
     const next = document.createElement('div');
     next.className = 'g-back';
-    next.innerHTML = now.paint('scenery', now.id, place);
+    next.innerHTML = backdrop();
     back.after(next);
     if (first || !next.animate) { back.remove(); return; }
     next.animate([{ opacity: 0 }, { opacity: 1 }], 900).onfinish = () => back.remove();
@@ -199,7 +203,7 @@
     if (st.place) {
       travel(st.place);
       const far = now.box.querySelector('.g-round');
-      if (now.far !== st.far) { now.far = st.far; far.hidden = false; far.textContent = `${st.far} m`; }
+      if (st.far !== undefined && now.far !== st.far) { now.far = st.far; far.hidden = false; far.textContent = `${st.far} m`; }
     }
     if (st.tag) {
       const room = now.box.querySelector('.g-round');
@@ -231,6 +235,7 @@
     const { s, rules } = now;
     if (now.waiting) { go(); if (rules.rub) rules.rub(s, ...toField(event), true); }
     else if (rules.rub) rules.rub(s, ...toField(event), true);
+    else if (rules.jump) { const [x, y] = toField(event); now.drag = { x, y, from: s.x, moved: false }; now.hold = true; } // tap atau geseran baru ketahuan setelah jarinya bergerak
     else if (rules.move) { rules.move(s, toField(event)[0]); now.hold = true; }
     else if (rules.tap) rules.tap(s);
     else {
@@ -242,6 +247,13 @@
   function slide(event) {
     if (!now || now.done || now.waiting) return;
     if (now.rules.rub) now.rules.rub(now.s, ...toField(event));
+    else if (now.rules.jump) {
+      const d = now.drag;
+      if (!d) return;
+      const [x, y] = toField(event);
+      if (!d.moved && Math.abs(x - d.x) > 8 && Math.abs(x - d.x) > Math.abs(y - d.y)) d.moved = true;
+      if (d.moved) now.rules.move(now.s, d.from + (x - d.x) * 1.2);
+    }
     else if (now.rules.move) now.rules.move(now.s, toField(event)[0]);
   }
 
@@ -249,6 +261,9 @@
   function letGo(event) {
     if (!now || !now.hold) return;
     now.hold = false;
+    const d = now.drag;
+    now.drag = null;
+    if (d && !d.moved && event.type === 'pointerup' && !now.done && !now.waiting) now.rules.jump(now.s);
     if (event.type === 'pointerup' && now.rules.release && !now.done && !now.waiting) now.rules.release(now.s);
   }
 
@@ -283,6 +298,7 @@
     const side = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (side) { now.keys = down ? side : now.keys === side ? 0 : now.keys; event.preventDefault(); }
     const rise = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+    if (now.rules.jump && down && !event.repeat && (rise === -1 || ((event.key === ' ' || event.key === 'Enter') && event.target === now.field))) { now.rules.jump(now.s); event.preventDefault(); return; }
     if (rise) { now.keysY = down ? rise : now.keysY === rise ? 0 : now.keysY; event.preventDefault(); }
     if (![' ', 'Enter'].includes(event.key) || !down || event.repeat) return;
     const picked = event.target.closest('[data-pick]');
