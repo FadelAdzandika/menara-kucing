@@ -900,16 +900,14 @@
 
     hias: (id) => decorSheet(id),
 
-    /** Semua yang tidak punya tab sendiri: yang dimainkan tiap hari di atas, koleksi di bawah. */
+    /** Semua yang tidak punya tab sendiri: minigame, cabang, petak harian, lalu akun dan versi. */
     lain() {
       const left = E.gamesPaid(state);
       const peek = E.GAMES.slice(-4).map((g) => `<i class="play-${g.id}">${art('gamecard', 'gamecard', g.id)}</i>`).join('');
       const arcade = `<button class="arcade" data-key="mini" data-act="sheet" data-id="mini"><span class="peek" aria-hidden="true">${peek}</span><b>Minigame</b><small>${left ? `${E.GAMES.length} permainan, ${left} kali berhadiah` : `${E.GAMES.length} permainan, kejar rekormu`}</small>${icon('kanan')}</button>`;
-      const finds = COLLECTION.filter(([id]) => !ALBUM[id].open || ALBUM[id].open()).map(([id, name]) => `<button class="find" data-key="${id}" data-act="koleksi" data-id="${id}"><span class="art">${ALBUM[id].art()}</span><b>${name}</b><small>${shortCount(id)}</small></button>`);
       return ['Menu', `<section class="menu-part games" data-key="games">${arcade}</section>`
         + branchCard()
         + quickRow()
-        + `<section class="menu-part finds" data-key="finds"><h3>Koleksi</h3><div class="find-row">${finds.join('')}</div></section>`
         + menuFoot()];
     },
 
@@ -1114,12 +1112,6 @@
     return `<div class="row"><div class="body"><b>Akun</b><span>${isi ? `Masuk sebagai <i class="own">${isi.nama}</i>` : 'Supaya hotelmu tidak hilang dan bisa dibuka di perangkat lain'}</span></div><button class="btn${isi ? ' plain' : ''}" data-act="akun">${isi ? 'Buka akun' : 'Buat akun'}</button></div>`;
   };
   const TO_MENU = { act: 'sheet', id: 'lain', label: 'Kembali ke Menu' };
-  const COLLECTION = [['langganan', 'Langganan'], ['stiker', 'Stiker'], ['foto', 'Foto'], ['pos', 'Kartu pos'], ['drama', 'Drama'], ['tamu', 'Buku tamu'], ['pantai', 'Pantai'], ['gunung', 'Gunung']];
-  /** Ringkasan pendek untuk petak: "3 dari 12 tamat" menjadi "3/12". */
-  function shortCount(id) {
-    if (id === 'tamu') return state.rating.count ? `${starText(E.rating(state))} bintang` : 'Belum ada';
-    return ALBUM[id].count().replace(/^(\d+) dari (\d+).*$/, '$1/$2');
-  }
   const placeName = (place, home) => ownName(place) || (E.BRANCHES[place] ? E.BRANCHES[place].name : home);
   const hotelName = (place) => placeName(place, 'Hotel Kota');
   const hotelTitle = (place) => placeName(place, 'Menara Meong');
@@ -1142,24 +1134,24 @@
     const text = goal ? branchNext(next) : jar ? `Celengan ${fmt(jar)} koin` : 'Pindah hotel';
     return `<section class="menu-part" data-key="cabang"><button class="big-card go-branch${branchNew() ? ' ready' : ''}" data-act="sheet" data-id="cabang">${branchArt(to)}<b>${goal || away.length < 2 ? hotelName(to) : 'Hotelmu yang lain'}</b><small>${text}</small>${icon('kanan')}</button></section>`;
   }
-  /** Petak hotelmu: stempel harian, kotak harian, hias kamar, kucingku, dan kartu pamer. */
+  /** Petak hotelmu, tiga sebaris. Kuning hanya untuk yang bisa diambil sekarang. */
   function quickRow() {
-    const tile = (id, pic, name, cls = '', act = `data-act="sheet" data-id="${id}"`) => `<button class="quick${cls}" data-key="${id}" ${act}><span class="art">${pic}</span><b>${name}</b></button>`;
-    const ready = E.boxReady(state);
+    const tile = (id, pic, name, small, ready = false, act = `data-act="sheet" data-id="${id}"`) => `<button class="quick${ready ? ' ready' : ''}" data-key="${id}" ${act}><span class="art">${pic}</span><b>${name}</b><small>${small}</small></button>`;
+    const box = E.boxReady(state);
     const first = state.rooms[0];
     const stamp = stampNow();
     const card = E.stampCard(state, today());
-    const tiles = (E.stampOpen(state) ? [
-      tile('stempel', art('cap', 'stamp', stamp ? card.filled + 1 : card.filled, stamp ? 'siap' : 'sudah'), stamp ? 'Cap hari ini!' : `Stempel ${card.filled}/${card.size}`, stamp ? ' ready' : '', 'data-act="stampCard"'),
-    ] : []).concat(E.decorOpen(state) ? [
-
-      tile('box', art('gift', 'gift', ready ? '' : 1), ready ? 'Buka kotak!' : 'Kotak besok', ready ? ' ready' : ' empty', `data-act="box"${ready ? '' : ' aria-disabled="true"'}`),
-      tile('kamarhias', miniRoom(roomPic(first), first.level, null, false, look(first)), 'Hias kamar'),
-    ] : []).concat(E.petOpen(state) ? [
-      tile('kucingku', petSVG(state.pet || { look: E.petLook({}) }, { mood: 'happy', still: true }), state.pet ? state.pet.name : 'Kucingku', state.pet ? '' : ' ready'),
-      tile('pamer', icon('pamer'), 'Kartu pamer'),
-    ] : []);
-    return tiles.length ? `<section class="menu-part quick-row" data-key="daily">${tiles.join('')}</section>` : '';
+    const gifts = E.albumsReady(state).length;
+    const albums = Object.keys(ALBUM).filter((id) => !ALBUM[id].open || ALBUM[id].open()).map((id) => E.albumPrize(state, id)).filter(Boolean);
+    const tiles = [
+      E.stampOpen(state) && tile('stempel', art('cap', 'stamp', stamp ? card.filled + 1 : card.filled, stamp ? 'siap' : 'sudah'), 'Stempel', stamp ? 'Cap hari ini!' : `${card.filled} dari ${card.size}`, stamp, 'data-act="stampCard"'),
+      E.decorOpen(state) && tile('box', art('gift', 'gift', box ? '' : 1), 'Kotak', box ? 'Buka sekarang!' : 'Lagi besok', box, `data-act="box"${box ? '' : ' aria-disabled="true"'}`),
+      tile('albumku', icon('album'), 'Album', gifts ? 'Ambil hadiah!' : `${albums.filter((p) => p.taken || p.have >= p.all).length} dari ${albums.length} penuh`, gifts > 0, 'data-act="album"'),
+      E.petOpen(state) && tile('kucingku', petSVG(state.pet || { look: E.petLook({}) }, { mood: 'happy', still: true }), state.pet ? `<span class="own">${state.pet.name}</span>` : 'Kucingku', state.pet ? 'Kucingku' : 'Bawa pulang'),
+      E.decorOpen(state) && tile('kamarhias', miniRoom(roomPic(first), first.level, null, false, look(first)), 'Hias kamar', 'Ganti suasana'),
+      E.petOpen(state) && tile('pamer', icon('pamer'), 'Kartu pamer', 'Kirim ke teman'),
+    ].filter(Boolean);
+    return `<section class="menu-part quick-row" data-key="daily">${tiles.join('')}</section>`;
   }
 
   // ---------------------------------------------------------------- Kucingku, nama hotel, dan kartu pamer
@@ -1435,15 +1427,28 @@
 
   const starText = (n) => (Lang.on ? n.toFixed(1) : n.toFixed(1).replace('.', ','));
   const stars = (n) => `<span class="stars" role="img" aria-label="${n} dari 5 bintang">${[1, 2, 3, 4, 5].map((i) => `<i${i <= n ? ' class="on"' : ''}>★</i>`).join('')}</span>`;
-  const reviewText = (r) => reviews[r.about][r.line % reviews[r.about].length];
+  /** Kalimat tiap ulasan, dari yang terlama. Kalimat yang sama baru dipakai lagi setelah yang lain di topik itu habis. */
+  function reviewTexts() {
+    const used = {};
+    return state.reviews.slice().reverse().map((r) => {
+      const lines = reviews[r.about];
+      let left = (used[r.about] || []);
+      if (!left.length) left = lines.map((_, i) => lines[(r.line + i) % lines.length]).filter((x) => lines.length < 2 || x !== used[r.about + ' akhir']);
+      used[r.about + ' akhir'] = left[0];
+      used[r.about] = left.slice(1);
+      return left[0];
+    }).reverse();
+  }
 
   function reviewList() {
     if (!state.reviews.length) return `<div class="center empty">${catSVG('siam', { still: true })}<p><b>Bukunya masih kosong</b></p><p>Sebagian tamu menulis ulasan saat pulang. Tunggu saja, mereka jujur sekali.</p></div>`;
-    return `<div class="rating"><b>${starText(E.rating(state))}</b>${stars(Math.round(E.rating(state)))}<span>dari ${fmt(state.rating.count)} ulasan</span></div>`
-      + state.reviews.map((r) => {
+    const texts = reviewTexts();
+    const score = E.rating(state);
+    return `<div class="rating"><b>${starText(score)}</b><div>${stars(Math.round(score))}<span>dari ${fmt(state.rating.count)} ulasan</span></div>${catSVG('oren', { mood: score >= 4 ? 'happy' : score >= 2.5 ? 'ok' : 'sad', still: true })}</div>`
+      + state.reviews.map((r, i) => {
         const hidden = E.isHidden(state, r.type);
         const special = E.SECRETS.find((c) => c.id === r.type);
-        return `<div class="review" data-key="u${r.line}">${catSVG(r.type, { mood: { 5: 'happy', 4: 'ok', 2: 'meh', 1: 'sad' }[r.stars] || 'ok', still: true })}<div><b>${hidden ? 'Tamu misterius' : special ? special.name : r.name}</b>${stars(r.stars)}<p>${reviewText(r)}</p><small>Hari ${r.day}</small></div></div>`;
+        return `<div class="review" data-key="u${r.line}">${catSVG(r.type, { mood: { 5: 'happy', 4: 'ok', 2: 'meh', 1: 'sad' }[r.stars] || 'ok', still: true })}<div class="said"><b>${hidden ? 'Tamu misterius' : special ? special.name : r.name}</b><small>Hari ${r.day}</small>${stars(r.stars)}<p>${texts[i]}</p></div></div>`;
       }).join('');
   }
 
@@ -2878,7 +2883,6 @@
       save();
     },
     toAlbum() { hideParty(); openSheet('album'); render(); },
-    koleksi(id) { play('tap'); openSheet('album', id); sheet.fromMenu = true; render(); },
     hiasDari(id) { const want = sheet.want; play('tap'); openSheet('hias', id); sheet.fromMenu = true; if (want) sheet.slot = want.slot; render(); if (want) $('sheet').querySelector(`.choice[data-key="${want.key}"]`).scrollIntoView({ block: 'nearest' }); },
     box(id, el) {
       const result = E.openBox(state, Math.random);
@@ -3042,7 +3046,7 @@
     focusNext = null;
     const room = el.closest('.room');
     ACTIONS[el.dataset.act](el.dataset.id, el);
-    if (!/^(akun|close|lang|news|(sheet|tab|album|koleksi|book|slot|hias|hiasDari)$)/.test(el.dataset.act)) Akun.tandai(); // membuka menu belum dihitung bermain
+    if (!/^(akun|close|lang|news|(sheet|tab|album|book|slot|hias|hiasDari)$)/.test(el.dataset.act)) Akun.tandai(); // membuka menu belum dihitung bermain
     settleGuide();
     render();
     nextParty();

@@ -2099,6 +2099,13 @@
     "Lainnya": "More",
     "Versi {}": "Version {}",
     "Hias kamar": "Room decor",
+    "Kotak": "Gift box",
+    "Stempel": "Stamps",
+    "Lagi besok": "Back tomorrow",
+    "Buka sekarang!": "Open now!",
+    "{} dari {} penuh": "{} of {} full",
+    "Ganti suasana": "New look",
+    "Kirim ke teman": "Send to a friend",
   };
 
   const KEY = 'menara-meong-bahasa';
