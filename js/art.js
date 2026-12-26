@@ -2498,7 +2498,7 @@
       box(31,17,10,39,2,gold)+cast(gleam,9,11,.72)+cast(gleam,62,38,.93);
     return svg('wish',72,60,outlined(s,ink,2.6),'xMidYMid meet');
   }
-  const Art = {antic,fallstar,comet,rasi,wish,stamp,stamper,dream,dreamBubble,kitten,hideout,showcard,find,branch,jar,paint,gift,unbox,toy,scenery,gamecard,fest,garland,drama,napping,neighbor,treat,place,decal,memory,trophy,festival,trim,weather,pavement,postcard,cat,room,front,decor,facility,roof,lot,sky,clouds,street,rainbowBit,levelBadge};
+  const Art = {antic,fallstar,comet,rasi,wish,stamp,stamper,dream,dreamBubble,kitten,hideout,showcard,find,branch,jar,paint,gift,unbox,toy,scenery,gamecard,fest,garland,drama,napping,neighbor,treat,place,decal,memory,trophy,festival,trim,weather,pavement,postcard,cat,room,front,decor,facility,roof,lot,sky,clouds,street,rainbowBit,levelBadge,fur:type=>(customCat(type)||breeds[beachCats[type]||snowCats[type]||type]||breeds.oren).fur};
   root.Art=Art;
   if(typeof module!=='undefined'&&module.exports)module.exports=Art;
 })(globalThis);

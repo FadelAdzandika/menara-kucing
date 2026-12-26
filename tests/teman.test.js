@@ -20,12 +20,12 @@ const status = async (f) => Object.fromEntries((await f('teman')).teman.map((x) 
 test('teman: ajak lalu diterima, dan hotelnya baru bisa dilihat sesudah berteman', async () => {
   const { aku, p } = await siap('Mochi', 'Rara', 'Budi');
   const [m, r] = [aku('Mochi'), aku('Rara')];
-  for (const aksi of ['teman', 'temanAjak', 'temanLepas', 'temanKunjung', 'temanIkan']) await tolak(p(aksi, { nama: 'Rara', token: 'x'.repeat(43) }).then((x) => x), 'sesi');
+  for (const aksi of ['teman', 'temanAjak', 'temanLepas', 'temanKunjung', 'temanIkan', 'temanTos']) await tolak(p(aksi, { nama: 'Rara', token: 'x'.repeat(43) }).then((x) => x), 'sesi');
   await tolak(m('temanAjak', { nama: 'mochi' }), 'sendiri');
   await tolak(m('temanAjak', { nama: 'TidakAda' }), 'takada');
   await tolak(m('temanAjak', { nama: '<b>' }), 'nama');
   assert.deepEqual(await m('temanAjak', { nama: 'rara' }), { nama: 'Rara', status: 'k' });
-  for (const aksi of ['temanKunjung', 'temanIkan']) for (const f of [m, r]) await tolak(f(aksi, { nama: f === m ? 'Rara' : 'Mochi' }), 'bukanteman');
+  for (const aksi of ['temanKunjung', 'temanIkan', 'temanTos']) for (const f of [m, r]) await tolak(f(aksi, { nama: f === m ? 'Rara' : 'Mochi' }), 'bukanteman');
   assert.equal((await r('ambil', { rev: 1 })).teman.ajakan, 1);
   assert.equal((await r('temanAjak', { nama: 'Mochi' })).status, 'y');
   assert.deepEqual([await status(m), await status(r)], [{ Rara: 'y' }, { Mochi: 'y' }]);
@@ -116,4 +116,28 @@ test('teman: hotel kiriman server yang rusak tetap bisa dibuka', () => {
   const asal = E.newState(0);
   asal.names.kota = 'Istana Meong';
   assert.equal(E.peekHotel(E.toSave(asal, 0), 0).names.kota, 'Istana Meong');
+});
+
+test('teman: tos sekali sehari untuk satu teman, keduanya dapat hati sekali', async () => {
+  const { aku } = await siap('Mochi', 'Rara', 'Budi');
+  const [m, r, b] = [aku('Mochi'), aku('Rara'), aku('Budi')];
+  for (const x of ['Rara', 'Budi']) await m('temanAjak', { nama: x });
+  for (const f of [r, b]) await f('temanAjak', { nama: 'Mochi' });
+  assert.equal((await m('teman')).sudahTos, false);
+  const satu = await m('temanTos', { nama: 'Rara' });
+  assert.ok(satu.hari > 0 && !satu.sudah);
+  assert.ok((await m('temanTos', { nama: 'Budi' })).sudah, 'teman kedua menunggu besok');
+  assert.deepEqual([(await m('teman')).sudahTos, (await r('teman')).sudahTos], [true, false], 'yang disapa masih boleh menyapa');
+  const { tos } = await r('teman');
+  assert.deepEqual([tos, (await b('teman')).tos, (await m('teman')).tos], [[['mochi', satu.hari]], [], []]);
+  const s = E.newState(0);
+  const awal = s.hearts;
+  assert.ok(E.takeFish(s, tos, 'tos').ok && E.greetVisitor(s, satu.hari).ok);
+  const t = E.restore(JSON.stringify(E.toSave(s, 0)), 0);
+  assert.deepEqual([E.takeFish(t, tos, 'tos').ok, E.greetVisitor(t, satu.hari).ok, t.hearts], [false, false, awal + 2 * E.FISH.hearts]);
+  assert.ok(E.takeFish(t, tos).ok, 'ikan dan tos dicatat terpisah');
+  assert.ok(E.greetVisitor(t, satu.hari + 1).ok);
+  [NaN, -1, 1e9, '5', null].forEach((x) => assert.equal(E.greetVisitor(t, x).ok, false));
+  await m('temanLepas', { nama: 'Rara' });
+  assert.deepEqual((await r('teman')).tos, []);
 });

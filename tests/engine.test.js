@@ -2828,7 +2828,7 @@ function fillAlbum(s, id) {
     mimpi: () => all(E.DREAMS, s.dreams), berdua: () => all(E.ANTICS, s.antics), rasi: () => all(E.RASI, s.rasi), cilik: () => all(E.ALL_CATS, s.kids),
     langganan: () => { s.regulars = Array.from({ length: E.MAX_REGULARS }, (_, i) => ({ name: 'L' + i, type: 'oren', trait: 'ramah', visits: 3 })); },
     misterius: () => all(E.SECRETS, s.secrets, () => E.SECRET.visits), stiker: () => all(E.STICKERS, s.stickers), pos: () => all(E.POSTCARDS, s.cards),
-    foto: () => all(E.MOMENTS, s.photos), drama: () => all(E.DRAMAS, s.dramas), tidur: () => all(E.NAPS, s.naps),
+    foto: () => all(E.MOMENTS, s.photos), drama: () => all(E.DRAMAS, s.dramas), tidur: () => all(E.NAPS, s.naps), boneka: () => all(E.DOLLS, s.dolls),
   })[id]();
 }
 
@@ -2882,4 +2882,36 @@ test('album: hadiah tetap sekali walau isinya bertambah, dan simpanan lama atau 
   delete old.albumGifts;
   assert.deepEqual(E.restore(old, 0).albumGifts, {});
   [null, 5, 'x', [1], { ngawur: 1, foto: 0 }].forEach((bad) => assert.deepEqual(E.restore({ ...old, albumGifts: bad }, 0).albumGifts, {}));
+});
+
+// ---------------------------------------------------------------- Komik dan boneka
+
+test('komik: bab terbuka mengikuti lantai tiap hotel, hatinya sekali', () => {
+  const s = E.newState(0);
+  s.guide = null;
+  const buka = (x) => E.COMICS.filter((c) => E.comicOpen(x, c.id)).map((c) => c.id);
+  assert.deepEqual(buka(s), ['kota1']);
+  s.floors = 5;
+  assert.deepEqual(buka(s), ['kota1', 'kota2', 'kota3']);
+  assert.equal(E.readComic(s, 'pantai1').ok, false);
+  assert.equal(E.readComic(s, 'x').ok, false);
+  const { hearts } = s;
+  assert.deepEqual([E.readComic(s, 'kota1').hearts, E.readComic(s, 'kota1').hearts, s.hearts - hearts], [E.COMIC.hearts, 0, E.COMIC.hearts]);
+  assert.deepEqual([E.photoParts(s), E.newComics(s).map((c) => c.id)], [1, ['kota2', 'kota3']]);
+  Object.assign(s, { coins: 1e6, hearts: 5000 });
+  assert.ok(E.visit(s, 'pantai').ok);
+  assert.deepEqual(buka(s), ['kota1', 'kota2', 'kota3', 'pantai1'], 'cabang yang baru dibuka langsung punya bab, dan bab Kota tetap terbuka dari cabang');
+  const back = E.restore(JSON.stringify(E.toSave(s, 0)), 0);
+  assert.deepEqual(back.comics, { kota1: 1 });
+  [null, 5, [], { x: 1, __proto__: { kota2: 1 } }].forEach((bad) => assert.deepEqual(E.restore({ ...E.toSave(s, 0), comics: bad, dolls: bad }, 0).comics, {}));
+});
+
+test('Mesin Capit: boneka baru dicatat sekali dan hanya dari permainannya', () => {
+  const s = E.newState(0);
+  s.guide = null;
+  assert.deepEqual(E.finishGame(s, 'ikan', 3, ['tikus']).dolls, []);
+  assert.deepEqual(E.finishGame(s, 'capit', 3, ['tikus', 'tikus', 'emas', '__proto__', 'x']).dolls, ['tikus', 'emas']);
+  assert.deepEqual(E.finishGame(s, 'capit', 1, ['tikus']).dolls, []);
+  assert.deepEqual(E.finishGame(s, 'capit', 1).dolls, []);
+  assert.deepEqual(E.restore(JSON.stringify(E.toSave(s, 0)), 0).dolls, { tikus: 1, emas: 1 });
 });

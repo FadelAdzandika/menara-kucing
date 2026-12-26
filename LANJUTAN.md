@@ -49,6 +49,10 @@ Diperbarui 23 Desember 2026.
      - Panel tidak bisa mengubah simpanan atau menghapus akun pemain; jangan ditambah tanpa diminta. `admin.html` tidak masuk `FILES` sw.js
      - Kalau versi teratas di `kabar.js` tidak berubah, pembaruan terpasang diam-diam tanpa kartu
    - Taman atap pernah dibuat lalu dibatalkan atas permintaan pemilik; jangan ditambahkan lagi tanpa diminta
+   - Selesai: komik hotel (`COMICS`, `readComic` di engine; gambar dan teks di `js/komik.js`, layarnya `SHEETS.komik` dan `SHEETS.bab`). Tiap bab empat panel; bab baru cukup ditambah di `COMICS`, `NASKAH`, dan CSS `.km-<bab>`. N adalah Nenek, jati dirinya baru dibuka di bab terakhir
+   - Selesai: minigame Mesin Capit (`CLAW`, `capit` di games.js; gambarnya `js/capit.js`). Lapangannya mengikuti layar lewat `size`. Bonekanya (`DOLLS`) dicatat di `s.dolls` dan punya album `boneka`
+   - Selesai: kucing teman mampir (`visitor` di ui.js, `greetVisitor` di engine, aksi `temanTos`). `mm:tos:<penerima>` berisi hari terakhir tiap penyapa, dan isian `*` hari terakhir pemilik akun menyapa
+   - Menu dibagi kelompok (`menuGroups` di ui.js): fitur baru cukup satu `tile(...)` di kelompoknya, dan kelompok kosong tidak tampil
    - Kelancaran minigame: selama permainan terbuka `#app` berkelas `playing`, hotelnya disembunyikan dan animasinya dijeda (jangan pakai `:has()` untuk ini, hotelnya ikut dihitung ulang tiap ada benda baru). `paintScene` memakai ulang gambar yang sudah lewat; id benda jangan berganti di tengah permainan
    - Minigame baru wajib punya aturan di `RULES`, contoh main di `DEMO`, tiga langkah di `TUTOR`, dan latar serta gambar kartu di art.js
    - Nomor versi X.Y: X naik untuk update besar (fitur baru), Y naik untuk perbaikan bug dan peningkatan kecil. Berlaku mulai 3.0

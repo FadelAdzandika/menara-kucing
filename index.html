@@ -282,13 +282,12 @@ button.kid { pointer-events: auto; }
   .burst > .cover { width: 72px; height: 72px; }
 }
 /* Tombol Minigame di Menu dan halamannya */
-.menu-part .arcade { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 12px; width: 100%; padding: 12px; margin-top: 4px; text-align: left; color: var(--tinta); background: #ffdf8a; border: 2px solid var(--tinta); box-shadow: 0 4px var(--tinta); }
+.menu-part .arcade { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 0 9px; padding: 7px 9px; text-align: left; color: var(--tinta); background: #ffdf8a; border: 2px solid var(--tinta); box-shadow: 0 4px var(--tinta); }
 .arcade:active { transform: translateY(2px); box-shadow: 0 2px var(--tinta); }
-.arcade b { align-self: end; font: 400 19px/1.2 var(--display); }
+.arcade b, .komik-kartu b { align-self: end; font: 400 16px/1.15 var(--display); }
 .menu-part .arcade small { align-self: start; color: #5c4310; font-size: 13px; }
-.arcade > .ico { grid-area: 1 / 3 / 3 / 4; width: 22px; height: 22px; }
-.arcade .peek { grid-row: 1 / 3; display: grid; grid-template-columns: 40px 40px; gap: 4px; }
-.arcade .peek i { display: block; height: 40px; border-radius: 9px; border: 2px solid var(--tinta); background: var(--cover); overflow: hidden; }
+.arcade .peek { grid-row: 1 / 3; display: grid; grid-template-columns: 27px 27px; gap: 3px; }
+.arcade .peek i { display: block; height: 27px; border-radius: 7px; border: 2px solid var(--tinta); background: var(--cover); overflow: hidden; }
 .arcade .gamecard { display: block; width: 100%; height: 100%; }
 .play-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; padding-bottom: 6px; --size: 92px; }
 .play-grid .play-card { border-radius: 16px; font-size: 15px; line-height: 1.2; }
@@ -298,8 +297,6 @@ button.kid { pointer-events: auto; }
 .arcade-note { display: flex; align-items: center; gap: 6px; font-weight: 700; }
 .arcade-note .ico { width: 20px; height: 20px; }
 @media (min-width: 640px) { .play-grid { grid-template-columns: repeat(auto-fill,minmax(150px,1fr)); --size: 72px; } }
-@media (max-height: 800px) { .menu-part .arcade { padding: 8px 10px; } .arcade .peek { grid-template-columns: 32px 32px; } .arcade .peek i { height: 32px; } }
-@media (max-height: 720px) { .menu-part .arcade { margin-top: 0; padding: 6px 10px; } .arcade .peek { grid-template-columns: 26px 26px; gap: 3px; } .arcade .peek i { height: 26px; border-radius: 7px; } }
 /* Teman Kucingku, dan bintang jatuh */
 #party [data-key="newsmini"] .burst > .cover { width: 84px; height: 84px; }
 .antic { display: block; aspect-ratio: 150 / 96; }
@@ -430,8 +427,6 @@ button.kid { pointer-events: auto; }
 .swatch { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--tinta); }
 .share-pic { display: grid; place-items: center; min-height: 260px; }
 .share-pic img { display: block; width: auto; max-width: 100%; height: min(48vh, 420px); border-radius: 14px; box-shadow: 0 3px 12px #0003; }
-.quick .art > .cat > svg { height: 100%; }
-.menu-part .play-row { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 5px; }
 .menu-part .play-card { font-size: 12px; }
 .play-seluncur { --cover: #a9d8ff; --paper: #e6f3ff; }
 .play-kandang { --cover: #ffd9c2; --paper: #fff1e6; }
@@ -448,9 +443,6 @@ button.kid { pointer-events: auto; }
   .sign-pic { height: 88px; margin-bottom: 8px; }
 }
 /* Cabang Pantai: kartu di Menu dan halaman pindah hotel */
-.go-branch { position: relative; width: 100%; margin-top: 13px; grid-template-columns: 92px 1fr 22px; }
-.menu-part .go-branch .view { grid-row: span 2; width: 92px; height: 44px; border-radius: 10px; overflow: hidden; }
-.go-branch .ico { grid-column: 3; grid-row: 1 / span 2; align-self: center; width: 20px; height: 20px; }
 .branch { margin: 0 0 12px; border: 2px solid #a6cbd7; border-radius: 16px; overflow: hidden; background: #fff; }
 .branch.on { border-color: var(--tosca); }
 .branch .view { display: block; height: 104px; overflow: hidden; }
@@ -1245,14 +1237,8 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .tile:active { transform: translateY(2px); }
 .tile b small { display: block; font-weight: 600; font-size: 12px; color: var(--tinta-lembut); }
 /* Menu */
-.sheet-body:has(> .games) { padding-bottom: 10px; }
-.menu-part > h3 { display: flex; align-items: center; justify-content: space-between; margin: 6px 0; font-size: 16px; }
 .prize { font-size: 12px; color: #694315; background: #ffe9a8; border-radius: 20px; padding: 3px 9px; }
 .prize.done { color: var(--tosca); background: var(--tosca-pucat); }
-.play-row, .daily-row, .find-row { display: grid; gap: 8px; grid-template-columns: repeat(2,minmax(0,1fr)); }
-.play-row { grid-template-columns: repeat(3,minmax(0,1fr)); }
-.menu-part button { min-width: 0; font-size: 13px; line-height: 1.2; border-radius: 14px; }
-.menu-part small { font-size: 12px; font-weight: 600; color: var(--tinta-lembut); }
 .play-menara { --cover: #ffcc63; --paper: #fff0bf; }
 .play-ikan { --cover: #67d5cb; --paper: #d6f8ee; }
 .play-lift { --cover: #ffa69d; --paper: #ffe1d7; }
@@ -1264,45 +1250,12 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .play-card .art::before { content: ""; position: absolute; right: 9px; bottom: 1px; border-left: 8px solid white; border-block: 5px solid transparent; z-index: 1; }
 .play-card b { display: grid; place-items: center; flex: 1; padding: 4px; text-wrap: balance; }
 .play-card small { color: #39465a; }
-.daily-row { margin-top: 13px; }
-.big-card, .find { display: grid; grid-template-columns: auto 1fr; align-items: end; text-align: left; gap: 2px 6px; padding: 6px; }
-.big-card { background: #e2f2fa; border: 1px solid #a6cbd7; }
-.gift-card.ready { background: #fff0c4; border-color: #e5ab39; }
-.gift-card.ready small { color: var(--sirup-tua); font-weight: 800; }
-.gift-card.empty { background: #eef1ed; border-color: #cbd9d4; }
-.menu-part :is(.big-card,.find) .art { grid-row: span 2; align-self: center; width: 44px; }
-.big-card .art > :is(.gift,.mini) { width: 44px; height: 44px; }
-:is(.big-card,.find) small { align-self: start; }
-.find-row { gap: 5px 8px; }
-.find { padding: 5px 8px; background: var(--kertas); box-shadow: inset 0 0 0 1px #d3e6dc; gap: 1px 8px; }
-.find:active, .big-card:active { background: var(--tosca-pucat); }
-.menu-part .find .art { width: 36px; height: 36px; border-radius: 11px; background: #ffdfcb; }
-.find .art > :is(.ico,.cat,.sticker) { width: 28px; height: 28px; }
 @media (orientation: portrait) and (max-height: 720px) {
   #sheet:has(.menu-part) { max-height: calc(100% - 118px - env(safe-area-inset-bottom)); }
-  .big-card { column-gap: 4px; padding-inline: 4px; }
-  .menu-part .big-card .art, .big-card .art > :is(.gift,.mini) { width: 40px; height: 40px; }
-}
-.find-row:has(> :only-child, > :nth-child(3):last-child) > :last-child { grid-column: 1/-1; }
-@media (min-height: 721px) {
-  .games { --size: 88px; }
-  .menu-part button { font-size: 14px; }
-  .menu-part > h3 { margin: 13px 0 9px; }
-  .daily-row { margin-top: 18px; }
-  .big-card, .find { padding-block: 11px; }
-  .find-row { gap: 8px; }
-  .menu-part .find .art { width: 42px; height: 42px; }
 }
 @media (orientation: landscape) and (min-width: 700px) and (max-height: 500px) {
-  .sheet-body:has(> .games) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-content: start; }
-  .games { grid-row: span 2; --size: min(12vw, 100px); display: flex; flex-direction: column; padding-bottom: 4px; }
-  .games .play-row { flex: 1; }
   .play-card .art { padding-block: 12px; }
   .play-card { padding-bottom: 10px; }
-  .daily-row { margin-top: 5px; }
-  .find-row:has(> :nth-child(5)) { grid-template-columns: repeat(3,minmax(0,1fr)); }
-  .find-row:has(> :nth-child(5)) .find { display: flex; flex-direction: column; align-items: center; padding: 4px; }
-  .find-row .find small { align-self: center; }
 }
 .mail .gift { width: 28px; height: 28px; }
 .art > .gift { width: 44px; height: 44px; }
@@ -1366,12 +1319,6 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .stamp.unknown[data-key="pelampung"] .cat { filter: none; }
 .stamp.unknown[data-key="pelampung"] .art-breath > g > g:first-child { filter: brightness(0); }
 .stamp.unknown[data-key="pelampung"] .art-breath > g > g:last-child { filter: grayscale(1) contrast(2); }
-.sheet-body:has(.go-branch) .games { --size: 64px; }
-.sheet-body:has(.go-branch) .menu-part > h3 { margin: 6px 0; }
-.sheet-body:has(.go-branch) :is(.daily-row,.go-branch) { margin-top: 9px; }
-.sheet-body:has(.go-branch) :is(.big-card,.find) { padding-block: 4px; min-height: 44px; }
-.sheet-body:has(.go-branch) .find .art { width: 36px; height: 36px; }
-.sheet-body:has(.go-branch) .find-row { row-gap: 5px; }
 /* Buku tamu: nilai di atas, lalu ulasan sebagai gelembung obrolan. */
 .rating { display: flex; align-items: center; gap: 12px; min-height: 76px; margin-bottom: 14px; padding: 0 14px; overflow: hidden; background: #285656; color: #fff; border-radius: 16px; }
 .rating > b { font: 34px/1 Bungee, sans-serif; }
@@ -1391,29 +1338,7 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .said .stars i.on { color: #d98a00; }
 .said p { grid-column: 1/-1; margin: 4px 0 0; font-size: 15px; line-height: 1.4; }
 /* Petak harian: tiga sebaris, sisa baris melebar. */
-.quick-row { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px; margin-top: 10px; }
-.menu-part .quick { grid-column: span 2; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 6px 8px; background: var(--kertas); border: 1px solid #c4ddd3; text-align: center; }
-.quick-row:has(> :nth-child(4):last-child) > .quick, .quick-row > .quick:nth-child(3n+1):nth-last-child(2), .quick-row > .quick:nth-child(3n+2):last-child { grid-column: span 3; }
-.quick-row > .quick:only-child { grid-column: 1/-1; }
-.quick .art { width: 100%; height: 58px; margin-bottom: 4px; border-radius: 10px; background: #ffefcf; }
-.quick:nth-child(even) .art { background: #dcf5ee; }
-.quick .art > * { width: 50px; height: 50px; }
-.quick .art > .ico { width: 38px; height: 38px; }
-.quick .art > .mini { width: 72px; border-radius: 8px; overflow: hidden; }
-.quick b { font-size: 14px; max-width: 100%; overflow-wrap: anywhere; }
-.menu-part .quick.ready { background: #ffe089; border-color: #d99a24; }
-.quick.ready .art { background: #fff7df; }
-.quick.ready small { color: var(--sirup-tua); font-weight: 800; }
-.quick:active { background: var(--tosca-pucat); }
-@media (max-height: 800px) { .quick .art { height: 44px; margin-bottom: 2px; } .quick .art > * { width: 40px; height: 40px; } .quick .art > .mini { width: 58px; } .quick .art > .ico { width: 30px; height: 30px; } }
-@media (max-height: 720px) { .menu-part .quick { padding: 4px 4px 5px; } .quick .art { height: 36px; } .quick .art > * { width: 34px; height: 34px; } .quick .art > .mini { width: 50px; } .quick .art > .ico { width: 26px; height: 26px; } .quick-row { gap: 6px; margin-top: 7px; } }
-@media (orientation: landscape) and (min-width: 700px) and (max-height: 500px) { .quick-row { grid-column: 2; grid-row: 1 / span 4; align-content: start; margin-top: 4px; } }
 /* Bagian paling bawah Menu: akun, bahasa, versi. */
-.menu-foot .find .art .cat { width: 34px; height: 34px; }
-.menu-foot [data-key="saran"] .art { background: #fff0c4; }
-.menu-foot .find b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu-foot [data-key="bahasa"] .art { background: #d8ebff; }
-.menu-foot .ver-link .art { background: #eadffd; }
 .spark { font: 22px/1 var(--isi); color: #6b4bb8; }
 /* Kotak Surat */
 .mailbox { display: grid; grid-template-columns: 44px minmax(0,1fr) 20px; align-items: center; column-gap: 10px; width: 100%; min-height: 58px; margin-top: 11px; padding: 7px 10px; text-align: left; background: var(--kertas); border-radius: 14px; box-shadow: inset 0 0 0 1px #d3e6dc; }
@@ -1477,7 +1402,8 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .rival .cat { flex: none; width: 26px; height: 26px; }
 .play-grid .rival.top { padding-inline: 8px 12px; background: #ffd35c; box-shadow: inset 0 0 0 1.5px var(--tinta); }
 .rival .ico { width: 20px; height: 20px; }
-.rekor-pilih { padding-top: 3px; display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+.rekor-pilih { padding-top: 3px; display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 4px; }
+@media (max-width: 480px) { .rekor-pilih { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; } }
 .rekor-pilih button { display: grid; place-items: center; min-height: 46px; border-radius: 11px; background: var(--cover); opacity: .75; }
 .rekor-pilih .gamecard { width: 38px; height: 38px; }
 .rekor-pilih [aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 3px var(--tinta); }
@@ -1505,9 +1431,6 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .saran-usai .duo-cat .cat { width: 108px; height: 108px; margin: 0; }
 .saran-usai .duo-cat .cat + .cat { margin-left: -30px; }
 .saran-usai.kecil .duo-cat .cat { width: 76px; height: 76px; }
-.quick .art > .duo-cat { width: auto; }
-.quick .duo-cat .cat { width: 100%; max-width: 46px; height: 100%; }
-.quick .duo-cat .cat + .cat { margin-left: -14px; }
 .titip .ico { width: 22px; height: 22px; }
 .titip.off .ico { width: 16px; height: 16px; }
 .ikan-datang { margin-bottom: 12px; }
@@ -1536,32 +1459,260 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .no-letter { display: grid; justify-items: center; gap: 8px; padding: 28px 0; }
 .no-letter .ico { width: 64px; height: 64px; }
 .letter-pic .ico { width: 110px; height: 110px; display: block; }
-.go-branch.ready { background: #fff0c4; border-color: #dda139; }
-@media (orientation: portrait) and (max-height: 720px) {
-  /* Pesan ombak memakai ruang di atas Menu yang sudah memuat tujuh koleksi. */
-  .sheet-body:has(.go-branch) .menu-part > h3 { margin: 3px 0; }
-  .sheet-body:has(.go-branch) :is(.daily-row,.go-branch) { margin-top: 6px; }
-  .sheet-body:has(.go-branch) .play-card { padding-bottom: 3px; }
-  .sheet-body:has(.go-branch) .play-card b { padding-block: 2px; }
-  .sheet-body:has(.go-branch) .find-row { row-gap: 3px; }
-}
 @media (max-height: 720px) {
   .branch .view { height: 76px; }
-  .sheet-body:has(.go-branch) .games { --size: 36px; }
-  .sheet-body:has(.go-branch) .play-card .art { padding-block: 2px; }
 }
 @media (orientation: landscape) and (min-width: 700px) and (max-height: 500px) {
   .sheet-body:has(.branch) { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; column-gap: 12px; }
   .sheet-body:has(.branch) > .note { grid-column: 1/-1; }
   .branch { align-self: start; }
-  .sheet-body:has(.go-branch) .games { grid-row: 1; --size: 36px; padding-bottom: 0; }
-  .sheet-body:has(.go-branch) .play-card { padding-bottom: 4px; }
-  .sheet-body:has(.go-branch) .find .art { width: 28px; height: 28px; }
-  .sheet-body:has(.go-branch) :is(.daily-row,.go-branch) { margin-top: 6px; }
-  .sheet-body:has(.go-branch) .menu-part > h3 { margin: 4px 0; }
   #party .burst:has(> .view, > .loot) { height: 110px; padding-top: 20px; }
   #party .burst > .view { height: 84px; }
   #party .burst > .loot { width: 82px; height: 82px; }
+}
+/* ---------- Komik hotel ---------- */
+#sheet.baca { inset: 0; max-height: none; z-index: 26; background: #fff6df; padding: 0 0 env(safe-area-inset-bottom); }
+#sheet.baca .awning, #sheet.baca .paused { display: none; }
+#sheet.baca .sheet-head { background: var(--tosca); color: #fff; padding: max(9px, env(safe-area-inset-top)) 10px 9px 15px; border-bottom: 3px solid var(--tinta); }
+#sheet.baca .sheet-head h2 { font-size: clamp(16px, 4.85vw, 20px); line-height: 1.2; }
+#sheet.baca .sheet-head small { display: block; font: 800 12px/1.3 var(--teks, inherit); letter-spacing: 1.2px; text-transform: uppercase; color: #ffda76; }
+#sheet.baca .sheet-head .icon-btn { color: #fff; }
+#sheet.baca .sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; }
+.komik { flex: 1 0 auto; display: flex; flex-direction: column; width: min(100%, 420px); min-height: min(100%, 560px); max-height: 860px; margin: 0 auto; font-weight: 800; }
+.komik .k-panel { overflow: hidden; }
+.k-foot { display: flex; align-items: center; gap: 12px; padding: 13px 14px 16px; }
+.k-foot .btn { flex: 1; font: 400 17px/1.2 var(--display); min-height: 48px; }
+.k-foot .k-list { display: flex; align-items: center; gap: 7px; min-height: 44px; font: 400 15px/1.2 var(--display); color: var(--tosca); }
+.k-foot .k-list .ico { width: 22px; height: 22px; }
+.k-foot { position: sticky; bottom: 0; z-index: 2; background: #fff6df; }
+.k-foot .gain { display: flex; align-items: center; gap: 3px; margin: 0; font-weight: 800; white-space: nowrap; }
+.k-foot .gain .ico { width: 20px; height: 20px; }
+@media (max-height: 740px) { .k-foot { padding: 8px 11px 10px; } #sheet.baca .sheet-head { padding-block: max(4px, env(safe-area-inset-top)) 5px; } }
+@media (orientation: landscape) and (max-height: 500px) { #sheet.baca { right: 0; bottom: 0; } .komik { min-height: 600px; } }
+.foto-n { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 12px; padding: 9px 13px; background: #ffe098; border: 2px solid var(--tinta); border-radius: 15px; box-shadow: 0 3px var(--tinta); }
+.foto-n svg { display: block; width: 100%; height: auto; transform: rotate(-5deg); }
+.foto-n b { display: block; font: 400 16px/1.2 var(--display); }
+.foto-n .bits { display: flex; gap: 4px; margin-top: 6px; }
+.foto-n .bits i { width: 43px; height: 8px; background: #f6c269; border: 2px solid #643841; border-radius: 4px; }
+.foto-n .bits i.on { background: #17767a; }
+.sheet-body h3.bagian { display: flex; align-items: center; gap: 8px; margin: 15px 0 6px; font: 400 16px/1.2 var(--display); color: var(--tosca); }
+.sheet-body h3.bagian::after { content: ""; flex: 1; height: 2px; background: #b4d9cd; }
+.bab-list { list-style: none; margin: 0; padding: 0; background: var(--kertas); border: 2px solid var(--tinta); border-radius: 13px; box-shadow: 0 2px var(--tinta); overflow: hidden; }
+.bab-list li + li { border-top: 1px solid #b4d9cd; }
+.bab { display: grid; grid-template-columns: 62px 1fr auto; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 6px 10px; text-align: left; color: var(--tinta); }
+.bab b { display: block; font-size: 15px; line-height: 1.2; }
+.bab small { display: block; font-weight: 700; color: var(--tinta-lembut); }
+.bab .k-cover { display: block; position: relative; height: 44px; border: 2px solid var(--tinta); border-radius: 7px; overflow: hidden; }
+.bab .k-cover svg { display: block; width: 100%; height: 100%; }
+.bab .tamat { display: flex; align-items: center; gap: 4px; color: #12575b; font-weight: 800; }
+.bab .tamat .ico { width: 18px; height: 18px; }
+.bab .new { font-style: normal; font-weight: 800; background: var(--sirup-tua); color: #fff; border-radius: 8px; padding: 4px 8px; }
+.bab.shut { background: #edf2ee; cursor: default; }
+.bab.shut .k-cover { filter: saturate(.35); }
+.bab.shut .ico { width: 22px; height: 22px; }
+.menu-part.games { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; padding-bottom: 4px; }
+.menu-part.games .komik-kartu { display: grid; grid-template-columns: 42px minmax(0,1fr); align-items: center; gap: 0 9px; padding: 7px 9px; text-align: left; color: var(--tinta); background: #cfeee4; border: 2px solid var(--tinta); box-shadow: 0 4px var(--tinta); }
+.komik-kartu .k-cover { grid-row: 1 / 3; display: block; height: 57px; border: 2px solid var(--tinta); border-radius: 8px; overflow: hidden; }
+.komik-kartu .k-cover svg { display: block; width: 100%; height: 100%; }
+.menu-part.games .komik-kartu small { align-self: start; font-size: 13px; color: #245a52; }
+.komik-kartu.ready { background: #ffe089; }
+.komik-kartu.ready small { color: var(--sirup-tua) !important; font-weight: 800; }
+.komik-kartu:active { transform: translateY(2px); box-shadow: 0 2px var(--tinta); }
+/* Menu: kelompok berjudul, petak seragam. Kelompok baru cukup memakai .petak. */
+.menu-part > h3 { margin: 12px 0 6px; font-size: 15px; line-height: 1.2; }
+.menu-part button { min-width: 0; line-height: 1.2; border-radius: 14px; }
+.menu-part small { font-weight: 600; color: var(--tinta-lembut); }
+.petak { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; }
+.petak.n3 { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.petak.n2 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.petak.n1 { grid-template-columns: minmax(0,1fr); }
+.quick { --pic: 46px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 4px 7px; background: var(--kertas); border: 1px solid #c4ddd3; text-align: center; }
+.quick .art { display: grid; place-items: center; width: 100%; height: var(--pic); margin-bottom: 4px; border-radius: 10px; background: var(--tint, #ffefcf); overflow: hidden; }
+.quick .art > * { width: calc(var(--pic) - 6px); height: calc(var(--pic) - 6px); margin: 0; }
+.quick .art > .ico { width: calc(var(--pic) - 10px); height: calc(var(--pic) - 10px); }
+.quick .art > :is(.mini,.view) { width: 100%; height: 100%; }
+.quick .art > .cat > svg { height: 100%; }
+.quick .art > .spark { display: grid; place-items: center; }
+.quick .art > .duo-cat { width: 100%; }
+.quick .duo-cat .cat { width: calc(var(--pic) - 6px); height: 100%; }
+.quick .duo-cat .cat + .cat { margin-left: -14px; }
+.quick b { max-width: 100%; font-size: 13px; overflow-wrap: anywhere; text-wrap: balance; }
+.quick b .own { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick small { font-size: 12px; text-wrap: balance; }
+.menu-hotel { --tint: #dcf5ee; }
+.menu-teman { --tint: #ffe1d7; }
+.menu-kaki { --tint: #e6ebfb; }
+.quick.ready { background: #ffe089; border-color: #d99a24; }
+.quick.ready .art { background: #fff7df; }
+.quick.ready small { color: var(--sirup-tua); font-weight: 800; }
+.quick:active { background: var(--tosca-pucat); }
+.petak:is(.n1,.n2) .quick { display: grid; grid-template-columns: calc(var(--pic) + 8px) minmax(0,1fr); column-gap: 10px; padding: 5px 8px 5px 5px; text-align: left; }
+.petak:is(.n1,.n2) .art { grid-row: 1 / 3; margin: 0; }
+.petak:is(.n1,.n2) b { align-self: end; }
+.petak:is(.n1,.n2) small { align-self: start; }
+@media (max-height: 720px) { .menu-part > h3 { margin: 8px 0 4px; } .petak { gap: 6px; } .quick { --pic: 36px; padding: 4px 3px 5px; } .quick .art { margin-bottom: 2px; } }
+@media (orientation: landscape) and (min-width: 700px) and (max-height: 500px) {
+  .menu-rapi { columns: 2; column-gap: 18px; }
+  .menu-rapi > .menu-part { break-inside: avoid; }
+  .menu-part > h3 { margin: 0 0 4px; padding-top: 8px; }
+}
+@media (max-width: 380px) { .arcade b, .komik-kartu b { font-size: 14px; } }
+#party .burst > .foto-besar { display: block; width: 190px; transform: rotate(-3deg); }
+.foto-besar svg { display: block; width: 100%; height: auto; }
+@media (orientation: landscape) and (max-height: 500px) { #party .burst > .foto-besar { width: 118px; } }
+/* ---------- Mesin Capit ---------- */
+.play-capit { --cover: #ffb3d1; --paper: #ffe9f2; }
+#game[data-game="capit"] { --cover: #ffb3d1; --paper: #ffe9f2; }
+#game[data-game="capit"] .g-back { box-shadow: none; }
+#game[data-game="capit"] .g-items { overflow: hidden; }
+.dolls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
+.dolls .doll { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 9px; background: #ffedc5; border: 2px solid var(--tinta); border-radius: 12px; box-shadow: 0 3px #cf8f55; text-align: center; font-size: 13px; font-weight: 800; }
+.dolls .doll .boneka { display: block; width: 74px; height: 74px; }
+.dolls .doll.shut { background: #e6eeed; color: #52657a; box-shadow: 0 3px #94aaa9; }
+.dolls .doll.shut .boneka { filter: brightness(0); opacity: .38; }
+.dolls .doll i { position: absolute; top: -7px; right: -3px; font-style: normal; font-size: 12px; padding: 1px 6px; background: var(--kunyit); color: var(--tinta); border: 2px solid var(--tinta); border-radius: 8px; }
+.g-dolls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; margin: 0; font-weight: 800; }
+.g-dolls .boneka { width: 36px; height: 36px; }
+.album-grid .art > .doll-pic, .doll-pic svg { width: 60px; height: 60px; display: block; }
+/* ---------- Kucing teman mampir ---------- */
+.mampir { position: absolute; right: 6px; bottom: 3px; width: 74px; height: 66px; z-index: 2; }
+.mampir .cat { position: absolute; left: 0; bottom: 0; width: 62px; height: 62px; }
+.mampir .ransel { position: absolute; right: 0; bottom: 5px; width: 24px; height: 29px; }
+.mampir .ransel svg { display: block; width: 100%; height: 100%; }
+.mampir .papan-nama { position: absolute; right: 0; bottom: calc(100% + 5px); width: max-content; max-width: 210px; padding: 5px 10px 6px; background: #fffdf6; border: 2px solid var(--tinta); border-radius: 11px; box-shadow: 0 3px var(--tinta); text-align: center; font-size: 13px; line-height: 1.2; color: var(--tinta); }
+.mampir .papan-nama b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mampir .papan-nama::after { content: ""; position: absolute; right: 34px; bottom: -8px; width: 11px; height: 11px; background: #fffdf6; border: solid var(--tinta); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+@media (prefers-reduced-motion: no-preference) { .mampir { animation: mampir-datang .7s ease-out; } }
+@keyframes mampir-datang { from { transform: translateX(90px); } }
+#party .burst > .tos-pic { display: block; width: min(250px, 100%); margin: 0 auto; }
+.tos-pic svg { display: block; width: 100%; height: auto; }
+.tos-datang .art svg { width: 100%; }
+.komik .k-comic{flex:1;display:grid;grid-template-rows:29fr 38fr 32fr;margin:12px 10px 0;gap:8px}
+.komik .k-pair{position:relative}
+.komik .k-frame,.komik .k-pair>.k-panel{position:relative;background:var(--tinta)}
+.komik .art,.komik .art>svg,.komik .k-cover>svg{width:100%;height:100%;position:absolute;inset:0}
+.komik .art{inset:3px;width:auto;height:auto;overflow:hidden}
+.komik .k-pair>.k-panel{position:absolute;inset:0 48% 0 0;clip-path:polygon(0 0,100% 0,90% 100%,0 100%)}
+.komik .k-pair>.k-panel+.k-panel{inset:0 0 0 49%;clip-path:polygon(9.3% 0,100% 0,100% 100%,0 100%)}
+.komik .k-pair .art{clip-path:inherit}
+.komik.km-pantai1 .k-pair>.k-panel:first-child{clip-path:polygon(0 0,90% 0,100% 100%,0 100%)}
+.komik.km-pantai1 .k-pair>.k-panel+.k-panel{clip-path:polygon(0 0,100% 0,100% 100%,9.3% 100%)}
+.komik .k-say,.komik .k-note,.komik .k-letter,.komik .k-bang{position:absolute;z-index:1;color:var(--tinta);font-size:14px}
+.komik .k-say,.komik .k-note,.komik .k-letter{background:#fffdf6;border:2.6px solid var(--tinta);box-shadow:1px 2px var(--tinta);padding:8px 10px;text-align:center;border-radius:24px;line-height:1.22}
+.komik .k-say:after,.komik .k-say:before{content:"";position:absolute;top:100%;left:var(--tip,52%);width:22px;height:19px;clip-path:polygon(0 0,100% 0,80% 100%);background:var(--tinta);transform:skewX(var(--lean,0deg));transform-origin:top}
+.komik .k-say:after{margin:-2px 0 0 3px;width:16px;height:16px;background:#fffdf6}
+.komik .k-note,.komik .k-letter{background:#ffdf82;text-align:left;border-radius:2px}
+.komik .k-note{transform:rotate(-2deg)}
+.komik .k-letter{background:#fff2c8;transform:rotate(4deg);line-height:1.35;padding:10px 12px;border-color:#643841;box-shadow:2px 3px #a15b38}
+.komik .k-bang{font-size:34px;color:#ffca47;transform:rotate(-11deg);-webkit-text-stroke:5px var(--tinta);paint-order:stroke fill;filter:drop-shadow(1px 3px var(--tinta)) drop-shadow(0 0 1px white)}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-k1{text-wrap:balance;top:8%;left:2.5%;width:44%}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-k2{top:4%;left:4%;width:86%;--tip:65%;--lean:-12deg}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-k3{top:5%;right:4%;width:56%;--tip:14%;--lean:-45deg}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-k4{left:3%;top:5%;width:42%;--tip:84%;--lean:48deg}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-kring{left:1%;bottom:21%;font-size:23px;color:#ff5960;transform:rotate(-9deg)}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-p1{left:19%;top:4%;width:43%;--tip:62%}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-byur{top:6%;left:6%;color:white;font-size:38px}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-letter{top:6%;right:6%;width:83%}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-p4{top:3%;left:6%;width:34%;--tip:39%}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-p5{top:5%;right:8%;width:28%;--tip:38%}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-g1{top:8%;left:4%;width:37%;--tip:80%;--lean:55deg}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-bruk{top:10%;left:7%;font-size:38px}
+.komik.km-gunung1 .k-comic{grid-template-rows:31fr 36fr 33fr}
+.komik.km-gunung1 .k-comic>.k-frame:first-child{clip-path:polygon(0 0,100% 0,100% 100%,0 90%)}
+.komik.km-gunung1 .k-comic>.k-frame:first-child .art{clip-path:inherit}
+.komik.km-gunung1 .k-pair{margin-top:-20px;clip-path:polygon(0 0,100% 20px,100% 100%,0 100%)}
+.komik.km-gunung1 .k-pair .art{top:3px}
+.komik.km-gunung1 .k-pair:after{content:"";position:absolute;inset:0;clip-path:polygon(0 0,100% 20px,100% 23px,0 3px);background:var(--tinta)}
+.komik.km-gunung1 .k-g3{top:10%}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-g3{top:4%;right:4%;width:84%;--tip:17%;--lean:-16deg}
+.komik.km-pantai1 .k-comic{grid-template-rows:30fr 39fr 30fr}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-g4{bottom:10%;left:6%;width:40%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-say,:is(.km-kota2,.km-kota3,.km-pantai2) .k-note{text-wrap:balance;top:5%}
+.komik.km-kota2 .k-comic{grid-template-rows:34fr 37fr 29fr}
+.komik.km-kota3 .k-comic{grid-template-rows:31fr 38fr 31fr}
+.komik.km-pantai2 .k-comic{grid-template-rows:31fr 37fr 32fr}
+.komik.km-kota3 .k-pair>.k-panel:first-child{clip-path:polygon(0 0,90% 0,100% 100%,0 100%)}
+.komik.km-kota3 .k-pair>.k-panel+.k-panel{clip-path:polygon(0 0,100% 0,100% 100%,9.3% 100%)}
+.komik.km-pantai2 .k-pair>.k-panel:first-child{right:53%}
+.komik.km-pantai2 .k-pair>.k-panel+.k-panel{left:44%;clip-path:polygon(8% 0,100% 0,100% 100%,0 100%)}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-a,:is(.km-kota2,.km-kota3,.km-pantai2) .k-d,:is(.km-kota2,.km-kota3,.km-pantai2) .k-k{left:3%;width:50%;--tip:38%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-b,:is(.km-kota2,.km-kota3,.km-pantai2) .k-e,:is(.km-kota2,.km-kota3,.km-pantai2) .k-m{right:3%;width:39%;--tip:36%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-b{top:9%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-c,:is(.km-kota2,.km-kota3,.km-pantai2) .k-v{right:4%;width:83%;--tip:51%;--lean:-18deg}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-writing{position:absolute;left:12%;width:64%;top:50%;transform:translateY(-50%) rotate(-7deg);font-style:italic;font-weight:800;font-size:18px;line-height:1.25;color:#653948;text-align:center}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-d{width:43%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-e{width:47%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-klik{font-size:24px;bottom:9%;left:34%;color:#fff}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-f{left:3%;width:37%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-h{left:4%;width:79%;--tip:18%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-tok{font-size:19px;right:13%;top:29%;transform:rotate(9deg);color:#fff}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-j{right:5%;width:84%;transform:rotate(2deg)}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-krek{font-size:28px;bottom:8%;left:19%;color:#fff}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-k{width:40%;--tip:28%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-m{width:45%;--tip:58%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-q{left:4%;width:58%;--tip:26%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-u{left:4%;width:86%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-z{left:21%;width:54%;--tip:63%}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-say,:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-note{text-wrap:balance}
+.komik.km-pantai3 .k-comic{grid-template-rows:29fr 38fr 33fr}
+.komik.km-pantai3 .k-pair .k-panel:first-child{right:60%}
+.komik.km-pantai3 .k-pair .k-panel+.k-panel{left:38.5%}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-p1{left:4%;top:4%;width:46%;--tip:22%;--lean:-23deg}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-kle{top:7%;left:7%;font-size:29px}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-p3{bottom:5%;right:4%;width:79%}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-p4{top:3%;left:2%;width:51%;--tip:19%;--lean:14deg}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-p5{right:2%;top:5%;width:43%}
+.komik.km-gunung2 .k-comic{grid-template-rows:29fr 41fr 30fr}
+.komik.km-gunung2 .k-pair .k-panel:first-child{clip-path:polygon(0 0,92% 0,100% 100%,0 100%)}
+.komik.km-gunung2 .k-pair .k-panel+.k-panel{clip-path:polygon(0 0,100% 0,100% 100%,8% 100%)}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-g1{top:8%;left:4%;width:44%;--tip:82%;--lean:52deg}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-recipe{position:absolute;top:24%;left:14%;width:71%;transform:rotate(-4deg);line-height:1.35}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-g3{top:3%;left:5%;width:87%;--tip:20%}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-blup{top:67%;left:14%;font-size:25px;color:white}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-g4{left:4%;top:5%;width:47%}
+.komik.km-gunung3 .k-comic{grid-template-rows:28fr 33fr 39fr}
+.komik.km-gunung3 .k-pair .k-panel:first-child{right:53%;clip-path:none}
+.komik.km-gunung3 .k-pair .k-panel+.k-panel{left:49%;clip-path:none}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-n1{top:6%;left:3%;width:41%}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-tok{right:5%;top:9%;font-size:22px;text-align:right;line-height:1.1;transform:rotate(9deg)}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-n2{top:3%;left:4%;width:92%;--tip:40%}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-n3{top:5%;left:6%;width:87%}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-n4{top:3%;left:2%;width:32%;--tip:24%;--lean:-15deg}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-n5{top:6%;left:35%;width:24%;--tip:12%;--lean:-19deg}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-n6{top:3%;right:2%;width:38%;--tip:11%;--lean:-21deg}
+@media (max-height: 740px) {.komik .k-comic{margin:8px 8px 0;gap:6px}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-comic{margin:8px 8px 0;gap:6px;grid-template-rows:27fr 40fr 31fr}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-say,:is(.km-kota1,.km-pantai1,.km-gunung1) .k-note,:is(.km-kota1,.km-pantai1,.km-gunung1) .k-letter{padding:5px 7px;line-height:1.16}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-k2{top:3%;width:88%;left:3%}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-k4{width:43%;top:4%;--tip:83%;--lean:46deg}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-kring{font-size:21px;bottom:21%;left:3%}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-k1{width:45%}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-g3{width:86%}
+:is(.km-kota1,.km-pantai1,.km-gunung1) .k-letter{width:86%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-say,:is(.km-kota2,.km-kota3,.km-pantai2) .k-note{top:4%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-writing{font-size:17px}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-say:before{height:14px}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-say:after{height:12px}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-j{top:3%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-f{width:38%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-a{--tip:28%}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-tok{font-size:16px;top:32%;transform:rotate(4deg)}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k2a-climb{transform:translate(17px,13px) scale(.89)}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-klik{font-size:21px}
+:is(.km-kota2,.km-kota3,.km-pantai2) .k-v{width:84%}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-comic{margin:8px 8px 0;gap:6px}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-say,:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-note{padding:5px 7px;line-height:1.16}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-recipe{line-height:1.2;top:16%}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .art>svg{height:112%;top:-6%}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-kle{top:5%}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-g1{top:4%}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-p1{top:3%}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-p4{--tip:12%}
+.komik.km-gunung3 .k-pair .art>svg{top:-4%}
+.komik.km-gunung3 .k-pair .k-panel:first-child .art>svg{top:-6%}
+.komik.km-gunung2 .k-pair .k-panel+.k-panel .art>svg{top:-4%}
+:is(.km-pantai3,.km-gunung2,.km-gunung3) .k-n3{top:3%}
+.komik.km-gunung3 .k-comic>.k-frame:last-child .art>svg{top:-7%}
 }
 </style>
 </head>
@@ -1729,6 +1880,8 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 <script src="js/engine.js"></script>
 <script src="js/stories.js"></script>
 <script src="js/art.js"></script>
+<script src="js/capit.js"></script>
+<script src="js/komik.js"></script>
 <script>muat(0.55)</script>
 <script src="js/kabar.js"></script>
 <script src="js/music.js"></script>

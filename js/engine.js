@@ -143,7 +143,7 @@
     { id: 'kecil', name: 'Hotel Mungil' },
   ];
 
-  const NEWS = 8; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
+  const NEWS = 9; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
 
   // Pelangi: muncul saat hujan reda, sekali tiap Hari Hujan. Di gunung yang turun salju, jadi tidak ada pelangi.
   const RAINBOW = { from: 14, to: 18.5, hearts: 2, coins: 1 }; // jam, dan coins = kali bayaran rata-rata
@@ -194,6 +194,12 @@
     { id: 'cuci', name: 'Cuci Kucing', how: 'Gosok, bilas, lalu lap sampai kinclong', unit: 'kucing', target: 10 },
     { id: 'seluncur', name: 'Kucing Seluncur', how: 'Meluncur sejauh mungkin, ambil ikannya', unit: 'poin', target: 100 },
     { id: 'kandang', name: 'Kucing Sekandang', how: 'Kumpulkan kucing yang sama', unit: 'poin', target: 24 },
+    { id: 'capit', name: 'Mesin Capit', how: 'Jepit boneka pakai capit kaki kucing', unit: 'poin', target: 20 },
+  ];
+  const DOLLS = [ // boneka Mesin Capit; id sama dengan DOLLS di games.js
+    { id: 'sarden', name: 'Ikan sarden' }, { id: 'tikus', name: 'Tikus kain' }, { id: 'onigiri', name: 'Onigiri kucing' }, { id: 'benang', name: 'Bola benang' },
+    { id: 'kepiting', name: 'Kepiting' }, { id: 'salju', name: 'Boneka salju' }, { id: 'kerang', name: 'Kerang' }, { id: 'cupcake', name: 'Cupcake' },
+    { id: 'roket', name: 'Roket' }, { id: 'hantu', name: 'Hantu kecil' }, { id: 'kaktus', name: 'Kaktus' }, { id: 'emas', name: 'Kucing emas' },
   ];
 
   // Kucing milik pemain: tinggal di hotel, jalan-jalan antarlantai, dan dielus sekali sehari untuk hati.
@@ -600,6 +606,10 @@
       letters: [], // id surat dari pengelola game yang sudah diambil
       votes: [], // [id surat, pilihan ke berapa] untuk polling yang sudah dijawab
       fish: [], // [nama teman, hari] ikan titipan terakhir yang sudah diambil
+      tos: [], // [nama teman, hari] tos terakhir dari teman yang hatinya sudah diambil
+      tosDay: 0, // hari terakhir menyapa kucing teman yang mampir
+      dolls: {}, // boneka Mesin Capit yang sudah didapat
+      comics: {}, // bab komik yang sudah dibaca
       giftWear: {}, // baju yang didapat dari surat
       tripDay: 0, // hari liburan terakhir
       photos: {}, // foto kenangan menurut momennya
@@ -2160,7 +2170,8 @@
   const gameNew = (s, id) => !s.games.seen[id] && !s.games.best[id];
   /** Sisa permainan yang masih dibayar hari ini. */
   const gamesPaid = (s) => (s.games.day === shiftDay(s) ? Math.max(0, GAME.paid - s.games.played) : GAME.paid);
-  function finishGame(s, id, score) {
+  /** got = boneka yang terjepit, hanya dari Mesin Capit. */
+  function finishGame(s, id, score, got) {
     const game = GAMES.find((g) => g.id === id);
     if (!game) return fail('Permainan tidak dikenal');
     const paid = gamesPaid(s) > 0;
@@ -2172,7 +2183,9 @@
     if (record) s.games.best[id] = score;
     addCoins(s, coins);
     s.hearts += hearts;
-    return { ok: true, id, score, coins, hearts, record, best: s.games.best[id], left: gamesPaid(s) };
+    const dolls = DOLLS.filter((d) => id === 'capit' && Array.isArray(got) && got.includes(d.id) && !s.dolls[d.id]).map((d) => d.id);
+    dolls.forEach((d) => { s.dolls[d] = 1; });
+    return { ok: true, id, score, coins, hearts, record, best: s.games.best[id], left: gamesPaid(s), dolls };
   }
 
   function openMail(s) {
@@ -2336,6 +2349,7 @@
     foto: { coins: 10, hearts: 8, tally: (s) => found(MOMENTS, s.photos) },
     drama: { coins: 20, hearts: 12, tally: (s) => found(DRAMAS, s.dramas) },
     tidur: { coins: 15, hearts: 10, tally: (s) => found(NAPS, s.naps) },
+    boneka: { coins: 15, hearts: 10, tally: (s) => found(DOLLS, s.dolls) },
   };
   /** Hadiah satu album, atau null kalau album itu tidak punya akhir (tetangga, buku tamu). */
   function albumPrize(s, id) {
@@ -2389,17 +2403,47 @@
 
   const FISH = { hearts: 2, keep: 60 }; // hati untuk satu ikan titipan, dan berapa teman yang diingat
   const fishFrom = (x) => typeof x === 'string' && /^[a-z0-9_]{3,16}$/.test(x);
-  const fishReady = (s, name, day) => fishFrom(name) && Number.isInteger(day) && day > 0 && day < 1e6 && !s.fish.some((x) => x[0] === name && x[1] >= day);
-  /** Mengambil semua ikan titipan. list = [[nama, hari], ...] dari server; hari yang sudah diambil dilewati. */
-  function takeFish(s, list) {
-    const fresh = (Array.isArray(list) ? list : []).filter((x, i, all) => Array.isArray(x) && fishReady(s, x[0], x[1]) && all.findIndex((y) => Array.isArray(y) && y[0] === x[0]) === i);
-    if (!fresh.length) return fail('Belum ada ikan titipan');
+  /** key = 'fish' untuk ikan titipan, 'tos' untuk tos dari kucing teman. Aturannya sama: sekali sehari untuk tiap teman. */
+  const fishReady = (s, name, day, key = 'fish') => fishFrom(name) && Number.isInteger(day) && day > 0 && day < 1e6 && !s[key].some((x) => x[0] === name && x[1] >= day);
+  /** Mengambil semua kiriman teman. list = [[nama, hari], ...] dari server; hari yang sudah diambil dilewati. */
+  function takeFish(s, list, key = 'fish') {
+    const fresh = (Array.isArray(list) ? list : []).filter((x, i, all) => Array.isArray(x) && fishReady(s, x[0], x[1], key) && all.findIndex((y) => Array.isArray(y) && y[0] === x[0]) === i);
+    if (!fresh.length) return fail(key === 'tos' ? 'Belum ada tos baru' : 'Belum ada ikan titipan');
     const names = fresh.map((x) => x[0]);
-    s.fish = [...fresh.map((x) => [x[0], x[1]]), ...s.fish.filter((x) => !names.includes(x[0]))].slice(0, FISH.keep);
+    s[key] = [...fresh.map((x) => [x[0], x[1]]), ...s[key].filter((x) => !names.includes(x[0]))].slice(0, FISH.keep);
     const hearts = fresh.length * FISH.hearts;
     s.hearts += hearts;
     return { ok: true, count: fresh.length, hearts };
   }
+  /** Menyapa kucing teman yang mampir: sekali sehari. day = hari menurut server. */
+  function greetVisitor(s, day) {
+    if (!Number.isInteger(day) || day <= 0 || day >= 1e6 || day <= s.tosDay) return fail('Besok ada yang mampir lagi');
+    s.tosDay = day;
+    s.hearts += FISH.hearts;
+    return { ok: true, hearts: FISH.hearts };
+  }
+
+  // ---------------------------------------------------------------- Komik hotel
+
+  /** Bab komik. at = lantai yang dibutuhkan di hotel itu. photo = bab ini menyimpan satu potongan foto. Gambar dan teksnya di komik.js. */
+  const COMICS = [
+    { id: 'kota1', place: 'kota', at: 1, name: 'Kunci di Bawah Keset', photo: true }, { id: 'kota2', place: 'kota', at: 3, name: 'Foto yang Sobek' }, { id: 'kota3', place: 'kota', at: 5, name: 'Papan Nama Baru' },
+    { id: 'pantai1', place: 'pantai', at: 1, name: 'Surat dalam Botol', photo: true }, { id: 'pantai2', place: 'pantai', at: 2, name: 'Kepiting Penagih' }, { id: 'pantai3', place: 'pantai', at: 3, name: 'Lampu Mercusuar' },
+    { id: 'gunung1', place: 'gunung', at: 1, name: 'Teh yang Masih Hangat' }, { id: 'gunung2', place: 'gunung', at: 2, name: 'Resep Sup N' }, { id: 'gunung3', place: 'gunung', at: 3, name: 'Tamu Pertama', photo: true },
+  ];
+  const COMIC = { hearts: 3 }; // sekali untuk tiap bab
+  const comicOpen = (s, id) => { const c = COMICS.find((x) => x.id === id); const h = c && hotelAt(s, c.place); return Boolean(h && h.floors >= c.at); };
+  /** Bab yang sudah terbuka tapi belum dibaca. */
+  const newComics = (s) => (s.guide ? [] : COMICS.filter((c) => !s.comics[c.id] && comicOpen(s, c.id)));
+  const photoParts = (s) => COMICS.filter((c) => c.photo && s.comics[c.id]).length;
+  function readComic(s, id) {
+    if (!comicOpen(s, id)) return fail('Bab ini belum terbuka');
+    const first = !s.comics[id];
+    s.comics[id] = 1;
+    if (first) s.hearts += COMIC.hearts;
+    return { ok: true, first, hearts: first ? COMIC.hearts : 0 };
+  }
+
   /** Hotel teman untuk dilihat saja. Isinya dari server, jadi dibersihkan seperti simpanan. */
   function peekHotel(data, now) {
     const d = obj(data);
@@ -3088,7 +3132,9 @@
     s.letters = [...new Set((Array.isArray(data.letters) ? data.letters : []).filter(letterId))].slice(0, LETTER.keep);
     const voted = new Set();
     s.votes = (Array.isArray(data.votes) ? data.votes : []).filter((x) => Array.isArray(x) && letterId(x[0]) && [0, 1, 2, 3].includes(x[1]) && !voted.has(x[0]) && voted.add(x[0])).map((x) => [x[0], x[1]]).slice(0, LETTER.votes);
-    s.fish = (Array.isArray(data.fish) ? data.fish : []).filter((x, i, all) => Array.isArray(x) && fishFrom(x[0]) && Number.isInteger(x[1]) && x[1] > 0 && x[1] < 1e6 && all.findIndex((y) => Array.isArray(y) && y[0] === x[0]) === i).map((x) => [x[0], x[1]]).slice(0, FISH.keep);
+    ['fish', 'tos'].forEach((key) => { s[key] = (Array.isArray(data[key]) ? data[key] : []).filter((x, i, all) => Array.isArray(x) && fishFrom(x[0]) && Number.isInteger(x[1]) && x[1] > 0 && x[1] < 1e6 && all.findIndex((y) => Array.isArray(y) && y[0] === x[0]) === i).map((x) => [x[0], x[1]]).slice(0, FISH.keep); });
+    s.tosDay = int(data.tosDay, 0, 1e6, 0);
+    [['dolls', DOLLS], ['comics', COMICS]].forEach(([key, list]) => { const had = obj(data[key]); list.forEach((x) => { if (Object.hasOwn(had, x.id) && had[x.id]) s[key][x.id] = 1; }); });
     const worn = obj(data.giftWear);
     PET_LOOK.baju.list.slice(1).forEach(([id]) => { if (Object.hasOwn(worn, id) && worn[id]) s.giftWear[id] = 1; });
     // Simpanan sebelum ada level langsung berdiri di level yang pantas, tanpa rentetan kartu.
@@ -3118,7 +3164,7 @@
   return {
     BRANCHES, BRANCH_IDS, PLACE_IDS, ALL_CATS, WAVE, atBranch, hotelAt, owns, nextBranch, grown, floorList, facilityName, branchNeeds, branchOpen, branchReady, visit, emptyJar, jarLimit, jarTotal, findCount, pickWave,
     PET, PET_LOOK, PET_PARTS, HOTEL_LETTERS, KID, TRICKS, cleanName, renameHotel, petOpen, petLook, petType, adoptPet, petReady, patPet, petFloor, playKid,
-    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, LETTER, letterTaken, takeLetter, voteOf, vote, FISH, fishReady, takeFish, peekHotel, NEWS, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
+    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, LETTER, letterTaken, takeLetter, voteOf, vote, FISH, fishReady, takeFish, greetVisitor, COMICS, COMIC, comicOpen, newComics, photoParts, readComic, DOLLS, peekHotel, NEWS, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
     toCode, fromCode,
     VERSION, MAX_FLOORS, MAX_QUEUE, MAX_ROOM_LEVEL, MAX_FACILITY_LEVEL, MAX_STAFF_LEVEL, OFFLINE_CAP, URGENT,
     WAGE_PERIOD, REPAIR_TAPS, RIOT_TAPS, FIRST_EVENT_AT, SULTAN_LEVEL, NEEDS, CATS, TRAITS, TRAIT_IDS, ROOM_LEVELS,
