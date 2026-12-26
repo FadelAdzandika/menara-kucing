@@ -573,6 +573,10 @@ button.kid { pointer-events: auto; }
 .g-points { display: grid; justify-items: end; }
 .g-best { font-size: 13px; font-weight: 700; }
 .g-end { z-index: 4; }
+.g-pause { z-index: 5; }
+.g-end.g-pause .card { grid-template-columns: minmax(0,1fr); max-width: 302px; }
+.g-pause p { text-wrap: balance; }
+.g-count { font: 400 84px/1 var(--display); color: var(--kunyit); -webkit-text-stroke: 8px var(--tinta); paint-order: stroke fill; }
 .g-end .card { grid-template-columns: minmax(0,1fr); gap: 14px; padding: 24px 18px 18px; background: repeating-linear-gradient(90deg,var(--cover) 0 22px,#fff 22px 44px) top center / 100% 12px no-repeat, var(--kertas-dingin); }
 .g-cheer { position: relative; isolation: isolate; width: 92px; height: 92px; }
 .g-cheer svg { width: 100%; height: 100%; }

@@ -48,12 +48,12 @@
     const rules = RULES[options.id];
     const { box, icon } = options;
     box.innerHTML = `<div class="g-head"><div class="g-title"><b>${options.title}</b><div class="g-say" aria-live="polite"></div></div><span class="g-lives" role="img"></span><span class="g-round" hidden></span><span class="g-points"><span class="g-score" aria-live="polite">0</span>${options.best() ? `<small class="g-best">Rekor ${options.best()}</small>` : ''}</span><button class="icon-btn" data-g="close" aria-label="Keluar dari permainan">${icon('tutup')}</button></div>
-      <div class="g-bar"><i></i></div><div class="g-area"><div class="g-field" tabindex="0" role="application" aria-label="${HINT[options.id]}"><div class="g-back">${options.paint('scenery', options.id)}</div><div class="g-items"></div></div><div class="g-start"${ready ? ' hidden' : ''}>${ready ? '' : readyHTML(options)}</div><div class="g-end" hidden></div></div><p class="g-hint">${HINT[options.id]}</p>`;
+      <div class="g-bar"><i></i></div><div class="g-area"><div class="g-field" tabindex="0" role="application" aria-label="${HINT[options.id]}"><div class="g-back">${options.paint('scenery', options.id)}</div><div class="g-items"></div></div><div class="g-start"${ready ? ' hidden' : ''}>${ready ? '' : readyHTML(options)}</div><div class="g-end" hidden></div><div class="g-end g-pause" role="alertdialog" aria-label="Keluar dari permainan?" hidden></div></div><p class="g-hint">${HINT[options.id]}</p>`;
     box.hidden = false;
     box.parentElement.classList.add('playing');
     box.dataset.game = options.id;
     box.classList.toggle('waiting', !ready);
-    now = { ...options, place: undefined, far: undefined, demo: null, done: false, waiting: !ready, rules, s: rules.create({ types: options.types, rider: options.rider, rng: Math.random }), nodes: new Map(), last: 0, scale: 1, keys: 0, keysY: 0, field: box.querySelector('.g-field'), items: box.querySelector('.g-items') };
+    now = { ...options, place: undefined, far: undefined, paused: false, count: 0, drag: null, hold: false, demo: null, done: false, waiting: !ready, rules, s: rules.create({ types: options.types, rider: options.rider, rng: Math.random }), nodes: new Map(), last: 0, scale: 1, keys: 0, keysY: 0, field: box.querySelector('.g-field'), items: box.querySelector('.g-items') };
     fit();
     if (!ready && options.fresh()) teach();
     if (now.demo) box.querySelector('[data-g="go"]').focus({ preventScroll: true }); else now.field.focus({ preventScroll: true });
@@ -110,12 +110,44 @@
     now.last = time;
     const { s, rules } = now;
     if (now.waiting) { if (now.demo) showDemo(dt); now.frame = requestAnimationFrame(loop); return; }
+    if (now.paused) { countdown(dt); now.frame = requestAnimationFrame(loop); return; }
     if (now.keys && rules.move) rules.move(s, (s.goal === undefined ? s.x : s.goal) + now.keys * 330 * dt);
     if ((now.keys || now.keysY) && rules.rub) rules.rub(s, s.x + now.keys * 330 * dt, s.y + now.keysY * 330 * dt);
     rules.step(s, dt);
     s.news.splice(0).forEach(tell);
     draw();
     if (s.over) finish(); else now.frame = requestAnimationFrame(loop);
+  }
+
+  /** Keluar di tengah permainan ditanya dulu, supaya X yang tertekan tidak sengaja tidak membuang permainannya. */
+  function leave() {
+    if (now.waiting || now.done) { quit(); return; }
+    if (now.paused && !now.count) return;
+    Object.assign(now, { paused: true, count: 0, keys: 0, keysY: 0, hold: false, drag: null });
+    const box = now.box.querySelector('.g-pause');
+    box.innerHTML = `<div class="card"><div class="g-result"><h2>Keluar dari permainan?</h2><p>Permainannya dijeda. Kalau keluar, nilai yang ini tidak disimpan.</p></div><div class="g-choices"><button class="btn" data-g="stay">Lanjut main</button><button class="btn plain" data-g="quit">Ya, keluar</button></div></div>`;
+    box.hidden = false;
+    box.querySelector('button').focus({ preventScroll: true });
+  }
+  function quit() { const { close } = now; stop(); close(); }
+  /** Hitungan singkat sebelum jalan lagi, supaya pemain sempat bersiap. */
+  function stay() {
+    if (now.count) return;
+    now.count = 1.8;
+    now.box.querySelector('.g-pause').innerHTML = '<b class="g-count" aria-live="polite">3</b>';
+    now.field.focus({ preventScroll: true });
+  }
+  function countdown(dt) {
+    if (!now.count) return;
+    now.count = Math.max(0, now.count - dt);
+    if (now.count) {
+      const text = String(Math.ceil(now.count / 0.6));
+      const box = now.box.querySelector('.g-count');
+      if (box.textContent !== text) box.textContent = text;
+      return;
+    }
+    now.box.querySelector('.g-pause').hidden = true;
+    now.paused = false;
   }
 
   /** Tap pertama hanya memulai; tidak ikut menjatuhkan kucing atau menunjuk pelaku. */
@@ -231,7 +263,7 @@
   }
 
   function press(event) {
-    if (!now || now.done || now.demo || !event.target.closest('.g-area') || event.target.closest('[data-g]')) return;
+    if (!now || now.done || now.paused || now.demo || !event.target.closest('.g-area') || event.target.closest('[data-g]')) return;
     const { s, rules } = now;
     if (now.waiting) { go(); if (rules.rub) rules.rub(s, ...toField(event), true); }
     else if (rules.rub) rules.rub(s, ...toField(event), true);
@@ -245,7 +277,7 @@
     if (event.pointerType !== 'mouse') event.preventDefault();
   }
   function slide(event) {
-    if (!now || now.done || now.waiting) return;
+    if (!now || now.done || now.paused || now.waiting) return;
     if (now.rules.rub) now.rules.rub(now.s, ...toField(event));
     else if (now.rules.jump) {
       const d = now.drag;
@@ -275,22 +307,24 @@
     if (now.done && el.dataset.g !== 'close' && performance.now() - now.shownAt < 400) return;
     if (el.dataset.g === 'go') { go(); return; }
     now.sound('tap');
+    if (el.dataset.g === 'close' && !now.done) { leave(); return; }
+    if (el.dataset.g === 'stay') { stay(); return; }
     if (el.dataset.g === 'how') { teach(); now.box.querySelector('[data-g="go"]').focus({ preventScroll: true }); return; }
-    if (el.dataset.g === 'again') start(now, true); else { const { close } = now; stop(); close(); }
+    if (el.dataset.g === 'again') start(now, true); else quit();
   }
 
   function key(event) {
     if (!now) return;
     const down = event.type === 'keydown';
-    if (event.key === 'Escape' && down) { const { close } = now; stop(); close(); event.stopPropagation(); return; }
+    if (event.key === 'Escape' && down) { if (!event.repeat) { if (now.paused && !now.count) stay(); else leave(); } event.stopPropagation(); return; }
     if (event.key === 'Tab') { // fokus tetap di dalam permainan
-      const list = [...now.box.querySelectorAll('button')].filter((b) => b.offsetParent);
+      const list = [...now.box.querySelectorAll(now.paused && !now.count ? '.g-pause button' : 'button')].filter((b) => b.offsetParent);
       const edge = event.shiftKey ? list[0] : list[list.length - 1];
       if (down && document.activeElement === edge) { (event.shiftKey ? list[list.length - 1] : list[0]).focus(); event.preventDefault(); }
       event.stopPropagation();
       return;
     }
-    if (now.done) return;
+    if (now.done || now.paused) return;
     if (now.waiting) {
       if (down && !event.repeat && [' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) && !event.target.closest('button')) { go(); event.preventDefault(); }
       return;

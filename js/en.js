@@ -2424,6 +2424,10 @@
     "Boneka dari Mesin Capit sekarang bisa dipajang. Tap sebuah kamar, lalu pilih bonekanya. Tamu suka memeluknya.": "You can now display plushies from the Claw Machine. Tap a room and pick one. Guests love to hug them.",
     "Bayar sekali, dan celengan hotel yang kamu tinggal terisi {} kali lebih cepat. Ada di Menu, bagian Cabang.": "Pay once, and the piggy bank of a hotel you left fills {}x faster. It's in the Menu, under Branches.",
     "Kumpulkan empat kucing yang sama dalam satu kandang. Tap satu kandang, lalu tap tujuannya.": "Gather four matching cats in one crate. Tap a crate, then tap where they should go.",
+    "Keluar dari permainan?": "Leave the game?",
+    "Permainannya dijeda. Kalau keluar, nilai yang ini tidak disimpan.": "The game is paused. If you leave, this score won't be saved.",
+    "Lanjut main": "Keep playing",
+    "Ya, keluar": "Yes, leave",
   };
 
   const KEY = 'menara-meong-bahasa';
