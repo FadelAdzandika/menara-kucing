@@ -6,9 +6,9 @@
  */
 'use strict';
 
-const VERSION = 'ecab7ff23723';
+const VERSION = '170b32b586b6';
 // Sidik jari seluruh berkas di FILES. Kalau unduhannya tidak cocok, versi itu ditolak dan dicoba lagi nanti.
-const SUM = 'b5716a056cac';
+const SUM = 'add331f21041';
 const PREFIX = 'menara-meong-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
@@ -17,6 +17,8 @@ const FILES = [
   'js/engine.js',
   'js/stories.js',
   'js/art.js',
+  'js/capit.js',
+  'js/komik.js',
   'js/kabar.js',
   'js/music.js',
   'js/games.js',

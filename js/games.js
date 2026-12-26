@@ -559,6 +559,137 @@
     },
   };
 
+  // ---------------------------------------------------------------- Mesin Capit
+
+  // Tanpa waktu. Geser untuk membidik, lepas untuk menjepit. Meleset atau dapat sandal = satu nyawa.
+  // reach = jarak tepat yang masih terjepit, makin sempit; sway = goyangan tumpukan, makin lebar; gold = peluang kucing emas.
+  const CLAW = { lives: 3, base: 77, first: 112, edge: 34, gap: 51, tier: 38, w: 58, claw: 96, rest: 128, chute: 50, reach: [16, 9], full: 24, sway: 16, calm: 3, gold: 0.05, sandal: 0.12, trap: 8, worth: 3, down: 0.42, shut: 0.14, up: 0.42, carry: 0.4, drop: 0.3, fall: 0.45 };
+  const DOLLS = ['sarden', 'tikus', 'onigiri', 'benang', 'kepiting', 'salju', 'kerang', 'cupcake', 'roket', 'hantu', 'kaktus', 'emas'];
+  const heatOf = (s) => Math.min(1, s.score / CLAW.full);
+  const capit = {
+    create({ rng }) {
+      const s = { id: 'capit', score: 0, lives: CLAW.lives, over: false, w: FIELD.w, h: FIELD.h, x: 170, goal: 170, phase: 'aim', left: 0, t: 0, held: null, n: 0, pile: [], got: [], rng, news: [] };
+      capit.fill(s);
+      return s;
+    },
+    /** Ukuran mesin mengikuti layar: lebih tinggi di HP tegak, lebih lebar di HP miring. */
+    size(s, w, h) {
+      if (s.w === w && s.h === h) return;
+      s.w = w; s.h = h;
+      s.x = clamp(s.x, 84, w - CLAW.edge);
+      s.goal = s.x;
+      capit.fill(s);
+    },
+    slots(s) {
+      const n = Math.max(4, Math.round((s.w - CLAW.first - CLAW.edge) / CLAW.gap) + 1);
+      const gap = (s.w - CLAW.first - CLAW.edge) / (n - 1);
+      const rows = s.h >= 450 ? 3 : 2;
+      return Array.from({ length: rows }, (_, row) => Array.from({ length: n - row }, (__, i) => ({ row, x: CLAW.first + gap * (i + row / 2), y: s.h - CLAW.base - row * CLAW.tier }))).flat();
+    },
+    fresh(s, slot, falling) {
+      const seen = s.pile.map((d) => d.kind);
+      const spare = DOLLS.slice(0, -1).filter((k) => !seen.includes(k));
+      const r = s.rng();
+      const kind = s.score >= CLAW.calm && r < CLAW.gold && !seen.includes('emas') ? 'emas' : s.score >= CLAW.trap && r > 1 - CLAW.sandal && seen.filter((k) => k === 'sandal').length < 2 ? 'sandal' : pick(spare.length ? spare : DOLLS.slice(0, -1).filter((k) => !seen.slice(-7).includes(k)), s.rng);
+      return { id: s.n++, kind, slot, r: (s.rng() - 0.5) * 30, fall: falling ? 1 : 0 };
+    },
+    fill(s) {
+      const old = s.pile;
+      s.pile = [];
+      capit.slots(s).forEach((_, i) => { s.pile.push(old[i] ? { ...old[i], slot: i } : capit.fresh(s, i)); });
+    },
+    /** Letak boneka sekarang, termasuk goyangannya. Yang di atas bergoyang lebih jauh. */
+    at(s, d) {
+      const slot = capit.slots(s)[d.slot];
+      const wide = CLAW.sway * Math.min(1, Math.max(0, s.score - CLAW.calm) / CLAW.full);
+      return { x: slot.x + Math.sin(s.t * (1.2 + heatOf(s)) + slot.row * 1.4) * wide * (0.4 + slot.row * 0.3), y: slot.y - d.fall * d.fall * (slot.y - 60), row: slot.row };
+    },
+    /** Boneka yang akan terjepit di x: yang paling atas lebih dulu. */
+    under(s, x) {
+      const reach = CLAW.reach[0] + (CLAW.reach[1] - CLAW.reach[0]) * heatOf(s);
+      return s.pile.filter((d) => !d.fall).map((d) => ({ d, ...capit.at(s, d) })).filter((p) => Math.abs(p.x - x) <= reach).sort((a, b) => b.row - a.row || Math.abs(a.x - x) - Math.abs(b.x - x))[0] || null;
+    },
+    move(s, x) { s.goal = clamp(x, 84, s.w - CLAW.edge); },
+    /** Jari dilepas: capit turun. Selama capit bekerja, lepasan lain diabaikan. */
+    release(s) {
+      if (s.over || s.phase !== 'aim') return;
+      s.x = s.goal;
+      s.phase = 'down';
+      s.left = CLAW.down;
+      s.news.push('turun');
+    },
+    tap: (s) => capit.release(s),
+    /** Dalamnya capit turun: 0 = di atas, 1 = menyentuh tumpukan. */
+    depth: (s) => ({ down: 1 - s.left / CLAW.down, shut: 1, up: s.left / CLAW.up }[s.phase] || 0),
+    clawY(s) {
+      const low = s.aim === undefined ? s.h - CLAW.base - CLAW.tier : s.aim;
+      const d = capit.depth(s);
+      return CLAW.rest + (low - CLAW.rest) * d * d * (3 - 2 * d);
+    },
+    miss(s, news) { s.lives--; s.news.push(news); },
+    step(s, dt) {
+      if (s.over) return;
+      s.t += dt;
+      s.pile.forEach((d) => { d.fall = Math.max(0, d.fall - dt / CLAW.fall); });
+      if (s.phase === 'aim') {
+        const far = s.goal - s.x;
+        s.x += clamp(far, -620 * dt, 620 * dt);
+        if (!s.lives) s.over = true;
+        return;
+      }
+      if (s.phase === 'down') { // capit berhenti tepat di boneka yang ada di bawahnya
+        const hit = capit.under(s, s.x);
+        s.aim = hit ? hit.y - 22 : s.h - CLAW.base - 16;
+      }
+      s.left = Math.max(0, s.left - dt);
+      if (s.phase === 'carry') s.x = s.from + (CLAW.chute - s.from) * (1 - s.left / CLAW.carry);
+      if (s.phase === 'back') s.x = CLAW.chute + (84 - CLAW.chute) * (1 - s.left / CLAW.carry);
+      if (s.left) return;
+      const next = (phase, left) => { s.phase = phase; s.left = left; };
+      if (s.phase === 'down') {
+        const hit = capit.under(s, s.x);
+        if (hit) {
+          s.held = hit.d;
+          s.pile.splice(s.pile.indexOf(hit.d), 1, capit.fresh(s, hit.d.slot, true));
+          s.news.push('jepit');
+        } else capit.miss(s, 'luput');
+        next('shut', CLAW.shut);
+      } else if (s.phase === 'shut') next('up', CLAW.up);
+      else if (s.phase === 'up') {
+        s.aim = undefined;
+        s.from = s.x;
+        if (s.held) next('carry', CLAW.carry); else next('aim', 0);
+      } else if (s.phase === 'carry') next('drop', CLAW.drop);
+      else if (s.phase === 'drop') {
+        const { kind } = s.held;
+        s.held = null;
+        if (kind === 'sandal') capit.miss(s, 'sandal');
+        else {
+          s.score += kind === 'emas' ? CLAW.worth : 1;
+          s.got.push(kind);
+          s.news.push(kind === 'emas' ? 'langka' : 'dapat');
+        }
+        next('back', CLAW.carry);
+      } else { s.x = 84; next('aim', 0); }
+    },
+    status: (s) => ({ kind: 'lives', left: s.lives }),
+    scene(s) {
+      const list = s.pile.map((d) => { const p = capit.at(s, d); return { id: 'b' + d.id, row: p.row, art: d.kind === 'sandal' ? ['toy', 'sandal'] : ['capit', 'boneka', d.kind], w: d.kind === 'sandal' ? CLAW.w - 10 : CLAW.w, x: p.x, y: p.y, r: d.r * (1 - d.fall), mid: true }; }).sort((a, b) => b.row - a.row);
+      const y = capit.clawY(s);
+      if (s.held) {
+        const fallen = s.phase === 'drop' ? 1 - s.left / CLAW.drop : 0;
+        const low = s.phase === 'shut' ? s.aim + 22 : y + 36;
+        list.push({ id: 'b' + s.held.id, art: s.held.kind === 'sandal' ? ['toy', 'sandal'] : ['capit', 'boneka', s.held.kind], w: s.held.kind === 'sandal' ? CLAW.w - 10 : CLAW.w, x: s.x, y: low + fallen * fallen * (s.h - CLAW.base - low), r: 0, z: 1 - fallen * 0.25, mid: true });
+      }
+      const open = s.phase === 'aim' || s.phase === 'down' || s.phase === 'back' || s.phase === 'drop' ? 1 : 0;
+      if (s.phase === 'aim' && s.lives) list.push({ id: 'garis', art: ['capit', 'garis', Math.max(40, s.h - CLAW.base - CLAW.rest - CLAW.tier - 40)], w: 4, x: s.x, y: s.h - CLAW.base - CLAW.tier - 36 });
+      list.push({ id: 'tali', art: ['capit', 'tali'], w: 10, x: s.x, y: y - 58 }, { id: 'capit', art: ['capit', 'capit', open], w: CLAW.claw, x: s.x, y },
+        { id: 'corong', art: ['capit', 'corong'], w: 68, x: CLAW.chute, y: s.h - CLAW.base + 1, front: true }, { id: 'atap', art: ['capit', 'atap', s.w], w: s.w, x: s.w / 2, y: 58, front: true },
+        { id: 'tuas', art: ['capit', 'tuas'], w: 42, x: 122 + (clamp(s.x, 84, s.w - CLAW.edge) - 84) / (s.w - CLAW.edge - 84) * (s.w - 122 - 44), y: s.h - 16, front: true });
+      return list;
+    },
+  };
+
   // ---------------------------------------------------------------- Contoh main untuk tutorial
 
   /**
@@ -611,6 +742,12 @@
       const at = step && kandang.place(s, i);
       return poke(s, m, dt, at && { x: at.x, y: at.y - 26 }, () => { kandang.choose(s, i); if (i === step[1]) m.plan.shift(); });
     },
+    capit(s, m, dt) {
+      const top = s.phase === 'aim' && s.pile.filter((d) => d.kind !== 'sandal' && !d.fall).map((d) => capit.at(s, d)).sort((a, b) => b.row - a.row || a.x - b.x)[s.score % 3];
+      if (top && glide(m, top.x, 330, 170 * dt) && m.wait <= 0) { capit.move(s, m.x); capit.release(s); m.wait = 1; }
+      if (top) capit.move(s, m.x);
+      return { x: m.x, y: 330, down: s.phase === 'aim' };
+    },
     seluncur(s, m, dt) {
       const goal = s.items.filter((f) => (f.kind in SLIDE.kinds || f.kind === 'lompatan') && f.y > SLIDE.y).sort((a, b) => a.y - b.y)[0];
       glide(m, goal ? goal.x : s.x, 214, 260 * dt);
@@ -632,6 +769,6 @@
     return { step: d.step, now: () => d.s, point: () => d.hand };
   }
 
-  const RULES = { menara, ikan, lift, umpet, cuci, seluncur, kandang };
-  return { FIELD, RULES, STACK, FISH, LIFT, TELLS, HIDE, WASH, SLIDE, HOME, demo };
+  const RULES = { menara, ikan, lift, umpet, cuci, seluncur, kandang, capit };
+  return { FIELD, RULES, STACK, FISH, LIFT, TELLS, HIDE, WASH, SLIDE, HOME, CLAW, DOLLS, demo };
 });

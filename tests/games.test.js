@@ -373,5 +373,31 @@ test('hadiah: tiga permainan pertama tiap hari dibayar, rekor selalu tersimpan',
   assert.ok(Number.isSafeInteger(bad.games.best.lift));
   const old = E.toSave(s, 0);
   delete old.games;
-  assert.deepEqual(E.restore(old, 0).games.best, { menara: 0, ikan: 0, lift: 0, umpet: 0, cuci: 0, seluncur: 0, kandang: 0 });
+  assert.deepEqual(E.restore(old, 0).games.best, { menara: 0, ikan: 0, lift: 0, umpet: 0, capit: 0, cuci: 0, seluncur: 0, kandang: 0 });
+});
+
+test('Mesin Capit: tiga kali meleset selesai, bidikan tepat selalu dapat', () => {
+  const { capit } = G.RULES;
+  assert.deepEqual(G.DOLLS, E.DOLLS.map((d) => d.id));
+  const jalan = (s, n) => { for (let i = 0; i < n && !s.over; i++) capit.step(s, 1 / 60); };
+  for (const [w, h] of [[360, 460], [340, 380], [560, 300]]) {
+    const s = capit.create({ rng: E.makeRng(w) });
+    capit.size(s, w, h);
+    for (let i = 0; i < 10; i++) {
+      const top = s.pile.filter((d) => !d.fall && d.kind !== 'sandal').map((d) => capit.at(s, d)).filter((p) => p.row === 0 || capit.under(s, p.x)).sort((a, b) => b.row - a.row)[0];
+      capit.move(s, top.x);
+      jalan(s, 40);
+      if (s.phase === 'aim') { const now = s.pile.filter((d) => !d.fall && d.kind !== 'sandal').map((d) => capit.at(s, d)).sort((a, b) => b.row - a.row)[0]; capit.move(s, now.x); }
+      capit.release(s);
+      capit.release(s); // lepasan ganda diabaikan
+      jalan(s, 400);
+      assert.equal(s.phase, 'aim', 'capit selalu kembali siap');
+    }
+    assert.ok(s.score >= 6, `${w}x${h}: ${s.score}`);
+    assert.equal(s.got.length + s.got.filter((k) => k === 'emas').length * 2, s.score);
+    s.lives = 3;
+    s.pile = [];
+    for (let i = 0; i < 3; i++) { assert.equal(s.over, false); capit.release(s); jalan(s, 400); s.pile = []; }
+    assert.ok(s.over && s.lives === 0);
+  }
 });

@@ -155,15 +155,18 @@ function buat(redis, awalan = 'mm:') {
   // Teman. Tiap akun punya daftar nama: y = berteman, k = kuajak, m = mengajakku, t = kutolak (ajakannya tidak tampil lagi, dan dia tidak diberi tahu).
   const kTeman = (nama) => awalan + 'teman:' + nama.toLowerCase();
   const kIkan = (nama) => awalan + 'ikan:' + nama.toLowerCase(); // pengirim -> hari terakhir menitip ikan
+  const kTos = (nama) => awalan + 'tos:' + nama.toLowerCase(); // penyapa -> hari terakhir tos; '*' = hari terakhir pemilik akun ini menyapa
   const hariIni = () => Math.floor((Date.now() + 7 * 36e5) / 864e5); // hari menurut WIB
   const pasangan = (isi) => Array.from({ length: isi.length / 2 }, (_, i) => [isi[2 * i], isi[2 * i + 1]]);
   const daftarTeman = async (nama) => pasangan(await redis('HGETALL', kTeman(nama)) || []);
   const banyakTeman = (daftar) => daftar.filter((x) => x[1] === 'y' || x[1] === 'k').length;
   /** Ajakan dan ikan yang menunggu, ikut dikirim waktu game menengok akun. */
   async function kabarTeman(nama) {
-    const [teman, ikan] = await redis.banyak([['HGETALL', kTeman(nama)], ['HGETALL', kIkan(nama)]]);
+    const [teman, ikan, tos] = await redis.banyak([['HGETALL', kTeman(nama)], ['HGETALL', kIkan(nama)], ['HGETALL', kTos(nama)]]);
     const status = Object.fromEntries(pasangan(teman || []));
-    return { ajakan: Object.values(status).filter((x) => x === 'm').length, ikan: pasangan(ikan || []).filter(([n]) => status[n] === 'y').map(([n, h]) => [n, angka(h)]) };
+    const dari = (isi) => pasangan(isi || []).filter(([n]) => status[n] === 'y').map(([n, h]) => [n, angka(h)]);
+    const hari = hariIni();
+    return { ajakan: Object.values(status).filter((x) => x === 'm').length, ikan: dari(ikan), tos: dari(tos), hari, sudahTos: pasangan(tos || []).some(([n, h]) => n === '*' && angka(h) === hari) };
   }
   /** Nama teman yang diminta, sesudah dipastikan memang berteman dari kedua sisi. */
   async function pastikanTeman(aku, nama) {
@@ -432,7 +435,7 @@ function buat(redis, awalan = 'mm:') {
       const dia = nama.toLowerCase();
       const [status, balik] = await redis.banyak([['HGET', kTeman(aku), dia], ['HGET', kTeman(dia), aku]]);
       if (status === 'm') await redis('HSET', kTeman(aku), dia, 't');
-      else if (status === 'k' || status === 'y') await redis.banyak([['HDEL', kTeman(aku), dia], ['HDEL', kIkan(aku), dia], ['HDEL', kIkan(dia), aku], ...(balik && balik !== 't' ? [['HDEL', kTeman(dia), aku]] : [])]);
+      else if (status === 'k' || status === 'y') await redis.banyak([['HDEL', kTeman(aku), dia], ['HDEL', kIkan(aku), dia], ['HDEL', kIkan(dia), aku], ['HDEL', kTos(aku), dia], ['HDEL', kTos(dia), aku], ...(balik && balik !== 't' ? [['HDEL', kTeman(dia), aku]] : [])]);
       return {};
     },
     /** Isi Hotel Kota teman untuk digambar. Hanya bagian yang memang terlihat di layarnya. */
@@ -451,6 +454,15 @@ function buat(redis, awalan = 'mm:') {
       const aku = (await akunDari(token)).nama.toLowerCase();
       await redis('HSET', kIkan(await pastikanTeman(aku, nama)), aku, hariIni());
       return {};
+    },
+    /** Tos dengan kucing teman yang mampir: satu teman sehari, dan keduanya dapat hati. */
+    async temanTos({ token, nama }) {
+      const aku = (await akunDari(token)).nama.toLowerCase();
+      const dia = await pastikanTeman(aku, nama);
+      const hari = hariIni();
+      if (angka(await redis('HGET', kTos(aku), '*')) === hari) return { hari, sudah: true };
+      await redis.banyak([['HSET', kTos(aku), '*', hari], ['HSET', kTos(dia), aku, hari]]);
+      return { hari };
     },
     /** Saran untuk pengelola game. id dibuat perangkat, jadi kiriman ulang karena jawabannya tidak sampai tidak dihitung dua kali. */
     async saran({ token, id, jenis, isi, versi, hp }) {
@@ -486,7 +498,7 @@ function buat(redis, awalan = 'mm:') {
       await redis('DEL', kAkun(a.nama), kSesi(token));
       await redis.banyak([['ZREM', kAktif, a.nama.toLowerCase()], ['ZREM', kLahir, a.nama.toLowerCase()]]);
       const kenal = (await daftarTeman(a.nama)).map((x) => x[0]);
-      await redis.banyak([...kenal.flatMap((n) => [['HDEL', kTeman(n), a.nama.toLowerCase()], ['HDEL', kIkan(n), a.nama.toLowerCase()]]), ['DEL', kTeman(a.nama), kIkan(a.nama)]]);
+      await redis.banyak([...kenal.flatMap((n) => [['HDEL', kTeman(n), a.nama.toLowerCase()], ['HDEL', kIkan(n), a.nama.toLowerCase()], ['HDEL', kTos(n), a.nama.toLowerCase()]]), ['DEL', kTeman(a.nama), kIkan(a.nama), kTos(a.nama)]]);
       const milik = (await semuaDi(kSaran)).filter((x) => x.nama.toLowerCase() === a.nama.toLowerCase()).map((x) => x.id);
       if (milik.length) await redis.banyak([['HDEL', kSaran, ...milik], ['ZREM', kSaranBaru, ...milik], ['ZREM', kSaranBeres, ...milik]]);
       return {};

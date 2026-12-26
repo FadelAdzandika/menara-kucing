@@ -61,16 +61,23 @@
     let teman = null; // null = belum pernah dimuat
     let ajakan = 0; // ajakan berteman yang menunggu
     let ikan = []; // [nama, hari] titipan dari teman
+    let tos = []; // [nama, hari] tos dari teman
+    let hari = 0; // hari menurut server
+    let sudahTos = true; // sudah menyapa kucing teman hari ini
+    const kiriman = (isi) => (Array.isArray(isi) ? isi : []).filter((x) => Array.isArray(x) && NAMA.test(x[0]) && Number.isInteger(x[1])).map((x) => [String(x[0]), x[1]]);
     const kabarTeman = (r) => {
       ajakan = Math.max(0, Math.floor(Number(r.ajakan)) || 0);
-      ikan = (Array.isArray(r.ikan) ? r.ikan : []).filter((x) => Array.isArray(x) && NAMA.test(x[0]) && Number.isInteger(x[1])).map((x) => [String(x[0]), x[1]]);
+      ikan = kiriman(r.ikan);
+      tos = kiriman(r.tos);
+      hari = Number.isInteger(r.hari) ? r.hari : 0;
+      sudahTos = !hari || Boolean(r.sudahTos);
     };
     const angkaSaja = (x) => Object.fromEntries(Object.entries(x && typeof x === 'object' ? x : {}).filter((y) => Number.isInteger(y[1]) && y[1] > 0));
     let temanSaat = -Infinity; // kapan daftarnya terakhir dimuat
     const rapiTeman = (daftar) => (Array.isArray(daftar) ? daftar : []).filter((x) => x && NAMA.test(x.nama) && ['y', 'k', 'm'].includes(x.status))
       .map((x) => ({ nama: String(x.nama), status: x.status, level: Number(x.level) || 1, lantai: Number(x.lantai) || 1, rupa: x.rupa && typeof x.rupa === 'object' ? x.rupa : {}, rekor: angkaSaja(x.rekor), dititipi: Boolean(x.dititipi) }))
       .sort((a, b) => a.nama.localeCompare(b.nama));
-    const lupaTeman = () => { teman = null; ajakan = 0; ikan = []; };
+    const lupaTeman = () => { teman = null; ajakan = 0; ikan = []; tos = []; hari = 0; sudahTos = true; };
     const titipan = (r) => { if (r.surat) suratku = rapi(r.surat); if (r.teman) kabarTeman(r.teman); };
 
     const siapa = () => {
@@ -165,14 +172,18 @@
       temanBasi: () => !teman || jam() - temanSaat > 3 * 60e3,
       ajakan: () => ajakan,
       ikan: () => ikan,
+      tos: () => tos,
+      hari: () => hari,
+      sudahTos: () => sudahTos,
       async muatTeman() {
         const r = await untukku({ aksi: 'teman' });
         if (!r.gagal) { teman = rapiTeman(r.teman); temanSaat = jam(); kabarTeman(r); }
         return r;
       },
-      /** aksi: temanAjak, temanLepas, temanKunjung, temanIkan. Daftar di layar langsung disesuaikan kalau berhasil. */
+      /** aksi: temanAjak, temanLepas, temanKunjung, temanIkan, temanTos. Daftar di layar langsung disesuaikan kalau berhasil. */
       async urusTeman(aksi, nama) {
         const r = await untukku({ aksi, nama });
+        if (!r.gagal && aksi === 'temanTos') sudahTos = true;
         if (r.gagal || !teman) return r;
         const sama = (x) => x.nama.toLowerCase() === nama.toLowerCase();
         if (aksi === 'temanLepas') { teman = teman.filter((x) => !sama(x)); ajakan = teman.filter((x) => x.status === 'm').length; }
