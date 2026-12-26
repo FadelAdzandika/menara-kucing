@@ -13,6 +13,11 @@
     versi: () => window.Kabar[0].versi,
     baca() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } },
     tulis(isi) { try { if (isi) localStorage.setItem(KEY, JSON.stringify(isi)); else localStorage.removeItem(KEY); } catch (e) { /* penyimpanan diblokir: akun hanya berlaku sampai halaman ditutup */ } },
+    baruId: () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => (b % 36).toString(36)).join(''),
+    alat: {
+      baca() { try { return localStorage.getItem('menara-meong-alat'); } catch (e) { return null; } },
+      tulis(id) { try { localStorage.setItem('menara-meong-alat', id); } catch (e) { /* berlaku sampai halaman ditutup */ } },
+    },
     async umum() {
       try { const r = await fetch('api/akun', { cache: 'no-store' }); return r.ok ? (await r.json()).surat : null; } catch (e) { return null; }
     },
@@ -31,7 +36,7 @@
   });
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  return function buat({ ada, baca, tulis, kirim, umum = async () => null, versi = () => '', jam = Date.now }) {
+  return function buat({ ada, baca, tulis, kirim, umum = async () => null, versi = () => '', jam = Date.now, baruId = () => '', alat = { baca: () => null, tulis() {} } }) {
     let diingat = null; // cadangan kalau browser memblokir penyimpanan
     let sibuk = false;
     let ganti = 0; // bertambah tiap kali pemain berbuat sesuatu
@@ -39,9 +44,19 @@
 
     let suratUmum = []; // untuk semua pemain, juga yang tanpa akun
     let suratku = []; // hanya untuk akun ini
+    const polling = (x) => {
+      if (!Array.isArray(x.pilihan) || x.pilihan.length < 2 || x.pilihan.length > 4 || !x.pilihan.every((y) => typeof y === 'string')) return {};
+      return { pilihan: x.pilihan.slice(), hasil: hitungan(x.hasil, x.pilihan.length) };
+    };
+    const hitungan = (hasil, n) => Array.from({ length: n }, (_, i) => Math.max(0, Math.floor(Number(Array.isArray(hasil) ? hasil[i] : 0)) || 0));
+    let kodeAlat = ''; // kode acak perangkat ini, supaya satu perangkat satu suara
+    const alatIni = () => {
+      if (!kodeAlat) { kodeAlat = alat.baca() || ''; if (!/^[a-z0-9]{12,40}$/.test(kodeAlat)) { kodeAlat = baruId(); alat.tulis(kodeAlat); } }
+      return kodeAlat;
+    };
     /** Isinya datang dari luar, jadi bentuknya dirapikan sebelum dipakai layar. */
     const rapi = (daftar) => (Array.isArray(daftar) ? daftar : []).filter((x) => x && /^[a-z0-9]{8,20}$/.test(x.id) && typeof x.judul === 'string' && x.sampai > 0)
-      .map((x) => ({ id: String(x.id), judul: x.judul, isi: String(x.isi || ''), koin: Number(x.koin) || 0, hati: Number(x.hati) || 0, baju: String(x.baju || ''), at: Number(x.at) || 0, sampai: Number(x.sampai) }));
+      .map((x) => ({ ...polling(x), id: String(x.id), judul: x.judul, isi: String(x.isi || ''), koin: Number(x.koin) || 0, hati: Number(x.hati) || 0, baju: String(x.baju || ''), at: Number(x.at) || 0, sampai: Number(x.sampai) }));
     const titipan = (r) => { if (r.surat) suratku = rapi(r.surat); };
 
     const siapa = () => {
@@ -122,6 +137,22 @@
       /** Mengambil surat untuk semua pemain. Gagal = yang lama tetap dipakai. */
       async tengok() { if (!ada) return; const r = await umum(); if (r) suratUmum = rapi(r); },
       surat: () => [...suratku, ...suratUmum].filter((x) => x.sampai > jam()).sort((a, b) => b.at - a.at),
+      idBaru: baruId,
+      async saran(isi) {
+        const aku = siapa();
+        if (!aku) return { gagal: 'sesi' };
+        const r = await kirim({ aksi: 'saran', token: aku.token, versi: versi(), ...isi });
+        if (r.gagal === 'sesi' && masih(aku.token)) lepas();
+        return r;
+      },
+      /** Hasil: { pilihan, hasil }. pilihan = yang tercatat di server, bisa berbeda kalau akun ini sudah memilih di perangkat lain. */
+      async pilih(id, pilihan) {
+        const aku = siapa();
+        const r = await kirim({ aksi: 'pilih', id, pilihan, pemilih: alatIni(), ...(aku ? { token: aku.token } : {}) });
+        const surat = suratUmum.find((x) => x.id === id);
+        if (!r.gagal && surat && surat.pilihan) surat.hasil = hitungan(r.hasil, surat.pilihan.length);
+        return r;
+      },
       /** Hotel di akun menggantikan yang di perangkat ini. */
       pakaiAkun() {
         const p = pilihan;

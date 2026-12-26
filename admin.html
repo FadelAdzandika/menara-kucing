@@ -95,6 +95,27 @@ textarea { min-height: 104px; resize: vertical; line-height: 1.45; }
 .surat p { margin-top: 8px; white-space: pre-line; overflow-wrap: anywhere; }
 .surat footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 2px dashed var(--garis); font-weight: 800; color: #125749; }
 .tumpuk { display: grid; gap: 10px; }
+.polling { display: grid; gap: 6px; margin: 10px 0 4px; }
+.polling > div { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 40px; padding: 6px 12px; border-radius: 10px; overflow: hidden; background: #e7f1ec; }
+.polling i { position: absolute; inset: 0 auto 0 0; background: #bfe0d6; }
+.polling .juara i { background: #ffd873; }
+.polling span { position: relative; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.surat .polling b { position: relative; display: block; flex: none; font-size: 14px; font-variant-numeric: tabular-nums; }
+.opsi input + input { margin-top: 8px; }
+.opsi .halus { margin-top: 8px; }
+.saran { padding: 13px; }
+.saran header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.saran header b { font-size: 16px; overflow-wrap: anywhere; min-width: 0; }
+.saran p { white-space: pre-line; overflow-wrap: anywhere; }
+.saran small { display: block; margin-top: 8px; font-size: 13px; color: var(--lembut); overflow-wrap: anywhere; }
+.jenis { flex: none; padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 800; }
+.jenis.kuning { background: #ffe7a3; color: #5c3d05; }
+.jenis.merah { background: #ffd9d6; color: #8a2636; }
+.jenis.hijau { background: var(--pucat); color: var(--tosca); }
+.saran blockquote { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #e7f1ec; white-space: pre-line; overflow-wrap: anywhere; font-size: 14px; }
+.saran blockquote b { display: block; font-size: 13px; }
+.aksi { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+.aksi .btn { padding-inline: 6px; }
 .kirim { margin-top: 16px; }
 .catatan > div { padding: 10px 14px; overflow-wrap: anywhere; }
 .catatan small { display: block; color: var(--lembut); font-size: 13px; }
@@ -106,9 +127,11 @@ textarea { min-height: 104px; resize: vertical; line-height: 1.45; }
 .masuk p.halus { text-align: center; text-wrap: balance; }
 
 nav { position: fixed; inset: auto 0 0; background: var(--tosca); padding-bottom: env(safe-area-inset-bottom); }
-nav > div { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 720px; margin: 0 auto; }
+nav > div { display: grid; grid-template-columns: repeat(5, 1fr); max-width: 720px; margin: 0 auto; }
 nav button { min-height: 62px; display: grid; justify-items: center; align-content: center; gap: 3px; color: #cdeee8; font-weight: 700; font-size: 13px; }
 nav svg { width: 24px; height: 24px; }
+nav button { position: relative; }
+nav i { position: absolute; top: 5px; left: calc(50% + 6px); min-width: 20px; padding: 0 5px; border-radius: 99px; background: var(--sirup); color: #fff; font: 800 12px/20px var(--isi); }
 nav button[aria-current] { background: var(--kunyit); color: var(--tinta); }
 
 dialog { width: min(420px, calc(100vw - 32px)); margin: auto; padding: 18px; border: 0; border-radius: 18px; background: var(--kertas); color: inherit; max-height: calc(100dvh - 32px); overflow: auto; }

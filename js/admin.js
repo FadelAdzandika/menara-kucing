@@ -11,12 +11,12 @@
   const fmt = (n) => Number(n).toLocaleString('id-ID');
   const PESAN = {
     salah: 'Nickname atau password salah, atau akun ini bukan admin.', batas: 'Terlalu sering mencoba. Tunggu 15 menit.', izin: 'Waktunya habis. Masuk lagi, ya.',
-    takada: 'Pemain itu tidak ditemukan.', nama: 'Nickname pemainnya belum benar.', judul: 'Judulnya belum diisi.', penuh: 'Sudah ada 20 surat untuk semua. Tarik salah satu dulu.',
+    takada: 'Pemain itu tidak ditemukan.', nama: 'Nickname pemainnya belum benar.', judul: 'Judulnya belum diisi.', pilihan: 'Isi 2 sampai 4 pilihan yang berbeda.', penuh: 'Sudah ada 20 surat untuk semua. Tarik salah satu dulu.',
     internet: 'Tidak ada internet. Coba lagi.', server: 'Server sedang bermasalah. Coba lagi sebentar.',
   };
   const IKON = {
     ringkas: 'M4 20V11h4v9zM10 20V4h4v16zM16 20v-6h4v6z', pemain: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-5 4-7 8-7s8 2 8 7z',
-    kirim: 'M3 5h18v14H3zM3 6l9 7 9-7', riwayat: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l4 2',
+    saran: 'M8 16c-3-2-4-4-4-6.500a8 8 0 0116 0c0 2.500-1 4.500-4 6.500v1.500H8zM9 21h6', kirim: 'M3 5h18v14H3zM3 6l9 7 9-7', riwayat: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l4 2',
   };
 
   /** h('div.kelas', { onclick }, ...anak). Anak berupa teks selalu jadi teks biasa. */
@@ -82,15 +82,25 @@
 
   // ---------------------------------------------------------------- Halaman
 
-  const BAGIAN = { ringkas: 'Ringkasan', pemain: 'Pemain', kirim: 'Kirim', riwayat: 'Riwayat' };
+  const BAGIAN = { ringkas: 'Ringkas', pemain: 'Pemain', saran: 'Saran', kirim: 'Kirim', riwayat: 'Riwayat' };
   let kini = '';
   let untuk = ''; // penerima yang dipilih dari daftar pemain
+  let balasan = null; // surat yang membalas sebuah saran; terpisah supaya surat yang sedang ditulis tidak tertimpa
+  let belum = 0; // saran yang belum selesai
+  function tandaiSaran(n) {
+    belum = n;
+    const tab = $('menu').querySelector('[data-id=saran]');
+    if (!tab) return;
+    if (tab.querySelector('i')) tab.querySelector('i').remove();
+    if (n) tab.append(h('i', { 'aria-label': `${n} belum selesai` }, n > 99 ? '99+' : n));
+  }
 
-  function tampil(...anak) { $('isi').replaceChildren(...anak); }
+  function tampil(...anak) { $('isi').replaceChildren(...anak.filter(Boolean)); }
   function buka(id) {
     kini = id;
     $('menu').hidden = $('keluar').hidden = false;
-    $('menu').firstElementChild.replaceChildren(...Object.entries(BAGIAN).map(([k, nama]) => h('button', { onclick: () => { untuk = ''; buka(k); }, ...(k === id ? { 'aria-current': 'page' } : {}) }, ikon(k), nama)));
+    $('menu').firstElementChild.replaceChildren(...Object.entries(BAGIAN).map(([k, nama]) => h('button', { 'data-id': k, onclick: () => { untuk = ''; balasan = null; buka(k); }, ...(k === id ? { 'aria-current': 'page' } : {}) }, ikon(k), nama)));
+    tandaiSaran(belum);
     window.scrollTo(0, 0);
     HALAMAN[id]();
   }
@@ -143,11 +153,22 @@
   }
 
   let draf = null; // surat yang sedang ditulis, supaya tidak hilang kalau pindah bagian
-  const drafBaru = () => ({ id: Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join(''), semua: true, kepada: '', judul: '', isi: '', koin: 0, hati: 0, baju: '', hari: 7 });
-  const kartuSurat = (x, kaki) => { const isi = hadiah(x); return h(`article.kotak.surat${isi ? '' : '.biasa'}`, null, h('header', null, x.baju ? kucing(x.baju) : amplop(), h('div', null, h('b', null, x.judul || 'Judul surat'), h('small', null, x.at ? `Terkirim ${sejak(x.at)}, sampai ${new Date(x.sampai).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}` : 'baru saja'))), x.isi && h('p', null, x.isi), (isi || kaki) && h('footer', null, h('span', null, isi || 'Tanpa hadiah'), kaki)); };
+  const drafBaru = () => ({ id: Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join(''), semua: true, kepada: '', poll: false, pilihan: ['', '', '', ''], judul: '', isi: '', koin: 0, hati: 0, baju: '', hari: 7 });
+  const isiPilihan = (d) => d.pilihan.map((x) => x.trim()).filter(Boolean);
+  /** Pilihan polling: dengan batang kalau sudah ada hitungannya. */
+  function hasilPolling(x) {
+    if (!x.hasil) return h('div.polling', null, x.pilihan.map((p) => h('div', null, h('span', null, p))));
+    const semua = x.hasil.reduce((a, b) => a + b, 0);
+    const juara = Math.max(...x.hasil);
+    return [h('div.polling', null, x.pilihan.map((p, i) => h(`div${juara && x.hasil[i] === juara ? '.juara' : ''}`, null, h('i', { style: `width:${semua ? (x.hasil[i] / semua) * 100 : 0}%` }), h('span', null, p), h('b', null, `${fmt(x.hasil[i])} (${semua ? Math.round((x.hasil[i] / semua) * 100) : 0}%)`)))), h('small', null, semua ? `${fmt(semua)} pemain sudah memilih` : 'Belum ada yang memilih')];
+  }
+  const kartuSurat = (x, kaki) => { const isi = hadiah(x); return h(`article.kotak.surat${isi ? '' : '.biasa'}`, null, h('header', null, x.baju ? kucing(x.baju) : amplop(), h('div', null, h('b', null, x.judul || 'Judul surat'), h('small', null, x.at ? `Terkirim ${sejak(x.at)}, sampai ${new Date(x.sampai).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}` : 'baru saja'))), x.isi && h('p', null, x.isi), x.pilihan && hasilPolling(x), (isi || kaki) && h('footer', null, h('span', null, isi || 'Tanpa hadiah'), kaki)); };
+
+  const JENIS = { ide: ['Ide', 'kuning'], rusak: ['Ada yang rusak', 'merah'], suka: ['Suka banget', 'hijau'] };
 
   const HALAMAN = {
     ringkas: () => muat('ringkas', 'adminRingkas', (r) => {
+      tandaiSaran(r.saran);
       const versi = Object.entries(r.versi).sort((a, b) => b[1] - a[1]);
       const kotak = (n, nama) => h('div.kotak', null, h('b', null, fmt(n)), h('span', null, nama));
       return [h('div.angka', null, kotak(r.semua, 'Punya akun'), kotak(r.baru, 'Akun baru 24 jam'), kotak(r.sehari, 'Main 24 jam ini'), kotak(r.seminggu, 'Main 7 hari ini')),
@@ -183,13 +204,60 @@
       ambil(true).catch(salah);
     },
 
+    saran() {
+      let beres = false;
+      let ada = 0;
+      let urutan = 0;
+      const daftar = h('div.tumpuk', { style: 'margin-top:14px' });
+      const kabar = h('p.halus', { style: 'margin:12px 0', role: 'status' });
+      const lagi = h('button.btn.sepi.penuh', { hidden: true, style: 'margin-top:12px' }, 'Tampilkan lagi');
+      const saring = [[false, 'Belum selesai'], [true, 'Selesai']].map(([nilai, teks]) => [nilai, teks, h('span', null, teks), nilai]);
+      const hitung = (r) => { tandaiSaran(r.baru); saring.forEach(([nilai, teks, el]) => { el.textContent = `${teks} (${fmt(nilai ? r.beres : r.baru)})`; }); };
+      const ambil = async (awal) => {
+        const giliran = ++urutan;
+        const r = await minta('adminSaran', { beres, dari: awal ? 0 : ada });
+        if (giliran !== urutan) return;
+        if (awal) { daftar.replaceChildren(); ada = 0; }
+        ada += r.saran.length;
+        daftar.append(...r.saran.map(kartu));
+        lagi.hidden = !r.saran.length || ada >= (beres ? r.beres : r.baru);
+        hitung(r);
+        kabar.textContent = ada ? '' : beres ? 'Belum ada yang selesai.' : 'Tidak ada saran baru.';
+        kabar.hidden = Boolean(ada);
+      };
+      const salah = (e) => { kabar.hidden = false; kabar.textContent = teksGagal(e); };
+      const kartu = (x) => {
+        const gagal = h('p.pesan', { role: 'alert', hidden: true });
+        const ubah = (tombol, aksi, isi) => kerja(tombol, gagal, async () => { gagal.hidden = false; await minta(aksi, { id: x.id, ...isi }); await ambil(true); });
+        const tandai = h('button.btn.sepi', null, x.beres ? 'Buka lagi' : 'Selesai');
+        tandai.onclick = ubah(tandai, 'adminSaranBeres', { beres: !x.beres });
+        const hapus = h('button.btn.sepi', null, 'Hapus');
+        let yakin = false;
+        const jalan = ubah(hapus, 'adminSaranHapus');
+        hapus.onclick = () => { if (yakin) jalan(); else { yakin = true; hapus.textContent = 'Yakin?'; hapus.className = 'btn merah'; } };
+        const balas = h('button.btn', { onclick: () => { balasan = { ...drafBaru(), semua: false, kepada: x.nama, judul: 'Balasan saranmu', saran: x }; buka('kirim'); } }, x.balas ? 'Balas lagi' : 'Balas');
+        const [nama, warna] = JENIS[x.jenis];
+        return h('article.kotak.saran', null, h('header', null, h('b', null, x.nama), h(`span.jenis.${warna}`, null, nama)), h('p', null, x.isi), h('small', null, [sejak(x.at), x.versi && `Versi ${x.versi}`, x.hp].filter(Boolean).join(' · ')),
+          x.balas && h('blockquote', null, h('b', null, 'Balasanmu'), x.balas), gagal, h('div.aksi', null, balas, tandai, hapus));
+      };
+      lagi.onclick = kerja(lagi, kabar, () => ambil(false).catch(salah));
+      tampil(h('h2', null, 'Saran pemain'), h('div.pilih.dua', { role: 'radiogroup', 'aria-label': 'Tampilkan' }, saring.map(([nilai, , el]) => h('label', null, h('input', { type: 'radio', name: 'saring', checked: nilai === beres, onchange: () => { beres = nilai; ambil(true).catch(salah); } }), el))), kabar, daftar, lagi);
+      kabar.textContent = 'Memuat...';
+      ambil(true).catch(salah);
+    },
+
     kirim() {
       if (!draf) draf = drafBaru();
-      if (untuk) { draf.semua = false; draf.kepada = untuk; }
-      const d = draf;
+      if (untuk) { draf.semua = false; draf.poll = false; draf.kepada = untuk; }
+      const d = balasan || draf;
+      const jadi = () => ({ ...d, semua: d.semua || d.poll, pilihan: d.poll ? isiPilihan(d) : undefined });
       const lihat = h('div');
-      const segar = () => { pesan.textContent = ''; lihat.replaceChildren(kartuSurat(d)); siapa.hidden = d.semua; hitungJudul.textContent = `${d.judul.length}/40`; hitungIsi.textContent = `${d.isi.length}/300`; };
+      const segar = () => { pesan.textContent = ''; lihat.replaceChildren(kartuSurat(jadi())); kepada.hidden = d.poll || Boolean(d.saran); siapa.hidden = d.semua || kepada.hidden; opsi.hidden = !d.poll; namaJudul.textContent = d.poll ? 'Pertanyaan' : 'Judul'; judul.placeholder = d.poll ? 'Mau minigame apa lagi?' : 'Selamat datang!'; hitungJudul.textContent = `${d.judul.length}/40`; hitungIsi.textContent = `${d.isi.length}/300`; };
       const pilih = (nama, kunci, daftar, kelas = '') => h('fieldset.isian', null, h('legend', null, nama), h(`div.pilih${kelas}`, null, daftar.map(([nilai, teks]) => h('label', null, h('input', { type: 'radio', name: kunci, checked: d[kunci] === nilai, onchange: () => { d[kunci] = nilai; segar(); } }), h('span', null, teks)))));
+      const namaJudul = h('span');
+      const judul = h('input', { type: 'text', value: d.judul, maxLength: 40, oninput: (e) => { d.judul = e.target.value; segar(); } });
+      const kepada = pilih('Untuk', 'semua', [[true, 'Semua pemain'], [false, 'Satu pemain']], '.dua');
+      const opsi = h('fieldset.isian.opsi', null, h('legend', null, 'Pilihan'), d.pilihan.map((x, i) => h('input', { type: 'text', value: x, maxLength: 30, placeholder: `Pilihan ${i + 1}${i > 1 ? ' (boleh kosong)' : ''}`, 'aria-label': `Pilihan ${i + 1}`, oninput: (e) => { d.pilihan[i] = e.target.value; segar(); } })), h('p.halus', null, 'Pemain cukup tap satu. Hasilnya ada di Riwayat.'));
       const hitungJudul = h('small');
       const hitungIsi = h('small');
       const siapa = h('label.isian', null, h('span', null, 'Nickname pemain'), h('input', { type: 'text', value: d.kepada, maxLength: 16, autocapitalize: 'none', spellcheck: false, oninput: (e) => { d.kepada = e.target.value.trim(); } }));
@@ -197,26 +265,28 @@
       const kirim = h('button.btn.penuh', { type: 'submit' }, 'Kirim');
       const periksa = (event) => {
         event.preventDefault();
-        pesan.textContent = !d.judul.trim() ? PESAN.judul : !d.semua && !/^[A-Za-z0-9_]{3,16}$/.test(d.kepada) ? PESAN.nama : '';
+        const opsiku = isiPilihan(d).map((x) => x.toLowerCase());
+        pesan.textContent = !d.judul.trim() ? (d.poll ? 'Pertanyaannya belum diisi.' : PESAN.judul) : d.poll ? (opsiku.length < 2 || new Set(opsiku).size < opsiku.length ? PESAN.pilihan : '') : !d.semua && !/^[A-Za-z0-9_]{3,16}$/.test(d.kepada) ? PESAN.nama : '';
         if (!pesan.textContent) yakin();
       };
       const yakin = () => {
+        const x = jadi();
         const kotak = $('kotak');
         const gagal = h('p.pesan', { role: 'alert' });
         const ya = h('button.btn', null, 'Kirim sekarang');
         ya.onclick = kerja(ya, gagal, async () => {
-          await minta('adminKirim', { ...d, kepada: d.semua ? null : d.kepada });
-          const ke = d.semua ? 'semua pemain' : d.kepada;
-          draf = null;
+          await minta('adminKirim', { ...x, kepada: x.semua ? null : d.kepada, saran: d.saran && d.saran.id });
+          const ke = x.semua ? 'semua pemain' : d.kepada;
+          if (d.saran) balasan = null; else draf = null;
           untuk = '';
-          kotak.replaceChildren(h('h2', null, 'Terkirim!'), h('p', null, `Surat untuk ${ke} muncul saat gamenya dibuka lagi, paling lama sekitar 10 menit.`), h('div.tombol', null, h('button.btn', { onclick: () => { kotak.close(); buka('kirim'); } }, 'Selesai')));
+          kotak.replaceChildren(h('h2', null, 'Terkirim!'), h('p', null, `${d.poll ? 'Polling' : 'Surat'} untuk ${ke} muncul saat gamenya dibuka lagi, paling lama sekitar 10 menit.`), h('div.tombol', null, h('button.btn', { onclick: () => { kotak.close(); buka(d.saran ? 'saran' : 'kirim'); } }, 'Selesai')));
         });
-        kotak.replaceChildren(h('h2', null, d.semua ? 'Kirim ke semua pemain?' : `Kirim ke ${d.kepada}?`), h('p.halus', { style: 'margin-bottom:12px' }, d.semua ? 'Termasuk yang main tanpa akun. Hadiah yang sudah diambil tidak bisa ditarik.' : 'Hadiah yang sudah diambil tidak bisa ditarik.'), kartuSurat(d), gagal, h('div.tombol.jajar', null, h('button.btn.sepi', { onclick: () => kotak.close() }, 'Belum'), ya));
+        kotak.replaceChildren(h('h2', null, x.semua ? 'Kirim ke semua pemain?' : `Kirim ke ${d.kepada}?`), h('p.halus', { style: 'margin-bottom:12px' }, x.semua ? 'Termasuk yang main tanpa akun. Hadiah yang sudah diambil tidak bisa ditarik.' : 'Hadiah yang sudah diambil tidak bisa ditarik.'), kartuSurat(x), gagal, h('div.tombol.jajar', null, h('button.btn.sepi', { onclick: () => kotak.close() }, 'Belum'), ya));
         kotak.showModal();
       };
-      tampil(h('h2', null, 'Kirim surat'), h('form', { onsubmit: periksa },
-        pilih('Untuk', 'semua', [[true, 'Semua pemain'], [false, 'Satu pemain']], '.dua'), siapa,
-        h('label.isian', null, h('span', null, 'Judul', hitungJudul), h('input', { type: 'text', value: d.judul, maxLength: 40, placeholder: 'Selamat datang!', oninput: (e) => { d.judul = e.target.value; segar(); } })),
+      tampil(h('h2', null, d.saran ? `Balas ${d.saran.nama}` : 'Kirim surat'), d.saran && h('article.kotak.saran', null, h('p', null, d.saran.isi)), h('form', { onsubmit: periksa },
+        !d.saran && pilih('Jenis', 'poll', [[false, 'Surat biasa'], [true, 'Polling']], '.dua'), kepada, siapa,
+        h('label.isian', null, h('span', null, namaJudul, hitungJudul), judul), opsi,
         h('label.isian', null, h('span', null, 'Isi', hitungIsi), h('textarea', { value: d.isi, maxLength: 300, placeholder: 'Boleh dikosongkan', oninput: (e) => { d.isi = e.target.value; segar(); } })),
         pilih('Koin', 'koin', [[0, 'Tanpa'], [500, '500'], [2000, '2.000'], [10000, '10.000'], [50000, '50.000']], '.lima'),
         pilih('Hati', 'hati', [[0, 'Tanpa'], [10, '10'], [50, '50'], [100, '100'], [300, '300']], '.lima'),
@@ -236,11 +306,12 @@
         tarik.onclick = () => { if (yakin) jalan(); else { yakin = true; tarik.textContent = 'Yakin tarik?'; tarik.className = 'btn merah'; } };
         return h('div', null, kartuSurat(x, tarik), gagal);
       })) : h('p.kotak.kosong', null, 'Belum ada surat.'),
+      r.polling.length > 0 && h('h3', null, 'Polling yang sudah berakhir'), r.polling.length > 0 && h('div.tumpuk', null, r.polling.map((x) => kartuSurat(x))),
       h('h3', null, 'Yang pernah dilakukan'),
       r.catatan.length ? h('div.kotak.daftar.catatan', null, r.catatan.map((x) => h('div', null, rapikan(x.teks), h('small', null, `${x.siapa}, ${sejak(x.at)}`)))) : h('p.kotak.kosong', null, 'Belum ada catatan.')]),
   };
 
-  $('keluar').onclick = () => { minta('adminKeluar').catch(() => {}); simpanIzin(''); draf = null; tampilMasuk(); };
+  $('keluar').onclick = () => { minta('adminKeluar').catch(() => {}); simpanIzin(''); draf = balasan = null; belum = 0; tampilMasuk(); };
   $('kotak').addEventListener('click', (e) => { if (e.target === $('kotak')) $('kotak').close(); });
   if (izin) buka('ringkas'); else tampilMasuk();
 })();

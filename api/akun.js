@@ -13,9 +13,11 @@ const DATA = 200000; // huruf; simpanan hotel penuh jauh di bawah ini
 const SESI = 180 * 86400; // detik, diperpanjang tiap kali dipakai
 const HURUF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // tanpa I, O, 0, 1 supaya kode tidak salah baca
 // [paling banyak, dalam berapa detik]. Batas per alamat dibuat longgar karena satu operator seluler bisa berbagi alamat.
-const BATAS = { daftar: [40, 3600], masukNama: [10, 900], masukAlamat: [60, 900], pulihNama: [6, 3600], pulihAlamat: [30, 3600], admin: [8, 900] };
+const BATAS = { daftar: [40, 3600], masukNama: [10, 900], masukAlamat: [60, 900], pulihNama: [6, 3600], pulihAlamat: [30, 3600], admin: [8, 900], saran: [3, 86400], pilih: [60, 3600] };
 const ADMIN = 2 * 3600; // detik; panel admin minta password lagi sesudahnya
 const SURAT = { banyak: 20, judul: 40, isi: 300, koin: 1e6, hati: 5000, hari: 30 };
+const SARAN = { jenis: ['ide', 'rusak', 'suka'], isi: 300, dari: 3, hp: 80, simpan: 300 }; // simpan = paling banyak per keadaan (belum dan sudah selesai)
+const POLLING = { teks: 30, simpan: 20, hari: 60 }; // hasilnya masih bisa dilihat admin selama ini sesudah berakhir
 const HALAMAN = 25;
 
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
@@ -33,6 +35,8 @@ const SIMPAN = "local a=redis.call('HMGET',KEYS[1],'gen','rev') if not a[1] or a
 // Surat pribadi disimpan di akunnya. Ditulis hanya kalau belum berubah sejak dibaca.
 const TITIP = "if redis.call('EXISTS',KEYS[1])==0 then return -1 end local s=redis.call('HGET',KEYS[1],'surat') or '' if s~=ARGV[1] then return 0 end redis.call('HSET',KEYS[1],'surat',ARGV[2]) return 1";
 const KODE = "if redis.call('EXISTS',KEYS[1])==0 then return 0 end redis.call('HSET',KEYS[1],'kode',ARGV[1]) return 1";
+// Satu suara per pemilih; yang sudah memilih mendapat pilihannya yang dulu.
+const PILIH = "local v=redis.call('HGET',KEYS[1],ARGV[1]) if v then return tonumber(v) end redis.call('HSET',KEYS[1],ARGV[1],ARGV[2]) redis.call('HINCRBY',KEYS[1],'n:'..ARGV[2],1) redis.call('EXPIRE',KEYS[1],ARGV[3]) return tonumber(ARGV[2])";
 const GANTI = "local a=redis.call('HGET',KEYS[1],'gen') if not a or a~=ARGV[1] then return 0 end redis.call('HSET',KEYS[1],'gen',tostring(tonumber(a)+1),'garam',ARGV[2],'kunci',ARGV[3],'kode',ARGV[4]) return tonumber(a)+1";
 
 class Tolak extends Error {
@@ -62,6 +66,11 @@ function buat(redis, awalan = 'mm:') {
   const kAktif = awalan + 'aktif'; // nama akun menurut simpanan terakhirnya
   const kLahir = awalan + 'lahir'; // nama akun menurut hari dibuatnya
   const kSurat = awalan + 'surat'; // surat untuk semua pemain
+  const kSaran = awalan + 'saran'; // isi semua saran
+  const kSaranBaru = awalan + 'saran:baru'; // id yang belum selesai, menurut waktunya
+  const kSaranBeres = awalan + 'saran:beres';
+  const kPolling = awalan + 'polling'; // pertanyaan polling, tetap ada sesudah suratnya berakhir
+  const kSuara = (id) => awalan + 'polling:' + id;
   const kCatatan = awalan + 'catatan'; // yang pernah dilakukan admin
 
   const angka = (x, besar = 1e12) => Math.min(besar, Math.max(0, Math.floor(Number(x)) || 0));
@@ -74,7 +83,16 @@ function buat(redis, awalan = 'mm:') {
   }
   const daftarSurat = (teks) => { try { const x = JSON.parse(teks || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
   const berlaku = (surat) => surat.filter((x) => x && x.sampai > Date.now()).sort((x, y) => y.at - x.at);
-  const suratSemua = async () => berlaku(daftarSurat(`[${(await redis('HVALS', kSurat) || []).join(',')}]`));
+  const semuaDi = async (k) => daftarSurat(`[${(await redis('HVALS', k) || []).join(',')}]`);
+  const teks = (x, n) => (typeof x === 'string' ? x.replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').trim().slice(0, n) : '');
+  const kolomSuara = (x) => x.pilihan.map((_, i) => 'n:' + i);
+  /** Menambahkan jumlah suara ke surat yang berisi polling. */
+  async function denganHasil(surat) {
+    const poll = surat.filter((x) => x.pilihan);
+    const suara = await redis.banyak(poll.map((x) => ['HMGET', kSuara(x.id), ...kolomSuara(x)]));
+    return surat.map((x) => (x.pilihan ? { ...x, hasil: suara[poll.indexOf(x)].map((n) => angka(n)) } : x));
+  }
+  const suratSemua = async () => denganHasil(berlaku(await semuaDi(kSurat)));
 
   async function batasi(jenis, siapa) {
     const [banyak, detik] = BATAS[jenis];
@@ -129,6 +147,15 @@ function buat(redis, awalan = 'mm:') {
   }
   const catat = (siapa, teks) => redis.banyak([['LPUSH', kCatatan, JSON.stringify({ at: Date.now(), siapa, teks })], ['LTRIM', kCatatan, 0, 59]]);
 
+  const bacaSaran = async (id) => (typeof id === 'string' && daftarSurat(`[${await redis('HGET', kSaran, id) || ''}]`)[0]) || null;
+  /** Saran pindah antara belum dan sudah selesai. Yang paling lama dibuang kalau sudah terlalu banyak. */
+  async function pindahSaran(x, beres) {
+    const [ke, dari] = beres ? [kSaranBeres, kSaranBaru] : [kSaranBaru, kSaranBeres];
+    await redis.banyak([['HSET', kSaran, x.id, JSON.stringify({ ...x, beres })], ['ZADD', ke, x.at, x.id], ['ZREM', dari, x.id]]);
+    const basi = await redis('ZREVRANGE', ke, SARAN.simpan, -1);
+    if (basi.length) await redis.banyak([['HDEL', kSaran, ...basi], ['ZREM', ke, ...basi]]);
+  }
+
   /** Akun yang dibuat sebelum ada panel didaftarkan sekali. */
   async function lengkapi() {
     if (await redis('GET', awalan + 'aktif:siap')) return;
@@ -170,11 +197,11 @@ function buat(redis, awalan = 'mm:') {
       await izin(isi);
       await lengkapi();
       const kini = Date.now();
-      const [semua, baru, sehari, seminggu, akhir] = await redis.banyak([['ZCARD', kAktif], ['ZCOUNT', kLahir, kini - 864e5, '+inf'], ['ZCOUNT', kAktif, kini - 864e5, '+inf'], ['ZCOUNT', kAktif, kini - 7 * 864e5, '+inf'], ['ZREVRANGE', kAktif, 0, 99]]);
+      const [semua, baru, sehari, seminggu, akhir, saran] = await redis.banyak([['ZCARD', kAktif], ['ZCOUNT', kLahir, kini - 864e5, '+inf'], ['ZCOUNT', kAktif, kini - 864e5, '+inf'], ['ZCOUNT', kAktif, kini - 7 * 864e5, '+inf'], ['ZREVRANGE', kAktif, 0, 99], ['ZCARD', kSaranBaru]]);
       const orang = await pemain(akhir);
       const versi = {};
       orang.forEach((x) => { const v = x.versi || 'lama'; versi[v] = (versi[v] || 0) + 1; });
-      return { semua, baru, sehari, seminggu, versi, dilihat: orang.length, terbaru: orang.slice(0, 5) };
+      return { semua, baru, sehari, seminggu, saran, versi, dilihat: orang.length, terbaru: orang.slice(0, 5) };
     },
     async adminDaftar(isi) {
       await izin(isi);
@@ -201,37 +228,52 @@ function buat(redis, awalan = 'mm:') {
     async adminKirim(isi) {
       const siapa = await izin(isi);
       const { id, kepada } = isi;
-      const teks = (x, n) => (typeof x === 'string' ? x.replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').trim().slice(0, n) : '');
       if (typeof id !== 'string' || !/^[a-z0-9]{8,20}$/.test(id)) throw new Tolak('data');
       const surat = { id, judul: teks(isi.judul, SURAT.judul), isi: teks(isi.isi, SURAT.isi), koin: angka(isi.koin, SURAT.koin), hati: angka(isi.hati, SURAT.hati),
         baju: typeof isi.baju === 'string' && /^[a-z]{2,20}$/.test(isi.baju) ? isi.baju : '', at: Date.now(), sampai: Date.now() + Math.max(1, angka(isi.hari, SURAT.hari)) * 864e5 };
       if (!surat.judul) throw new Tolak('judul');
+      if (Array.isArray(isi.pilihan)) {
+        surat.pilihan = isi.pilihan.map((x) => teks(x, POLLING.teks)).filter(Boolean);
+        if (kepada || surat.pilihan.length < 2 || surat.pilihan.length > 4 || new Set(surat.pilihan.map((x) => x.toLowerCase())).size < surat.pilihan.length) throw new Tolak('pilihan');
+      }
+      /** Surat yang membalas saran: sarannya ikut selesai, juga kalau kiriman pertamanya terputus di tengah. */
+      const selesai = async () => {
+        const saran = kepada && await bacaSaran(isi.saran);
+        if (saran && saran.nama.toLowerCase() === kepada.toLowerCase()) await pindahSaran({ ...saran, balas: surat.isi || surat.judul }, true);
+        return { id };
+      };
       const hadiah = [surat.koin && surat.koin + ' koin', surat.hati && surat.hati + ' hati', surat.baju && 'baju ' + surat.baju].filter(Boolean).join(', ') || 'tanpa hadiah';
       if (kepada) {
         periksaNama(kepada);
         for (let kali = 0; ; kali++) {
           const lama = await redis('HGET', kAkun(kepada), 'surat') || '';
           const ada = berlaku(daftarSurat(lama));
-          if (ada.some((x) => x.id === id)) return { id };
+          if (ada.some((x) => x.id === id)) return selesai();
           const r = await redis('EVAL', TITIP, 1, kAkun(kepada), lama, JSON.stringify([surat, ...ada].slice(0, SURAT.banyak)));
           if (r === -1) throw new Tolak('takada', 404);
           if (r) break;
           if (kali > 3) throw new Error('surat berebut');
         }
       } else {
-        const ada = await suratSemua();
+        const semua = await semuaDi(kSurat);
+        const ada = berlaku(semua);
         if (ada.some((x) => x.id === id)) return { id };
         if (ada.length >= SURAT.banyak) throw new Tolak('penuh');
-        const semua = daftarSurat(`[${(await redis('HVALS', kSurat) || []).join(',')}]`);
         const basi = semua.filter((x) => !ada.some((y) => y.id === x.id)).map((x) => x.id);
+        if (surat.pilihan) {
+          const lama = (await semuaDi(kPolling)).sort((x, y) => y.at - x.at).slice(POLLING.simpan - 1).map((x) => x.id);
+          await redis.banyak([['HSET', kPolling, id, JSON.stringify({ id, judul: surat.judul, pilihan: surat.pilihan, at: surat.at, sampai: surat.sampai })], ...(lama.length ? [['HDEL', kPolling, ...lama]] : [])]);
+        }
         await redis.banyak([['HSET', kSurat, id, JSON.stringify(surat)], ...(basi.length ? [['HDEL', kSurat, ...basi]] : [])]);
       }
-      await catat(siapa, `Mengirim "${surat.judul}" ke ${kepada || 'semua pemain'} (${hadiah})`);
-      return { id };
+      await catat(siapa, `${surat.pilihan ? 'Mengirim polling' : 'Mengirim'} "${surat.judul}" ke ${kepada || 'semua pemain'} (${hadiah})`);
+      return selesai();
     },
     async adminSurat(isi) {
       await izin(isi);
-      return { surat: await suratSemua(), catatan: (await redis('LRANGE', kCatatan, 0, 59)).map((x) => JSON.parse(x)) };
+      const surat = await suratSemua();
+      const lewat = (await semuaDi(kPolling)).filter((x) => !surat.some((y) => y.id === x.id) && x.sampai + POLLING.hari * 864e5 > Date.now()).sort((x, y) => y.at - x.at);
+      return { surat, polling: await denganHasil(lewat), catatan: (await redis('LRANGE', kCatatan, 0, 59)).map((x) => JSON.parse(x)) };
     },
     /** Yang sudah mengambil hadiahnya tetap memilikinya. */
     async adminTarik(isi) {
@@ -240,6 +282,28 @@ function buat(redis, awalan = 'mm:') {
       if (!lama) return {};
       await redis('HDEL', kSurat, isi.id);
       await catat(siapa, `Menarik "${lama.judul}"`);
+      return {};
+    },
+    async adminSaran(isi) {
+      await izin(isi);
+      const dari = angka(isi.dari, 1e6);
+      const k = isi.beres ? kSaranBeres : kSaranBaru;
+      const [id, baru, beres] = await redis.banyak([['ZREVRANGE', k, dari, dari + HALAMAN - 1], ['ZCARD', kSaranBaru], ['ZCARD', kSaranBeres]]);
+      const saran = id.length ? (await redis('HMGET', kSaran, ...id)).filter(Boolean).map((x) => JSON.parse(x)) : [];
+      return { saran, baru, beres, dari };
+    },
+    async adminSaranBeres(isi) {
+      await izin(isi);
+      const x = await bacaSaran(isi.id);
+      if (x) await pindahSaran(x, Boolean(isi.beres));
+      return {};
+    },
+    async adminSaranHapus(isi) {
+      const siapa = await izin(isi);
+      const x = await bacaSaran(isi.id);
+      if (!x) return {};
+      await redis.banyak([['HDEL', kSaran, x.id], ['ZREM', kSaranBaru, x.id], ['ZREM', kSaranBeres, x.id]]);
+      await catat(siapa, `Menghapus saran dari ${x.nama}`);
       return {};
     },
   };
@@ -297,12 +361,41 @@ function buat(redis, awalan = 'mm:') {
       if (typeof token === 'string') await redis('DEL', kSesi(token));
       return {};
     },
+    /** Saran untuk pengelola game. id dibuat perangkat, jadi kiriman ulang karena jawabannya tidak sampai tidak dihitung dua kali. */
+    async saran({ token, id, jenis, isi, versi, hp }) {
+      if (typeof id !== 'string' || !/^[a-z0-9]{8,20}$/.test(id) || !SARAN.jenis.includes(jenis)) throw new Tolak('data');
+      const tulisan = teks(isi, SARAN.isi);
+      if (tulisan.length < SARAN.dari) throw new Tolak('pendek');
+      const a = await akunDari(token);
+      if (await bacaSaran(id)) return {};
+      await batasi('saran', a.nama.toLowerCase());
+      await pindahSaran({ id, nama: a.nama, jenis, isi: tulisan, versi: /^\d{1,3}\.\d{1,3}$/.test(versi) ? versi : '', hp: teks(hp, SARAN.hp).replace(/\n/g, ' '), at: Date.now() }, false);
+      return {};
+    },
+    /** Memilih di polling. Tanpa akun pun boleh; perangkatnya dikenali dari kode acak buatan game. */
+    async pilih({ id, pilihan, pemilih, token }, alamat) {
+      if (typeof id !== 'string' || !/^[a-z0-9]{8,20}$/.test(id) || !Number.isInteger(pilihan)) throw new Tolak('data');
+      const [surat] = berlaku(daftarSurat(`[${await redis('HGET', kSurat, id) || ''}]`));
+      if (!surat || !surat.pilihan) throw new Tolak('selesai', 404);
+      if (pilihan < 0 || pilihan >= surat.pilihan.length) throw new Tolak('data');
+      let siapa = '';
+      if (token) { try { siapa = 'a:' + sha((await akunDari(token)).nama.toLowerCase()).slice(0, 24); } catch (e) { if (!(e instanceof Tolak)) throw e; } }
+      if (!siapa) {
+        if (typeof pemilih !== 'string' || !/^[a-z0-9]{12,40}$/.test(pemilih)) throw new Tolak('data');
+        siapa = 't:' + pemilih;
+      }
+      await batasi('pilih', alamat);
+      const jadi = await redis('EVAL', PILIH, 1, kSuara(id), siapa, pilihan, Math.ceil((surat.sampai - Date.now()) / 1000) + POLLING.hari * 86400);
+      return { pilihan: jadi, hasil: (await denganHasil([surat]))[0].hasil };
+    },
     async hapus({ token, sandi }, alamat) {
       const a = await akunDari(token);
       await batasi('masukNama', a.nama.toLowerCase() + '|' + alamat);
       if (typeof sandi !== 'string' || sandi.length > SANDI.max || !sama(await kunci(sandi, a.garam), a.kunci)) throw new Tolak('salah', 401);
       await redis('DEL', kAkun(a.nama), kSesi(token));
       await redis.banyak([['ZREM', kAktif, a.nama.toLowerCase()], ['ZREM', kLahir, a.nama.toLowerCase()]]);
+      const milik = (await semuaDi(kSaran)).filter((x) => x.nama.toLowerCase() === a.nama.toLowerCase()).map((x) => x.id);
+      if (milik.length) await redis.banyak([['HDEL', kSaran, ...milik], ['ZREM', kSaranBaru, ...milik], ['ZREM', kSaranBeres, ...milik]]);
       return {};
     },
   };
@@ -340,4 +433,4 @@ module.exports = async (req, res) => {
   }
 };
 module.exports.buat = buat;
-module.exports.skrip = { DAFTAR, SIMPAN, GANTI, TITIP, KODE };
+module.exports.skrip = { DAFTAR, SIMPAN, GANTI, TITIP, KODE, PILIH };

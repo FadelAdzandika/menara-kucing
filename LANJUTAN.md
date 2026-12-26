@@ -39,6 +39,8 @@ Diperbarui 23 Desember 2026.
    - Selesai: panel admin (`admin.html`, `js/admin.js`) dan Kotak Surat (`SHEETS.surat` di ui.js, `takeLetter` di engine.js). Sengaja tidak ditulis di `kabar.js`
      - Yang boleh masuk panel hanya akun dengan `peran` = `admin` di Redis. Dipasang sendiri oleh pemilik di console Upstash: `HSET mm:akun:<nickname huruf kecil> peran admin`; dicabut dengan `HDEL mm:akun:<nickname> peran`. Server memeriksa peran di tiap permintaan, dan panel minta password lagi tiap 2 jam
      - Surat untuk semua ada di `mm:surat` dan dibaca lewat `GET /api/akun` (disimpan 60 detik di Vercel); surat pribadi ada di akunnya. Hadiah yang sudah diambil dicatat di `s.letters`, baju dari surat di `s.giftWear`
+     - Kirim saran (`SHEETS.saran`): butuh akun, tiga sehari. Server menyimpan isinya di `mm:saran`, urutannya di `mm:saran:baru` dan `mm:saran:beres` (masing-masing paling banyak 300). Membalas dari panel menandainya selesai
+     - Polling adalah surat umum yang punya `pilihan`. Suaranya di `mm:polling:<id>` (satu per akun atau perangkat), pertanyaannya di `mm:polling`; pilihan pemain dicatat di `s.votes`
      - Panel tidak bisa mengubah simpanan atau menghapus akun pemain; jangan ditambah tanpa diminta. `admin.html` tidak masuk `FILES` sw.js
      - Kalau versi teratas di `kabar.js` tidak berubah, pembaruan terpasang diam-diam tanpa kartu
    - Taman atap pernah dibuat lalu dibatalkan atas permintaan pemilik; jangan ditambahkan lagi tanpa diminta
