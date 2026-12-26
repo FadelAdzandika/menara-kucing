@@ -1967,6 +1967,20 @@
     "Hotel Kota {} lantai, Cabang Pantai {} lantai, dan {} hati.": "City Hotel with {} floors, Beach Branch with {} floors, and {} hearts.",
     "Hotel Kota {} lantai, dan {} hati.": "City Hotel with {} floors, and {} hearts.",
     "Langganan {}, {}, {}, bayar sekitar {} koin. Pilih kamar": "Regular {}, {}, {}, pays about {} coins. Pick a room",
+    "Tiga kali kena gundukan, permainan selesai": "Hit three bumps and the game is over",
+    "Nyawa bertambah!": "Extra life!",
+    "Lereng Pagi!": "Morning Slope!",
+    "Hutan Senja!": "Sunset Forest!",
+    "Desa Malam!": "Night Village!",
+    "Gua Es!": "Ice Cave!",
+    "Negeri Permen!": "Candy Land!",
+    "Meluncur sejauh {} m": "Slid {} m",
+    "Meluncur sejauh mungkin, ambil ikannya": "Slide as far as you can and grab fish",
+    "Kalau goyang, seimbangkan sebelum roboh!": "If it wobbles, balance it before it falls!",
+    "Meleset atau roboh tiga kali, permainan selesai": "Three misses or falls and the game is over",
+    "Yah, roboh!": "Oh no, it fell!",
+    "Ikan hilang tepat di bibir mangkuk, dan yang kena pinggir ikut terhitung": "Fish drop neatly into the bowl, and catches at the edge count too",
+    "Menara yang terlalu miring sekarang benar-benar bisa roboh": "A tower that leans too far can now really fall",
   };
 
   const KEY = 'menara-meong-bahasa';

@@ -2527,13 +2527,13 @@
         rider: state.pet ? E.petType(state.pet.look) : '',
         paint: (kind, ...args) => (kind === 'cat' ? Art.cat(args[0], { mood: args[1], pose: args[2], still: true }) : Art[kind](...args)),
         hand: HAND, fresh: () => E.gameNew(state, id), taught: () => { state.games.seen[id] = true; save(); },
-        end(score) {
+        end(score, far) {
           const r = E.finishGame(state, id, score);
           save();
           play(r.record ? 'build' : 'coin');
           const left = E.gamesPaid(state);
           const fan = known[Math.floor(Math.random() * known.length)] || 'oren';
-          return `<div class="card${r.record ? ' record' : ''}"><div class="g-cheer" aria-hidden="true">${Art.cat(fan, { mood: r.record ? 'happy' : 'ok', still: true })}</div><div class="g-result"><h2>${r.record ? 'Rekor baru!' : 'Selesai!'}</h2><p class="total">${fmt(score)} <small>${game.unit}</small></p><p>${r.record ? 'Nilai terbaikmu sejauh ini.' : `Rekormu ${fmt(r.best)} ${game.unit}`}</p>
+          return `<div class="card${r.record ? ' record' : ''}"><div class="g-cheer" aria-hidden="true">${Art.cat(fan, { mood: r.record ? 'happy' : 'ok', still: true })}</div><div class="g-result"><h2>${r.record ? 'Rekor baru!' : 'Selesai!'}</h2><p class="total">${fmt(score)} <small>${game.unit}</small></p>${far ? `<p>Meluncur sejauh ${fmt(far)} m</p>` : ''}<p>${r.record ? 'Nilai terbaikmu sejauh ini.' : `Rekormu ${fmt(r.best)} ${game.unit}`}</p>
             <p class="gain">${r.coins ? `${icon('coin')} +${fmt(r.coins)} ${icon('heart')} +${r.hearts}` : 'Hadiah hari ini sudah habis, rekornya tetap dihitung'}</p>${r.coins ? `<p class="g-left">${left ? `Masih ${left} kali berhadiah hari ini` : 'Itu hadiah terakhir hari ini'}</p>` : ''}</div>
             <div class="g-choices"><button class="btn" data-g="again">Main lagi</button><button class="btn plain" data-g="close">Selesai</button></div></div>`;
         },
