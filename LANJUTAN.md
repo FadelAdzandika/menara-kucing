@@ -39,6 +39,7 @@ Diperbarui 23 Desember 2026.
    - Selesai: berteman (`SHEETS.teman`, `SHEETS.kunjung` di ui.js, `takeFish` dan `peekHotel` di engine.js, aksi `teman*` di api/akun.js)
      - `mm:teman:<nama>` berisi status tiap nama: y berteman, k kuajak, m mengajakku, t kutolak. Pengajak yang ditolak tidak diberi tahu dan ajakannya tidak tampil lagi. `mm:ikan:<penerima>` berisi hari terakhir tiap pengirim, jadi ikan tidak bisa diambil dua kali (`s.fish`)
      - `temanKunjung` hanya mengirim yang terlihat di layar (kamar, nama hotel, Kucingku). Jangan ditambah koin, akun, atau simpanan utuh. Sengaja tanpa chat
+     - Adu rekor (`SHEETS.rekor`, `board`, `rivalResult`): rekor ikut di ringkasan akun saat menyimpan. Sengaja hanya antar teman dan tanpa hadiah, karena nilai dari HP pemain bisa dicurangi
      - Link ajakan: `/?teman=<nickname>`, disimpan di `menara-meong-undangan` sampai pemain menjawab
    - Selesai: panel admin (`admin.html`, `js/admin.js`) dan Kotak Surat (`SHEETS.surat` di ui.js, `takeLetter` di engine.js). Sengaja tidak ditulis di `kabar.js`
      - Yang boleh masuk panel hanya akun dengan `peran` = `admin` di Redis. Dipasang sendiri oleh pemilik di console Upstash: `HSET mm:akun:<nickname huruf kecil> peran admin`; dicabut dengan `HDEL mm:akun:<nickname> peran`. Server memeriksa peran di tiap permintaan, dan panel minta password lagi tiap 2 jam

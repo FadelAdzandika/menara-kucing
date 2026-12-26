@@ -82,7 +82,9 @@ function buat(redis, awalan = 'mm:') {
     const kota = d.place && d.place !== 'kota' && d.others ? d.others.kota : d;
     const rupa = {};
     if (d.pet && d.pet.look && typeof d.pet.look === 'object') Object.entries(d.pet.look).slice(0, 12).forEach(([k, v]) => { if (/^[a-z]{2,12}$/i.test(k) && /^[a-z]{2,20}$/i.test(v)) rupa[k] = v; });
-    return JSON.stringify({ ...(Object.keys(rupa).length ? { rupa } : {}), level: angka(d.level, 999), lantai: angka(kota && kota.floors, 99), koin: angka(d.coins), hati: angka(d.hearts), versi: /^\d{1,3}\.\d{1,3}$/.test(versi) ? versi : '' });
+    const rekor = {};
+    if (d.games && d.games.best && typeof d.games.best === 'object') Object.entries(d.games.best).slice(0, 20).forEach(([k, v]) => { if (/^[a-z]{2,12}$/.test(k) && angka(v, 1e6)) rekor[k] = angka(v, 1e6); });
+    return JSON.stringify({ rekor, ...(Object.keys(rupa).length ? { rupa } : {}), level: angka(d.level, 999), lantai: angka(kota && kota.floors, 99), koin: angka(d.coins), hati: angka(d.hearts), versi: /^\d{1,3}\.\d{1,3}$/.test(versi) ? versi : '' });
   }
   const daftarSurat = (teks) => { try { const x = JSON.parse(teks || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
   const berlaku = (surat) => surat.filter((x) => x && x.sampai > Date.now()).sort((x, y) => y.at - x.at);
@@ -390,12 +392,16 @@ function buat(redis, awalan = 'mm:') {
       const daftar = (await daftarTeman(aku)).filter((x) => x[1] !== 't');
       const isi = await redis.banyak(daftar.flatMap(([n]) => [['HMGET', kAkun(n), 'nama', 'ringkas'], ['HGET', kIkan(n), aku]]));
       const hari = hariIni();
+      // Ringkasan dari versi sebelum adu rekor belum memuat rekornya, jadi diambil dari simpanannya.
+      const lama = daftar.map((_, i) => i).filter((i) => daftar[i][1] === 'y' && isi[2 * i][0] && !(isi[2 * i][1] || '').includes('"rekor"'));
+      const data = await redis.banyak(lama.map((i) => ['HGET', kAkun(daftar[i][0]), 'data']));
       return { ...await kabarTeman(aku), teman: daftar.map(([, status], i) => {
-        const [nama, r] = isi[2 * i];
+        const nama = isi[2 * i][0];
+        const r = lama.includes(i) ? ringkas(data[lama.indexOf(i)]) : isi[2 * i][1];
         if (!nama) return null;
         if (status !== 'y') return { nama, status };
         const x = JSON.parse(r || '{}');
-        return { nama, status, level: angka(x.level, 999), lantai: angka(x.lantai, 99), rupa: x.rupa, dititipi: angka(isi[2 * i + 1]) === hari };
+        return { nama, status, level: angka(x.level, 999), lantai: angka(x.lantai, 99), rupa: x.rupa, rekor: x.rekor, dititipi: angka(isi[2 * i + 1]) === hari };
       }).filter(Boolean) };
     },
     /** Mengajak berteman. Kalau dia sudah mengajak lebih dulu, langsung berteman. */

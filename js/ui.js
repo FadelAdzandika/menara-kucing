@@ -93,6 +93,7 @@
     tutup: `<path ${LINE} d="M6 6l12 12M18 6L6 18"/>`,
     kanan: `<path ${LINE} d="M9 5.500l6.500 6.500L9 18.500"/>`,
     tapak: `<path d="M12 11c-3 0-6.500 3.500-6.500 6.500 0 2 1.300 3 3 3 1.300 0 2.200-.6 3.500-.6s2.200.6 3.500.6c1.700 0 3-1 3-3 0-3-3.500-6.500-6.500-6.500z" fill="currentColor"/><g fill="currentColor"><ellipse cx="4.200" cy="10.500" rx="2.200" ry="2.900"/><ellipse cx="9" cy="5.700" rx="2.300" ry="3.100"/><ellipse cx="15" cy="5.700" rx="2.300" ry="3.100"/><ellipse cx="19.800" cy="10.500" rx="2.200" ry="2.900"/></g>`,
+    piala: `<path d="M7 5.500H3.500c0 4 1.500 6 4.500 6M17 5.500h3.500c0 4-1.500 6-4.500 6" fill="none" ${S}/><path d="M7 3h10v6c0 4-2 6-5 6s-5-2-5-6z" fill="#ffca47" ${S}/><path d="M12 15v3M8 21h8v-3H8z" fill="#ffca47" ${S}/>`,
     centang: `<path d="M5 12.500l4.500 4.500L19 7.500" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,
     hias: `<path d="M12 2v4" ${S}/><path d="M7 9c-3.500 2.500-3.500 6 0 8.500h10c3.500-2.500 3.500-6 0-8.500z" fill="#ff5b7f" ${S}/><path d="M7 6h10v3H7z" fill="#ffc93c" ${S}/><path d="M12 9v8.500M12 17.500V22" ${S}/>`,
     happy: `<circle cx="12" cy="12" r="10" fill="#7ed491" ${S}/><path d="M6.500 10.500q1.700-2.500 3.400 0M14.100 10.500q1.700-2.500 3.400 0" fill="none" ${S}/><path d="M7 14h10q-1 5-5 5t-5-5z" fill="#fff" ${S}/>`,
@@ -511,7 +512,7 @@
   const stampNow = () => E.stampReady(state, today());
   const branchNew = () => E.BRANCH_IDS.some((id) => E.branchReady(state, id));
   const TABS = [['bangun', 'Bangun'], ['staf', 'Staf'], ['album', 'Album'], ['misi', 'Misi'], ['lain', 'Menu']];
-  const MENU_PAGES = ['mini', 'kamarhias', 'cabang', 'kucingku', 'pamer', 'saran', 'teman', 'kunjung']; // halaman yang dibuka dari tab Menu, jadi tabnya tetap menyala
+  const MENU_PAGES = ['mini', 'kamarhias', 'cabang', 'kucingku', 'pamer', 'saran', 'teman', 'kunjung', 'rekor']; // halaman yang dibuka dari tab Menu, jadi tabnya tetap menyala
   const activeTab = () => sheet && (MENU_PAGES.includes(sheet.kind) ? 'lain' : sheet.kind);
 
   /** Kabar sekali saat sebuah album baru saja penuh. Yang sudah penuh sejak game dibuka cukup ditandai titik di tab. */
@@ -980,8 +981,21 @@
     /** Semua minigame. Permainan baru cukup ditambah di GAMES (engine), halamannya memanjang sendiri. */
     mini() {
       const left = E.gamesPaid(state);
-      const games = E.GAMES.map((g) => `<button class="play-card play-${g.id}" data-key="${g.id}" data-act="game" data-id="${g.id}" aria-label="Main ${g.name}. ${g.how}"><span class="art">${art('gamecard', 'gamecard', g.id)}</span><b>${g.name}</b><span class="how">${g.how}</span><small>${state.games.best[g.id] ? `Rekor ${fmt(state.games.best[g.id])}` : 'Baru!'}</small></button>`);
-      return ['Minigame', `<p class="note arcade-note">${left ? `${icon('coin')} ${left} permainan lagi berhadiah hari ini` : 'Hadiah hari ini sudah habis. Besok ada lagi, rekornya tetap dihitung.'}</p><div class="play-grid">${games.join('')}</div>`, TO_MENU];
+      const games = E.GAMES.map((g) => `<button class="play-card play-${g.id}" data-key="${g.id}" data-act="game" data-id="${g.id}" aria-label="Main ${g.name}. ${g.how}"><span class="art">${art('gamecard', 'gamecard', g.id)}</span><b>${g.name}</b><span class="how">${g.how}</span><small>${state.games.best[g.id] ? `Rekor ${fmt(state.games.best[g.id])}` : 'Baru!'}</small>${rivalLine(g.id)}</button>`);
+      return ['Minigame', `<p class="note arcade-note">${left ? `${icon('coin')} ${left} permainan lagi berhadiah hari ini` : 'Hadiah hari ini sudah habis. Besok ada lagi, rekornya tetap dihitung.'}</p>${rekorCard()}<div class="play-grid">${games.join('')}</div>`, TO_MENU];
+    },
+
+    /** Urutan rekor antar teman di satu permainan. */
+    rekor(id) {
+      const back = { act: 'sheet', id: 'mini', label: 'Kembali ke Minigame' };
+      const all = pals();
+      if (!Akun.siapa() || (Akun.teman() && !all.length)) return ['Rekor teman', `<div class="saran-usai">${duoCat()}<h3>Belum ada lawannya</h3><p>Ajak teman dulu, lalu lihat siapa yang paling jago.</p></div><div class="actions"><button class="btn" data-act="teman">Ajak teman</button></div>`, back];
+      const game = E.GAMES.find((g) => g.id === id);
+      const chips = `<div class="rekor-pilih" role="group" aria-label="Pilih permainan">${E.GAMES.map((g) => `<button class="play-${g.id}" data-act="rekor" data-id="${g.id}" aria-pressed="${g.id === id}" aria-label="${g.name}">${art('gamecard', 'gamecard', g.id)}</button>`).join('')}</div>`;
+      if (!Akun.teman()) return ['Rekor teman', `${chips}${sheet.pesan ? `<p class="akun-pesan" role="alert">${sheet.pesan}</p>` : '<p class="note">Memuat...</p>'}`, back];
+      const list = board(id);
+      const rows = list.map((x, i) => `<li class="teman${x.me ? ' aku' : ''}" data-key="${x.me ? 'aku' : 'y' + x.nama}"><b class="urut${x.score && i < 3 ? ` juara${i + 1}` : ''}">${x.score ? i + 1 : '-'}</b><span class="art">${petSVG({ look: x.look }, { mood: 'happy', still: true })}</span><b class="nama${x.me ? '' : ' own'}">${x.me ? 'Kamu' : x.nama}</b><span class="nilai">${x.score ? `<b>${fmt(x.score)}</b> ${game.unit}` : 'Belum main'}</span></li>`);
+      return ['Rekor teman', `${chips}<h3 class="rekor-judul">${game.name}</h3><ol class="teman-list papan">${rows.join('')}</ol><div class="actions"><button class="btn" data-act="game" data-id="${id}">Main</button></div>`, back];
     },
 
     level() {
@@ -1410,6 +1424,33 @@
   const duoCat = () => `<span class="duo-cat">${petSVG({ look: E.petLook({ warna: 'krem', corak: 'topeng', kalung: 'syal' }) }, { mood: 'happy', still: true })}${petSVG({ look: petNow() }, { mood: 'happy', still: true })}</span>`;
   const fishWaiting = () => (state.guide ? [] : Akun.ikan().filter((x) => E.fishReady(state, x[0], x[1])));
   const fishButton = (nama, sent) => `<button class="btn titip${sent ? ' off' : ''}" data-act="temanIkan" data-id="${nama}"${sent ? ' aria-disabled="true"' : ''}>${sent ? `${icon('centang')} Dititipi` : `${icon('ikan')} Titip ikan`}</button>`;
+  let lastGame = ''; // permainan yang terakhir dibuka
+  // Adu rekor: hanya antar teman. Yang nilainya sama, pemain sendiri ditaruh di atas.
+  const pals = () => (Akun.siapa() && Akun.teman() ? Akun.teman().filter((x) => x.status === 'y') : []);
+  const board = (id) => [{ me: true, score: state.games.best[id], look: petNow() }, ...pals().map((x) => ({ nama: x.nama, score: x.rekor[id] || 0, look: E.petLook(x.rupa) }))]
+    .sort((a, b) => b.score - a.score || (b.me ? 1 : 0) - (a.me ? 1 : 0));
+  /** Teman terdekat di atas pemain, atau kosong kalau pemain sudah paling atas. */
+  const rivalOf = (id) => { const list = board(id); return list[list.findIndex((x) => x.me) - 1]; };
+  function rivalLine(id) {
+    if (!board(id).some((x) => !x.me && x.score)) return '';
+    const rival = rivalOf(id);
+    return rival ? `<span class="rival">${petSVG({ look: rival.look }, { mood: 'happy', still: true })}<span>Kejar <i class="own">${rival.nama}</i></span><b>${fmt(rival.score)}</b></span>` : `<span class="rival top">${icon('piala')} Nomor 1</span>`;
+  }
+  /** Di daftar yang panjang, baris pemain sendiri digulir sampai terlihat. */
+  const lihatAku = () => { const el = $('sheet').querySelector('.papan .aku'); if (el) el.scrollIntoView({ block: 'nearest' }); };
+  function rekorCard() {
+    if (!Akun.ada) return '';
+    const top = E.GAMES.filter((g) => state.games.best[g.id] && !rivalOf(g.id) && board(g.id).some((x) => !x.me && x.score)).length;
+    return `<button class="mailbox rekor-kartu" data-key="rekor" data-act="rekor"><span class="art">${icon('piala')}</span><b>Rekor teman</b><small>${!pals().length ? 'Ajak teman, lalu adu rekor' : top ? `Kamu nomor 1 di ${top} permainan` : 'Lihat siapa yang paling jago'}</small>${icon('kanan')}</button>`;
+  }
+  /** Kalimat di kartu hasil: siapa yang baru disalip, atau berapa lagi untuk menyalip yang di atas. */
+  function rivalResult(id, before, unit) {
+    const now = state.games.best[id];
+    const passed = board(id).filter((x) => !x.me && x.score >= Math.max(1, before) && x.score < now);
+    if (passed.length) return `<p class="g-rival win">${icon('piala')}<span>Kamu menyalip <b class="own">${passed[0].nama}</b>${passed.length > 1 ? ` dan ${passed.length - 1} teman lagi` : ''}!</span></p>`;
+    const rival = rivalOf(id);
+    return rival ? `<p class="g-rival"><span class="cat">${Art.cat(E.petType(rival.look), { mood: 'happy', still: true })}</span><span>${fmt(rival.score - now + 1)} ${unit} lagi untuk menyalip <b class="own">${rival.nama}</b></span></p>` : '';
+  }
   const inviteLink = (nama) => new URL('./?teman=' + nama, location.href).href;
   /** Nama pengajak dari link ajakan. Disimpan supaya tetap ada sesudah panduan dan pembuatan akun. */
   const UNDANG = 'menara-meong-undangan';
@@ -2054,6 +2095,7 @@
     // Lembar dari tab tetap menyisakan tab; lembar lain menutup sampai bawah.
     $('sheet').classList.toggle('over', !isTabSheet());
     if (kind === 'pamer') drawShare();
+    if ((kind === 'mini' || kind === 'rekor') && Akun.siapa() && Akun.temanBasi()) isiLembar(() => Akun.muatTeman(), () => {});
     if (kind === 'teman' && Akun.siapa()) isiLembar(() => Akun.muatTeman(), () => {});
     if (kind === 'kunjung') {
       isiLembar(() => Akun.urusTeman('temanKunjung', id), (milik, r) => {
@@ -2801,6 +2843,7 @@
       const game = E.GAMES.find((g) => g.id === id);
       if (E.tabLock(state, 'main')) return;
       play('tap');
+      lastGame = id;
       toasts = []; // pesan dari hotel tidak menutupi permainan
       showToast();
       const known = E.CATS.filter((c) => state.album[c.id] > 0).map((c) => c.id);
@@ -2811,13 +2854,15 @@
         paint: (kind, ...args) => (kind === 'cat' ? Art.cat(args[0], { mood: args[1], pose: args[2], still: true }) : Art[kind](...args)),
         hand: HAND, fresh: () => E.gameNew(state, id), taught: () => { state.games.seen[id] = true; save(); },
         end(score, far) {
+          const before = state.games.best[id];
           const r = E.finishGame(state, id, score);
+          const rival = rivalResult(id, before, game.unit);
           Akun.tandai();
           save();
           play(r.record ? 'build' : 'coin');
           const left = E.gamesPaid(state);
           const fan = known[Math.floor(Math.random() * known.length)] || 'oren';
-          return `<div class="card${r.record ? ' record' : ''}"><div class="g-cheer" aria-hidden="true">${Art.cat(fan, { mood: r.record ? 'happy' : 'ok', still: true })}</div><div class="g-result"><h2>${r.record ? 'Rekor baru!' : 'Selesai!'}</h2><p class="total">${fmt(score)} <small>${game.unit}</small></p>${far ? `<p>Meluncur sejauh ${fmt(far)} m</p>` : ''}<p>${r.record ? 'Nilai terbaikmu sejauh ini.' : `Rekormu ${fmt(r.best)} ${game.unit}`}</p>
+          return `<div class="card${r.record ? ' record' : ''}"><div class="g-cheer" aria-hidden="true">${Art.cat(fan, { mood: r.record ? 'happy' : 'ok', still: true })}</div><div class="g-result"><h2>${r.record ? 'Rekor baru!' : 'Selesai!'}</h2><p class="total">${fmt(score)} <small>${game.unit}</small></p>${far ? `<p>Meluncur sejauh ${fmt(far)} m</p>` : ''}${r.record ? (rival ? '' : '<p>Nilai terbaikmu sejauh ini.</p>') : `<p>Rekormu ${fmt(r.best)} ${game.unit}</p>`}${rival}
             <p class="gain">${r.coins ? `${icon('coin')} +${fmt(r.coins)} ${icon('heart')} +${r.hearts}` : 'Hadiah hari ini sudah habis, rekornya tetap dihitung'}</p>${r.coins ? `<p class="g-left">${left ? `Masih ${left} kali berhadiah hari ini` : 'Itu hadiah terakhir hari ini'}</p>` : ''}</div>
             <div class="g-choices"><button class="btn" data-g="again">Main lagi</button><button class="btn plain" data-g="close">Selesai</button></div></div>`;
         },
@@ -3094,6 +3139,12 @@
         save();
       });
     },
+    rekor(id) {
+      play('tap');
+      const game = id || (sheet && sheet.id) || lastGame || E.GAMES[0].id;
+      if (sheet && sheet.kind === 'rekor') { sheet.id = game; render(); } else { openSheet('rekor', game); render(); }
+      lihatAku();
+    },
     teman() { play('tap'); openSheet('teman'); },
     kunjung(id) { play('tap'); openSheet('kunjung', id); },
     temanAjak() {
@@ -3313,7 +3364,7 @@
     focusNext = null;
     const room = el.closest('.room');
     ACTIONS[el.dataset.act](el.dataset.id, el);
-    if (!/^(akun|saran|polling|teman|kunjung|undang|close|lang|news|suratBuka|(sheet|tab|album|book|slot|hias|hiasDari)$)/.test(el.dataset.act)) Akun.tandai(); // membuka menu belum dihitung bermain
+    if (!/^(akun|saran|polling|teman|kunjung|rekor|undang|close|lang|news|suratBuka|(sheet|tab|album|book|slot|hias|hiasDari)$)/.test(el.dataset.act)) Akun.tandai(); // membuka menu belum dihitung bermain
     settleGuide();
     render();
     nextParty();
