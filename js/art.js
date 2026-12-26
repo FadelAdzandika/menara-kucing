@@ -1848,8 +1848,6 @@
   const TOYS={
     kandang:hotelPen('#de8550','#ffbc77','#ff8e83'),
     kandangpilih:hotelPen('#ffab18','#ffe754','#ffcd39',true),
-    kandangtuju:hotelPen('#35a35a','#a5ee7d','#c4f29c'),
-    panah:[24,28,outlined(path('M8 2H16V13H22L12 25L2 13H8Z','#5fd35f'),ink,2)+line('M10.500 5V14',milk,2)],
     kandangbonus:hotelPen('#349e99','#76dfca','#ffe2a3'),
     kandangtutup:[140,70,outlined(
       path('M38 9V58M70 9V58M102 9V58','none',' stroke-width="3.6"')+

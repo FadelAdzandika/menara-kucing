@@ -538,15 +538,13 @@
     },
     status: (s) => ({ kind: 'lives', left: s.lives, of: HOME.lives, tag: `${s.room + 1}/${HOME.rooms.length}` }),
     scene(s) {
-      const goals = goalsOf(s, s.picked);
-      const list = s.cages.map((c, i) => ({ id: 'r' + c.id, art: ['toy', s.picked === i ? 'kandangpilih' : goals.includes(i) ? 'kandangtuju' : c.bonus ? 'kandangbonus' : 'kandang'], w: HOME.w, tap: i, ...kandang.place(s, i) }));
+      const list = s.cages.map((c, i) => ({ id: 'r' + c.id, art: ['toy', s.picked === i ? 'kandangpilih' : c.bonus ? 'kandangbonus' : 'kandang'], w: HOME.w, tap: i, ...kandang.place(s, i) }));
       s.cages.forEach((c, i) => {
         const group = s.picked === i ? c.cats.length - moving(c.cats.map((x) => x.type), []) : Infinity;
         c.cats.forEach((cat, k) => list.push({ id: 'c' + cat.id, art: ['cat', cat.type, c.done && !c.shut ? 'happy' : 'ok', 'sit'], w: 40, front: true, x: cat.x, y: cat.y - (k >= group ? 4 + Math.abs(Math.sin(s.t * 7)) * 5 : 0) }));
       });
       s.cages.forEach((c, i) => { if (c.done && !c.shut) list.push({ id: 't' + c.id, art: ['toy', 'kandangtutup'], w: HOME.w, front: true, ...kandang.place(s, i) }); });
       // Panah di tempat kosong berikutnya, supaya tujuannya langsung kelihatan.
-      goals.forEach((i) => { const at = kandang.slot(s, i, s.cages[i].cats.length); list.push({ id: 'p' + s.cages[i].id, art: ['toy', 'panah'], w: 24, front: true, x: at.x, y: at.y - 10 - Math.abs(Math.sin(s.t * 5)) * 7 }); });
       return list;
     },
   };

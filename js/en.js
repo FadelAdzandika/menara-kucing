@@ -2118,6 +2118,10 @@
     "Suratnya tidak terbaca": "This letter can't be read",
     "Panel admin": "Admin panel",
     "Baru": "New",
+    "Tap satu kandang, lalu tap kandang tujuannya": "Tap a crate, then tap where they should go",
+    "Empat yang sama jadi sekandang. Kalau buntu, 1 hati ditukar kandang tambahan": "Four of a kind fill a crate. If you get stuck, 1 heart buys an extra crate",
+    "Buntu! 1 hati jadi kandang tambahan": "Stuck! 1 heart buys an extra crate",
+    "Buntu! 1 hati, 1 kandang": "Stuck! 1 heart, 1 crate",
   };
 
   const KEY = 'menara-meong-bahasa';
