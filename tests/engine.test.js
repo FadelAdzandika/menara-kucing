@@ -2964,3 +2964,52 @@ test('penjaga cabang: dibayar sekali, celengan terisi lebih cepat dan muat lebih
   assert.equal(back.others.kota.jar, E.jarLimit(back, 'kota'));
   assert.deepEqual(E.restore({ ...E.toSave(s, 0), guards: { kota: 0, x: 1, __proto__: { pantai: 1 } } }, 0).guards, {});
 });
+
+test('dinding foto: pajang, favorit, turunkan, ganti saat penuh, dan data rusak dibersihkan', () => {
+  const s = E.newState(0);
+  const foto = (i) => ({ latar: E.WALL.latar[i % 6], pose: i % 4, hari: '2026-12-26', a: { name: 'Milo', look: E.petLook({}) }, b: i % 2 ? { name: 'teman_' + i, look: E.petLook({ warna: 'krem' }) } : null });
+  for (let i = 0; i < E.WALL.max; i++) assert.equal(E.hangPhoto(s, foto(i)).ok, true);
+  assert.equal(E.hangPhoto(s, foto(9)).ok, false);
+  assert.equal(E.hangPhoto(s, foto(9), 2).ok, true);
+  assert.equal(s.wall[2].b.name, 'teman_9');
+  assert.equal(E.starPhoto(s, 3).ok, true);
+  E.dropPhoto(s, 1);
+  assert.equal(s.wallTop, 2, 'favoritnya tetap foto yang sama');
+  E.dropPhoto(s, 2);
+  assert.equal(s.wallTop, 0);
+  assert.equal(E.dropPhoto(s, 99).ok, false);
+  assert.equal(E.starPhoto(s, undefined).ok, false);
+  const again = E.restore(JSON.stringify(E.toSave(s, 0)), 0);
+  assert.deepEqual(again.wall, s.wall);
+  const save = E.toSave(s, 0);
+  const bad = E.restore(JSON.stringify({ ...save, wallTop: 50, wall: [null, 5, { latar: '<img>' }, { ...foto(0), a: { name: '<b>x</b>"', look: 'x' }, pose: 99, hari: '"><script>' }, ...Array(20).fill(foto(1))] }), 0);
+  assert.ok(bad.wall.length <= E.WALL.max && bad.wallTop < bad.wall.length);
+  assert.deepEqual([bad.wall[0].a.name, bad.wall[0].pose, bad.wall[0].hari], ['bxb', 3, '']);
+  assert.deepEqual(E.restore(JSON.stringify({ ...save, wall: 'x' }), 0).wall, []);
+  assert.deepEqual(E.peekHotel({ level: 3, floors: 1, rooms: [], wall: s.wall, wallTop: 1 }, 0).wall, s.wall);
+  assert.deepEqual(E.peekHotel({ level: 3 }, 0).wall, [], 'hotel dari versi lama belum punya dinding');
+});
+
+test('ulang tahun: hanya langganan yang menginap, sekali tap, dan tidak berulang terlalu cepat', () => {
+  const rng = E.makeRng(7);
+  const s = E.newState(0);
+  Object.assign(s, { guide: null, floors: 2, nextEvent: 1e9, nextSnap: 1e9, nextDream: 1e9, nextBirthday: 0 });
+  const room = s.rooms[0];
+  room.cat = { id: 900, type: 'oren', trait: 'mager', name: 'Bakso', mood: 90, stay: 300, left: 300 };
+  room.cat.needs = { makan: 100, bersih: 100, main: 100 };
+  E.tick(s, 1, rng);
+  assert.equal(s.birthday, null, 'bukan langganan');
+  s.regulars = [{ name: room.cat.name, type: room.cat.type, trait: room.cat.trait, visits: 3 }];
+  s.nextBirthday = 0;
+  const news = E.tick(s, 1, rng).filter((e) => e.type === 'birthday');
+  assert.equal(news.length, 1);
+  assert.equal(s.birthday.roomId, room.id);
+  const { hearts } = s;
+  const r = E.blowCake(s);
+  assert.deepEqual([r.ok, r.name, s.hearts - hearts], [true, room.cat.name, E.BDAY.hearts]);
+  assert.equal(E.blowCake(s).ok, false, 'tap kedua tidak dibayar');
+  s.nextBirthday = 0;
+  E.tick(s, 1, rng);
+  assert.equal(s.birthday, null, 'baru saja berulang tahun');
+  assert.equal(E.restore(JSON.stringify(E.toSave(s, 0)), 0).regulars[0].cake, s.regulars[0].cake);
+});

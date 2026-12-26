@@ -110,6 +110,7 @@
     penakut: `<path d="M5 21V11a7 7 0 0 1 14 0v10l-3.5-2.500L12 21l-3.5-2.500z" fill="#d7e9ff" ${S}/><circle cx="9.5" cy="11" r="1.3" fill="${INK}"/><circle cx="14.5" cy="11" r="1.3" fill="${INK}"/><path d="M10.5 15.500q1.5-1.5 3 0" fill="none" ${S}/>`,
   };
   ICONS.bahasa = `<circle ${LINE} cx="12" cy="12" r="9"/><path ${LINE} d="M3 12h18M12 3c-6 5-6 13 0 18 6-5 6-13 0-18Z"/>`;
+  ICONS.bintang = `<path d="m12 3 2.700 5.700 6.300.8-4.600 4.300 1.200 6.200-5.600-3.100L6.400 20l1.200-6.200L3 9.500l6.300-.8z" fill="#ffca47" ${S}/>`;
   ICONS.unduh = `<path ${LINE} d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>`;
   ICONS.bagi = `<path ${LINE} d="M8.6 10.6l6.8-3.7M8.6 13.4l6.8 3.7"/><circle ${LINE} cx="6" cy="12" r="3"/><circle ${LINE} cx="18" cy="5.5" r="3"/><circle ${LINE} cx="18" cy="18.5" r="3"/>`;
   ICONS.pamer = '<rect x="3" y="4" width="18" height="17" rx="3" fill="#ffe3a8" stroke="#25263c" stroke-width="2"/><path d="M6 17l4-5 3 3 2-2 3 4Z" fill="#2f9e8f"/><circle cx="16" cy="9" r="2" fill="#eb5260"/>';
@@ -123,6 +124,7 @@
    */
   const art = (cls, kind, ...args) => `<span class="${cls}" data-art="${[kind, ...args].map((x) => x || '').join('/')}"></span>`;
 
+  const fotoPolos = (latar, pose, a, b) => StudioArt.polaroid(latar, Number(pose), { type: a }, b ? { type: b } : null).replace(/<text[\s\S]*?<\/text>/g, '');
   const PAINTERS = {
     place: Art.place,
     treat: Art.treat,
@@ -147,7 +149,11 @@
     antic: Art.antic, fallstar: () => Art.fallstar(), comet: () => Art.comet(), rasi: Art.rasi, wish: Art.wish,
     dream: (id) => Art.dream(id), dreambubble: () => Art.dreamBubble(), rainbow: () => Art.rainbowBit(), stamp: Art.stamp, stamper: Art.stamper, badge: (tier) => Art.levelBadge(Number(tier)),
     latar: (id) => StudioArt.latar(id), pasangan: (pose, a, b) => StudioArt.pasangan(Number(pose), a, b), pajang: (id) => BonekaKamar.pajang(id), peluk: (type, id) => BonekaKamar.peluk(type, id), sandar: (type, id) => BonekaKamar.sandar(type, id),
-    capit: Art.capit, ransel: Art.ransel, tos: Art.tos, komik: (id) => Komik.panel(id), sampul: (id) => Komik.cover(id), foton: (n) => Komik.foto(Number(n) || 0),
+    kue: () => UltahArt.kue(true), pesta: (type) => UltahArt.pestaKartu(type), papan: () => DindingArt.papan(), fotokosong: () => DindingArt.kosong(),
+    // Foto di dinding: tanpa tulisan untuk yang kecil, lengkap untuk yang besar. Nama dikirim ter-encode karena pemisahnya garis miring.
+    foto: (latar, pose, a, b) => fotoPolos(latar, pose, a, b), bingkai: (latar, pose, a, b) => DindingArt.bingkaiLobi(fotoPolos(latar, pose, a, b)),
+    polaroid: (latar, pose, a, b, na, nb, hari) => StudioArt.polaroid(latar, Number(pose), { name: decodeURIComponent(na), type: a }, b ? { name: decodeURIComponent(nb), type: b } : null, decodeURIComponent(hari)),
+    trampolin: Art.trampolin, capit: Art.capit, ransel: Art.ransel, tos: Art.tos, komik: (id) => Komik.panel(id), sampul: (id) => Komik.cover(id), foton: (n) => Komik.foto(Number(n) || 0),
     find: (id) => Art.find(id), branch: (id, name) => Art.branch(id, name), kitten: (type, trick) => Art.kitten(type, trick), jar: (full) => Art.jar(Boolean(full)),
   };
   const prints = new Map(); // hasil urai per penanda, tinggal disalin
@@ -318,6 +324,7 @@
   /** Alasan singkat sebuah kamar cocok atau tidak untuk tamu terpilih. */
   const rankNote = (rank) => (rank.issue ? rank.issue.text : rank.liked ? 'Kamar favorit' : rank.best ? 'Paling cocok' : '');
 
+  const birthdayIn = (room) => Boolean(state.birthday && state.birthday.roomId === room.id && E.isHome(room) && room.cat.id === state.birthday.catId);
   const dreaming = (room) => Boolean(state.dream && state.dream.roomId === room.id && E.isHome(room));
 
   /** Kucing cilik di pojok kamar. Bisa di-tap selama tamunya menginap; .kid-body yang bergerak, gambarnya berganti di dalamnya. */
@@ -338,6 +345,7 @@
   function roomHTML(room) {
     const cat = room.cat;
     const placing = selected !== null;
+    const party = birthdayIn(room);
     const rank = placing ? ranks.get(room.id) : null;
     // Level hanya ditulis saat memilih kamar; selebihnya ada di lembar kamar dan di label pembaca layar.
     const plate = placing ? `<span class="plate-no">${room.id} Lv ${room.level}</span>` : '';
@@ -351,8 +359,8 @@
     } else if (cat) {
       const face = E.moodFace(cat.mood);
       label += `, ${cat.name} ${MOOD_TEXT[face].toLowerCase()}`;
-      const pose = dreaming(room) && !E.urgentNeed(cat) ? 'sleep' : catPose(cat);
-      const hat = (!E.isHidden(state, cat.type) && E.festId(state)) || '';
+      const pose = party ? 'sit' : dreaming(room) && !E.urgentNeed(cat) ? 'sleep' : catPose(cat); // yang ulang tahun duduk manis menunggu kuenya
+      const hat = party ? 'ultah' : (!E.isHidden(state, cat.type) && E.festId(state)) || '';
       const held = dollIn(room, pose, face, hat || cat.kid || E.urgentNeed(cat));
       toy = held.toy;
       inside = `<div data-key="cat${cat.id}">${held.cat || catSVG(cat.type, { mood: face, pose, hat })}</div>`;
@@ -372,11 +380,12 @@
     const snap = state.snap && state.snap.roomId === room.id && !placing ? `<button class="snap" data-key="snap" data-act="snap" aria-label="Foto ${cat ? cat.name : 'momen'}">${icon('kamera')}</button>` : '';
     const kid = cat && !cat.away && cat.kid ? kidHTML(room, cat, placing) : '';
     const dream = asleep ? `<button class="dream" data-key="dream" data-act="dream" aria-label="Intip mimpi ${cat.name}">${art('puff', 'dreambubble')}</button>` : '';
+    const cake = party && !placing ? `<button class="kue" data-key="kue" data-act="cake" aria-label="Tiup lilin ulang tahun ${cat.name}">${art('kue-pic', 'kue')}</button>` : '';
     const mark = !placing ? '' : !rank ? ' dim' : rank.best ? ' target best' : rank.issue ? ' target warn' : ' target';
     return `<div class="room lv${room.level}${mark}${bubble ? ' art-busy' : ''}" id="room-${room.id}" data-key="${room.id}">
-      ${roomArt(room.level, roomPic(room), look(room))}<div>${inside}</div><div${room.decor.pojok || (cat && cat.kid) ? ' class="geser"' : ''}>${toy}</div>${frontArt(room.level, room.broken, shownLike(room))}
+      ${roomArt(room.level, roomPic(room), look(room))}<div>${inside}</div><div${room.decor.pojok || party || (cat && cat.kid) ? ' class="geser"' : ''}>${toy}</div>${frontArt(room.level, room.broken, shownLike(room))}
       <button class="room-tap" data-act="room" data-id="${room.id}" aria-label="${label}"></button>
-      <div>${over}${plate}</div><div>${kid}</div><div>${bubble}</div><div>${snap}${dream}</div></div>`;
+      <div>${over}${plate}</div><div>${kid}</div><div>${bubble}</div><div>${snap}${dream}${cake}</div></div>`;
   }
 
   function floorHTML(floor) {
@@ -393,7 +402,7 @@
     const nap = spot && spot.floor === floor ? `<button class="nap" data-key="nap${spot.id}" data-act="nap" aria-label="${state.nap.warm ? 'Kucing ini sudah diselimuti' : 'Selimuti kucing yang ketiduran'}">${napArt(spot.id, state.nap.type, state.nap.warm)}</button>` : '';
     return `<div class="floor" data-key="f${floor}">
       <button class="fac" data-act="sheet" data-id="bangun" aria-label="Lantai ${floor}, ${info.name}${level ? ` Lv ${level}` : ''}">${facilityArt(herePic(floor), level || 1)}<span class="plate"><b>${floor}</b> ${info.name}</span></button>
-      ${rooms}<div class="visitors">${runaway}${nap}${E.petFloor(state) === floor && selected === null ? petHTML() : ''}</div></div>`;
+      ${rooms}<div class="visitors">${floor === 1 && !E.atBranch(state) && state.wall.length ? `<button class="bingkai" data-key="bingkai" data-act="dinding" aria-label="Buka dinding foto">${fotoArt('bingkai', state.wall[state.wallTop])}</button>` : ''}${runaway}${nap}${E.petFloor(state) === floor && selected === null ? petHTML() : ''}</div></div>`;
   }
 
   const duoArt = (id, pal = state.pal) => art('antic', 'antic', id, E.petType(petNow()), E.petType(pal ? pal.look : E.petLook({ bentuk: 'lebat', warna: 'krem', corak: 'topeng', kalung: 'syal' })));
@@ -528,7 +537,7 @@
   const stampNow = () => E.stampReady(state, today());
   const branchNew = () => E.BRANCH_IDS.some((id) => E.branchReady(state, id));
   const TABS = [['bangun', 'Bangun'], ['staf', 'Staf'], ['album', 'Album'], ['misi', 'Misi'], ['lain', 'Menu']];
-  const MENU_PAGES = ['mini', 'kamarhias', 'cabang', 'kucingku', 'pamer', 'saran', 'teman', 'kunjung', 'rekor', 'komik', 'studio']; // halaman yang dibuka dari tab Menu, jadi tabnya tetap menyala
+  const MENU_PAGES = ['mini', 'kamarhias', 'cabang', 'kucingku', 'pamer', 'saran', 'teman', 'kunjung', 'rekor', 'komik', 'studio', 'dinding']; // halaman yang dibuka dari tab Menu, jadi tabnya tetap menyala
   const activeTab = () => sheet && (MENU_PAGES.includes(sheet.kind) ? 'lain' : sheet.kind);
 
   /** Kabar sekali saat sebuah album baru saja penuh. Yang sudah penuh sejak game dibuka cukup ditandai titik di tab. */
@@ -608,6 +617,9 @@
    * Tambahkan di atas dan naikkan NEWS di engine.js. Pemain yang melewatkan satu versi melihat semua yang belum dikenalnya.
    */
   const WHATS_NEW = [
+    [11, 'trampolin', () => art('cover', 'gamecard', 'trampolin'), 'Minigame Trampolin Kucing', () => 'Geser trampolinnya supaya kucing yang jatuh memantul lagi. Makin lama kucingnya makin banyak, dari siang sampai ke atas awan.'],
+    [11, 'dinding', () => art('foto-besar bersih', 'polaroid', 'pantai', 1, E.petType(petNow()), E.petType(E.petLook({ warna: 'krem', corak: 'topeng', kalung: 'pita' })), encodeURIComponent(state.pet ? state.pet.name : 'Milo'), 'Mochi', ''), 'Dinding foto', () => `Pajang sampai ${E.WALL.max} hasil Studio foto. Foto favorit dibingkai di lobi, dan temanmu bisa melihatnya saat main ke hotelmu.`],
+    [11, 'ultah', () => art('cover', 'kue'), 'Langganan ulang tahun', () => 'Kadang langganan yang menginap memakai topi pesta. Tap kuenya untuk meniup lilin dan dapat hati.'],
     [10, 'pulang', () => art('cover', 'gamecard', 'pulang'), 'Minigame Pulang ke Kandang', () => 'Tap untuk maju, geser untuk menghindar. Antar kucing lewat lobi, dapur, pantai, dan gunung salju sampai ke kandangnya.'],
     [10, 'ikan', () => art('cover', 'gamecard', 'ikan') + art('cover', 'gamecard', 'kandang'), 'Minigame tanpa batas', () => 'Semua minigame sekarang jalan terus selama nyawamu masih ada, dan makin lama makin seru. Di Tangkap Ikan ada bom, koin, dan hati.'],
     [10, 'studio', () => art('cover foto-cover', 'pasangan', '1', E.petType(petNow()), E.petType(E.petLook({ warna: 'krem', corak: 'topeng', kalung: 'pita' }))), 'Studio foto', () => 'Foto Kucingku bareng kucing temanmu. Pilih latar dan posenya, jepret, lalu simpan atau bagikan. Ada di Menu.'],
@@ -720,6 +732,8 @@
       `<p>${rasi ? `Di langit muncul <b>${E.RASI.find((r) => r.id === rasi).name}</b>. ${rasiLines[rasi]}` : 'Bintangnya mampir lagi dan titip salam.'}</p><p class="gain">${icon('coin')} +${fmt(coins)} ${icon('heart')} +${hearts}</p>${rasi ? `<p>Rasi ${count} dari ${E.RASI.length} tersimpan di Album</p>` : ''}`, '<button class="btn" data-act="closeParty">Terima kasih!</button>'),
     kid: ({ id, trick, count }) => cardHTML('kid' + id, kittenArt(id, trick), `${E.catType(id).name} cilik!`,
       `<p>${kidLines[id]}</p><p class="gain">Kucing cilik ${count} dari ${kidTypes().length} tersimpan di Album</p>`, '<button class="btn" data-act="closeParty">Gemas!</button>'),
+    ultah: ({ name, cat, hearts }) => cardHTML('ultah', art('pesta', 'pesta', cat), `Selamat ulang tahun, ${name}!`,
+      `<p>${name} meniup lilin sambil memejamkan mata. Semua tamu bersorak!</p><p class="gain">${icon('heart')} +${hearts}</p>`, '<button class="btn" data-act="closeParty">Hore!</button>'),
     dream: ({ id, name, count }) => cardHTML('dream' + id, art('vision', 'dream', id), E.DREAMS.find((d) => d.id === id).name,
       `<p>${dreamLines[id]}</p><p class="gain">Mimpi ${name}. ${count} dari ${E.DREAMS.length} tersimpan di Album</p>`, '<button class="btn" data-act="closeParty">Sst, lanjut tidur</button>'),
     level: ({ level, coins, wear, title }) => cardHTML('level' + level, `<span class="lv-big">${art('lv', 'badge', E.levelInfo(state).tier)}<b>${level}</b></span>${wear ? catSVG(E.petType({ ...petNow(), baju: wear }), { mood: 'happy' }) : ''}`, `Naik ke Level ${level}!`,
@@ -1023,14 +1037,17 @@
       const back = { act: 'teman', id: '', label: 'Kembali ke Teman' };
       const h = sheet.hotel;
       if (!h) return ['Hotel teman', sheet.pesan ? `<p class="akun-pesan" role="alert">${sheet.pesan}</p>` : '<p class="note">Sedang jalan ke sana...</p>', back];
+      const pic = h.wall[sheet.foto];
+      if (pic) return ['Foto teman', `<div class="foto-hasil" data-key="besar">${fotoArt('polaroid', pic)}</div>`, { act: 'intipFoto', id: '', label: 'Kembali ke hotel teman' }];
       const floor = (n) => {
         const info = E.floorList(h)[n];
         const level = info.facility ? h.facilities[info.facility] : 0;
         const rooms = h.rooms.filter((r) => r.floor === n).map((r) => `<div class="room lv${r.level}" data-key="${r.id}">${roomArt(r.level, n, look(r))}${friendCat(r, ['sit', 'play', 'sleep'][(n + r.id.charCodeAt(1)) % 3])}${frontArt(r.level, false)}</div>`).join('');
-        return `<div class="floor" data-key="f${n}"><div class="fac">${facilityArt(n, level || 1)}<span class="plate"><b>${n}</b> ${info.name}</span>${n === 1 && h.pet ? `<div class="mypet">${petSVG(h.pet, { mood: 'happy' })}</div>` : ''}</div>${rooms}</div>`;
+        return `<div class="floor" data-key="f${n}"><div class="fac">${facilityArt(n, level || 1)}<span class="plate"><b>${n}</b> ${info.name}</span>${n === 1 && h.wall.length ? `<div class="bingkai">${fotoArt('bingkai', h.wall[h.wallTop])}</div>` : ''}${n === 1 && h.pet ? `<div class="mypet">${petSVG(h.pet, { mood: 'happy' })}</div>` : ''}</div>${rooms}</div>`;
       };
       return ['Hotel teman', `<div class="tuan"><span class="art">${petSVG(h.pet || { look: E.petLook({}) }, { mood: 'happy', still: true })}</span><div><b class="own">${nama}</b><small>Level ${h.level}, ${h.floors} lantai</small></div>${fishButton(nama, sheet.dititipi)}</div>
         <div class="hotel-teman">${art('roof', 'roof', '', h.names.kota || '')}${Array.from({ length: h.floors }, (_, i) => floor(h.floors - i)).join('')}</div>
+        ${h.wall.length ? `<h3>Dinding foto</h3>${wallBoard(h.wall, h.wallTop, 'intipFoto')}` : ''}
         <button class="link akun-link" data-act="temanHapus" data-id="${nama}">${sheet.yakin ? 'Yakin? Tap sekali lagi' : 'Berhenti berteman'}</button>`, back];
     },
 
@@ -1049,7 +1066,7 @@
     /** Semua minigame. Permainan baru cukup ditambah di GAMES (engine), halamannya memanjang sendiri. */
     mini() {
       const left = E.gamesPaid(state);
-      const games = E.GAMES.map((g) => `<button class="play-card play-${g.id}" data-key="${g.id}" data-act="game" data-id="${g.id}" aria-label="Main ${g.name}. ${g.how}"><span class="art">${art('gamecard', 'gamecard', g.id)}</span><b>${g.name}</b><span class="how">${g.how}</span><small>${state.games.best[g.id] ? `Rekor ${fmt(state.games.best[g.id])}` : 'Baru!'}</small>${rivalLine(g.id)}</button>`);
+      const games = E.GAMES.map((g) => `<button class="play-card play-${g.id}" data-key="${g.id}" data-act="game" data-id="${g.id}" aria-label="Main ${g.name}. ${g.how}. ${state.games.best[g.id] ? `Rekor ${fmt(state.games.best[g.id])}` : 'Baru!'}"><span class="art">${art('gamecard', 'gamecard', g.id)}</span><b>${g.name}</b><span class="how">${g.how}</span><small>${state.games.best[g.id] ? `Rekor ${fmt(state.games.best[g.id])}` : 'Baru!'}</small>${rivalLine(g.id)}</button>`);
       return ['Minigame', `<p class="note arcade-note">${left ? `${icon('coin')} ${left} permainan lagi berhadiah hari ini` : 'Hadiah hari ini sudah habis. Besok ada lagi, rekornya tetap dihitung.'}</p>${rekorCard()}<div class="play-grid">${games.join('')}</div>`, TO_MENU];
     },
 
@@ -1103,20 +1120,39 @@
         <div class="actions"><button class="btn plain" data-act="sheet" data-id="nama">Ganti nama</button><button class="btn${shareCard ? '' : ' off'}" data-act="share"${shareCard ? '' : ' aria-disabled="true"'}>${canShare() ? 'Bagikan' : 'Simpan gambar'}</button></div>`, Akun.ada && from !== 'lain' ? { act: 'teman', id: '', label: 'Kembali ke Teman' } : TO_MENU];
     },
 
+    /** Dinding foto. sheet.pilih = foto yang sedang diatur, sheet.ganti = foto baru yang menunggu tempat karena dindingnya penuh. */
+    dinding() {
+      const { wall, wallTop } = state;
+      const p = wall[sheet.pilih];
+      if (p) {
+        const back = { act: 'fotoPilih', id: '', label: 'Kembali ke Dinding foto' };
+        if (sheet.turun) return ['Turunkan foto?', `<div class="foto-hasil kecil" data-key="besar">${fotoArt('polaroid', p)}</div><p class="note tengah">Foto ini akan hilang dari dinding.</p><div class="actions"><button class="btn plain" data-act="fotoTurun" data-id="ya">Turunkan</button><button class="btn" data-act="fotoTurun" data-id="batal">Batal</button></div>`, back];
+        return ['Atur foto', `<div class="foto-hasil b-${photoShape}" data-key="besar${photoShape}">${photoShape === 'polaroid' ? fotoArt('polaroid', p) : photo ? `<img src="${photo.url}" alt="Foto ${fotoWho(p)}">` : `<p>${photoFail ? 'Fotonya gagal dibuat. Coba jepret lagi.' : 'Mencetak foto...'}</p>`}</div>
+          <div class="actions">${sheet.pilih === wallTop ? `<p class="favorit">${icon('bintang')} Terpajang di lobi</p>` : `<button class="btn" data-act="fotoStar">${icon('bintang')} Jadikan favorit</button>`}</div>
+          ${photoButtons()}
+          <button class="btn plain foto-lagi" data-act="fotoTurun">Turunkan foto</button>`, back];
+      }
+      if (sheet.ganti) return ['Dinding penuh', `<p class="note tengah">Tap foto lama yang mau diganti.</p>${wallBoard(wall, wallTop, 'fotoGanti')}<div class="actions"><button class="btn plain" data-act="fotoPilih" data-id="">Tidak jadi</button></div>`, { act: 'sheet', id: 'studio', label: 'Kembali ke Studio foto' }];
+      return ['Dinding foto', `<div class="lobi-info">${wall.length ? fotoArt('bingkai', wall[wallTop]) : icon('kamera')}<p>${wall.length ? `Foto favorit tampil di lobi.${Akun.ada ? ' Teman bisa melihat semua fotonya.' : ''}` : 'Foto pertamamu akan tampil di lobi.'}</p><b>${wall.length}/${E.WALL.max}</b></div>
+        ${wallBoard(wall, wallTop, 'fotoPilih', true)}<p class="note tengah">${wall.length ? 'Tap foto untuk menjadikannya favorit atau menurunkannya.' : 'Dindingnya masih kosong. Foto dulu, yuk!'}</p>
+        <div class="actions"><button class="btn" data-act="studioDari">${icon('kamera')} Foto baru</button></div>`, { act: 'sheet', id: 'studio', label: 'Kembali ke Studio foto' }];
+    },
+
     /** Studio foto: Kucingku sendirian, atau bareng temannya dan kucing teman pemain. */
     studio() {
       const f = studioNow();
       const pet = { name: state.pet.name, type: E.petType(state.pet.look) };
       if (sheet.jepret) {
-        return ['Hasil foto', `<div class="foto-hasil" data-key="hasil">${photo ? `<img src="${photo.url}" alt="Foto ${f.mates[f.b] ? `${pet.name} dan ${f.mates[f.b].name}` : pet.name}">` : `<p>${photoFail ? 'Fotonya gagal dibuat. Coba jepret lagi.' : 'Mencetak foto...'}</p>`}</div>
-          <div class="actions">${canShare(photo) ? `<button class="btn plain" data-act="fotoSimpan">${icon('unduh')} Simpan</button><button class="btn" data-act="fotoBagi">${icon('bagi')} Bagikan</button>` : `<button class="btn${photo ? '' : ' off'}" data-act="fotoSimpan"${photo ? '' : ' aria-disabled="true"'}>${icon('unduh')} Simpan</button>`}</div>
+        return ['Hasil foto', `<div class="foto-hasil b-${photoShape}" data-key="hasil">${photo ? `<img src="${photo.url}" alt="Foto ${f.mates[f.b] ? `${pet.name} dan ${f.mates[f.b].name}` : pet.name}">` : `<p>${photoFail ? 'Fotonya gagal dibuat. Coba jepret lagi.' : 'Mencetak foto...'}</p>`}</div>
+          <button class="btn${photo && !sheet.pajang ? '' : ' plain'} foto-pajang" data-act="fotoPajang"${photo ? '' : ' aria-disabled="true"'}>${icon('kamera')} ${sheet.pajang ? 'Lihat dinding foto' : 'Pajang di dinding'}</button>
+          ${photoButtons()}
           <button class="btn plain foto-lagi" data-act="fotoLagi">Foto lagi</button>`, TO_MENU];
       }
       const mate = f.mates[f.b];
       const pose = (i) => art('duo', 'pasangan', String(i), pet.type, mate ? mate.type : '');
       const tile = (part, i, on, pic, label, name = '') => `<button class="tile${on ? ' on' : ''}" data-key="${part}${i}" data-act="foto" data-id="${part}${i}" aria-pressed="${on}" aria-label="${label}">${pic}${name}</button>`;
       const head = (title, text) => `<h3 class="foto-judul"><span>${title}</span><small>${text}</small></h3>`;
-      return ['Studio foto', `<div class="foto-bingkai" data-key="bingkai">${art('latar', 'latar', PHOTO.latar[f.a][0])}${pose(f.k)}</div>
+      return ['Studio foto', `${state.wall.length ? `<button class="ke-dinding" data-key="kedinding" data-act="dinding">${fotoArt('bingkai', state.wall[state.wallTop])}<b>Dinding foto</b><small>${state.wall.length}/${E.WALL.max}</small>${icon('kanan')}</button>` : ''}<div class="foto-bingkai" data-key="bingkai">${art('latar', 'latar', PHOTO.latar[f.a][0])}${pose(f.k)}</div>
         ${head('Bareng siapa?', mate ? `<span class="own">${pet.name}</span> dan <span class="own">${mate.name}</span>` : `<span class="own">${pet.name}</span> sendiri`)}<div class="foto-baris">${f.mates.map((m, i) => tile('b', i, i === f.b, catSVG(m ? m.type : pet.type, { mood: 'happy', still: true }), m ? `Bareng ${m.name}` : 'Foto sendiri', `<b${m ? ' class="own"' : ''}>${m ? m.name : 'Sendiri'}</b>`)).join('')}${f.mates.length < 2 ? `<button class="tile ajak" data-key="ajak" data-act="${Akun.ada ? 'teman' : 'sheet'}" data-id="${Akun.ada ? '' : 'kucingku'}"><b>Ajak teman</b><small>Kucingnya ikut difoto</small></button>` : ''}</div>
         ${head('Latar', PHOTO.latar[f.a][1])}<div class="foto-baris latar">${PHOTO.latar.map(([id, name], i) => tile('a', i, i === f.a, art('latar', 'latar', id), name)).join('')}</div>
         ${head('Pose', PHOTO.pose[f.k])}<div class="foto-baris pose">${PHOTO.pose.map((name, i) => tile('k', i, i === f.k, pose(i), name)).join('')}</div>
@@ -1391,9 +1427,25 @@
   let photoFail = false;
   /** Pilihan sekarang, dan siapa saja yang bisa diajak: temannya Kucingku, lalu kucing teman pemain. null = sendirian. */
   function studioNow() {
-    const mates = [null].concat(state.pal ? { name: state.pal.name, type: E.petType(state.pal.look) } : [], pals().map((x) => ({ name: x.nama, type: E.petType(E.petLook(x.rupa)) })));
+    const mates = [null].concat(state.pal ? { name: state.pal.name, look: state.pal.look, type: E.petType(state.pal.look) } : [], pals().map((x) => ({ name: x.nama, look: E.petLook(x.rupa), type: E.petType(E.petLook(x.rupa)) })));
     const at = mates.findIndex((m) => m && m.name === photoPick.b);
     return { a: photoPick.a, k: photoPick.k, b: photoPick.b === null ? Math.min(1, mates.length - 1) : Math.max(0, at), mates };
+  }
+
+  // Dinding foto
+  const fotoArt = (kind, p) => art('fd-' + kind, kind, p.latar, p.pose, E.petType(p.a.look), p.b ? E.petType(p.b.look) : '', ...(kind === 'polaroid' ? [p.a.name, p.b ? p.b.name : '', fotoDate(p.hari, { day: 'numeric', month: 'long', year: 'numeric' })].map(encodeURIComponent) : []));
+  const fotoDate = (hari, format) => { const [y, m, d] = hari.split('-').map(Number); return d ? new Date(y, m - 1, d).toLocaleDateString(LOCALE, format) : ''; };
+  const fotoWho = (p) => (p.b ? `${p.a.name} dan ${p.b.name}` : p.a.name);
+  /** Papan berisi enam tempat. act = yang terjadi kalau sebuah foto di-tap; tanpa empty, tempat kosong tidak bisa ditekan. */
+  function wallBoard(wall, top, act, empty) {
+    const slot = (i) => {
+      const p = wall[i];
+      const at = `style="--x:${i % 3};--y:${Math.floor(i / 3)};--r:${[-5, 3, -3, 4, -3, 5][i]}deg"`;
+      if (!p && !empty) return ''; // di hotel teman hanya fotonya yang tampil
+      if (!p) return `<button class="slot" ${at} data-key="s${i}" data-act="studioDari" aria-label="Tambah foto">${art('fd-foto', 'fotokosong')}</button>`;
+      return `<button class="slot" ${at} data-key="s${i}" data-act="${act}" data-id="${i}" aria-label="Foto ${i + 1}, ${fotoWho(p)}${i === top ? ', favorit' : ''}">${fotoArt('foto', p)}<small>${fotoDate(p.hari, { day: 'numeric', month: 'short' })}</small>${i === top ? `<i class="bintang" aria-hidden="true">${icon('bintang')}</i>` : ''}</button>`;
+    };
+    return `<div class="papan-foto" data-key="papan">${art('papan-pic', 'papan')}${Array.from({ length: E.WALL.max }, (_, i) => slot(i)).join('')}</div>`;
   }
 
   let shareCard = null; // { url, file }
@@ -1418,26 +1470,45 @@
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
-    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+    const pen = canvas.getContext('2d', { willReadFrequently: true });
+    // Saat HP sibuk, gambar yang baru dimuat kadang belum tercetak: kanvasnya masih kosong, jadi dicetak lagi.
+    const empty = () => !pen.getImageData(w >> 1, h >> 1, 1, 1).data[3];
+    for (let i = 0; i < 6 && empty(); i++) {
+      if (i) await new Promise((next) => { setTimeout(next, 80 * i); });
+      pen.drawImage(img, 0, 0, w, h);
+    }
+    if (empty()) throw new Error('kosong');
     const blob = await new Promise((done) => { canvas.toBlob(done, 'image/png'); });
     if (!blob) throw new Error('kosong');
     return { url: URL.createObjectURL(blob), file: new File([blob], name, { type: 'image/png' }) };
   }
 
-  /** Mencetak foto studio jadi PNG. */
-  async function drawPhoto() {
+  // Bentuk foto yang disimpan atau dibagikan: polaroid saja, tegak untuk story, atau mendatar.
+  const SHAPES = { polaroid: { name: 'Polaroid', size: [1200, 1080], file: 'foto-meong.png' }, story: { name: 'Story', size: [1080, 1920], file: 'foto-meong-story.png' }, lebar: { name: 'Mendatar', size: [1920, 1080], file: 'foto-meong-mendatar.png' } };
+  let photoShape = 'polaroid';
+  /** Foto yang sedang dibuka: hasil jepretan, atau yang dipilih dari dinding. */
+  const photoOpen = () => (sheet.kind === 'studio' ? sheet.entry : state.wall[sheet.pilih]);
+  /** Simpan dan Bagikan untuk foto yang sedang dibuka. Bagikan hanya ada kalau HP-nya mendukung. */
+  const photoButtons = () => `<div class="foto-bentuk" role="group" aria-label="Bentuk foto">${Object.entries(SHAPES).map(([id, x]) => `<button data-act="fotoBentuk" data-id="${id}" aria-pressed="${id === photoShape}"><i class="b-${id}" aria-hidden="true"></i>${x.name}</button>`).join('')}</div><div class="actions">${canShare(photo) ? `<button class="btn plain" data-act="fotoSimpan">${icon('unduh')} Simpan</button><button class="btn plain" data-act="fotoBagi">${icon('bagi')} Bagikan</button>` : `<button class="btn plain${photo ? '' : ' off'}" data-act="fotoSimpan"${photo ? '' : ' aria-disabled="true"'}>${icon('unduh')} Simpan</button>`}</div>`;
+  let photoJob = 0; // foto yang terakhir diminta; cetakan sebelumnya yang baru selesai dibuang
+  /** Mencetak satu foto (bentuknya sama dengan isi state.wall) jadi PNG, untuk disimpan atau dibagikan. */
+  async function drawPhoto(p) {
     if (photo) URL.revokeObjectURL(photo.url);
     photo = null;
     photoFail = false;
     const mine = sheet;
-    const f = studioNow();
-    const mate = f.mates[f.b];
+    const job = ++photoJob;
+    const cat = (x) => x && { name: x.name, type: E.petType(x.look) };
+    const shape = SHAPES[photoShape];
+    let pic = null;
     try {
-      const date = new Date().toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
-      const pic = await toPNG(StudioArt.polaroid(PHOTO.latar[f.a][0], f.k, { name: state.pet.name, type: E.petType(state.pet.look) }, mate, date), 1200, 1080, 'foto-meong.png');
-      if (sheet !== mine) URL.revokeObjectURL(pic.url); else photo = pic;
-    } catch (e) { photoFail = true; }
-    if (sheet === mine) render();
+      const plainPic = StudioArt.polaroid(p.latar, p.pose, cat(p.a), cat(p.b), fotoDate(p.hari, { day: 'numeric', month: 'long', year: 'numeric' }));
+      pic = await toPNG(photoShape === 'polaroid' ? plainPic : StudioArt.bagikan(p.latar, plainPic, photoShape, Lang.t('Main bareng kucingku!'), 'menara-kucing.vercel.app'), ...shape.size, shape.file);
+    } catch (e) { /* ditandai gagal di bawah */ }
+    if (sheet !== mine || job !== photoJob) { if (pic) URL.revokeObjectURL(pic.url); return; }
+    photo = pic;
+    photoFail = !pic;
+    render();
   }
 
   /** Menggambar kartu pamer jadi PNG saat lembarnya dibuka, supaya tombol Bagikan langsung bekerja. */
@@ -2071,6 +2142,8 @@
       art: () => petSVG(state.pet || { look: E.petLook({}) }, { still: true }),
       body: () => bookRow(petSVG(state.pet || { look: E.petLook({}) }, { still: true }), 'Kucingku', `Buat di tab Menu mulai lantai ${E.PET.floor}. Dia jalan-jalan di ruang sebelah kiri. Elus sekali sehari untuk +${E.PET.hearts} hati.`)
         + bookRow(art('lv', 'badge', 2), 'Level', `Naik sendiri selama kamu merawat hotel. Hadiahnya koin, dan di beberapa level baju baru untuk Kucingku. Tap lencana di kiri atas.`)
+        + bookRow(art('kue-pic', 'kue'), 'Ulang tahun', `Kadang langganan yang menginap berulang tahun. Tap kuenya untuk meniup lilin, +${E.BDAY.hearts} hati.`)
+        + bookRow(icon('kamera'), 'Dinding foto', `Pajang sampai ${E.WALL.max} hasil Studio foto. Foto favorit dibingkai di lobi.`)
         + bookRow(art('puff', 'dreambubble'), 'Mimpi', `Tap gelembung di atas tamu yang tidur untuk mengintip mimpinya, +${E.DREAM.hearts} hati.`)
         + bookRow(art('bow', 'rainbow'), 'Pelangi', `Muncul sore di Hari Hujan. Tap sekali untuk koin dan +${E.RAINBOW.hearts} hati. Di gunung, hujannya jadi salju.`)
         + bookRow(duoArt('jilat'), 'Teman Kucingku', `Buat di halaman Kucingku mulai Level ${E.PAL.level}. Mereka jalan berdua, elusan harian jadi +${E.PET.hearts + E.PAL.hearts} hati, dan tingkahnya masuk Album.`)
@@ -2812,6 +2885,7 @@
       else if (e.type === 'snap') $('live').textContent = `Ada momen lucu di kamar ${e.roomId}. Tap kameranya.`;
       else if (e.type === 'drama') toast(`Ada kabar soal ${state.drama.a.name} dan ${state.drama.b.name}`, 'kabar');
       else if (e.type === 'nap') toast(`Ada yang ketiduran di ${E.FLOORS[e.floor].name}. Tap untuk menyelimuti.`, 'obrolan');
+      else if (e.type === 'birthday') toast(`${e.name} di kamar ${e.roomId} ulang tahun! Tap kuenya.`, 'kabar');
       else if (e.type === 'dream') $('live').textContent = `Ada yang bermimpi di kamar ${e.roomId}. Tap gelembungnya.`;
       else if (e.type === 'level') {
         if (e.wear || e.title) celebrate({ ...e, kind: 'level' }, BILL_TIME);
@@ -3118,6 +3192,47 @@
       toast(result.name ? `Papannya sekarang "${result.name}"` : 'Papannya kembali seperti semula');
       save();
     },
+    dinding() { play('tap'); openSheet('dinding'); },
+    /** Ke studio dari dinding; tanpa Kucingku belum ada yang difoto. */
+    studioDari() { play('tap'); openSheet(state.pet ? 'studio' : 'kucingku'); },
+    fotoPilih(id) { play('tap'); Object.assign(sheet, { pilih: id === '' ? undefined : Number(id), turun: false, ganti: null }); if (state.wall[sheet.pilih]) drawPhoto(state.wall[sheet.pilih]); render(); $('sheet').querySelector('.sheet-body').scrollTop = 0; },
+    fotoStar(id, el) {
+      if (!attempt(E.starPhoto(state, sheet.pilih), el)) return;
+      play('buy');
+      sheet.pilih = undefined;
+      render();
+      save();
+    },
+    /** Tap pertama bertanya, tap kedua menurunkan. */
+    fotoTurun(id, el) {
+      play('tap');
+      if (id !== 'ya') { sheet.turun = id !== 'batal'; render(); return; }
+      if (!attempt(E.dropPhoto(state, sheet.pilih), el)) return;
+      Object.assign(sheet, { pilih: undefined, turun: false });
+      render();
+      save();
+    },
+    fotoGanti(id, el) {
+      if (!attempt(E.hangPhoto(state, sheet.ganti, Number(id)), el)) return;
+      play('coin');
+      sheet.ganti = null;
+      render();
+      save();
+    },
+    fotoPajang(id, el) {
+      if (sheet.pajang) { play('tap'); openSheet('dinding'); return; }
+      if (!photo) { attempt({ ok: false, reason: 'Fotonya belum siap' }, el); return; }
+      const now = sheet.entry;
+      if (state.wall.length >= E.WALL.max) { play('tap'); openSheet('dinding'); sheet.ganti = now; render(); return; }
+      if (!attempt(E.hangPhoto(state, now), el)) return;
+      play('coin');
+      sheet.pajang = true;
+      toast('Terpajang di dinding foto', 'kabar');
+      render();
+      save();
+    },
+    /** Melihat satu foto teman dari dekat. */
+    intipFoto(id) { play('tap'); sheet.foto = id === '' ? undefined : Number(id); render(); $('sheet').querySelector('.sheet-body').scrollTop = 0; },
     foto(id) {
       const f = studioNow();
       const i = Number(id.slice(1));
@@ -3128,18 +3243,30 @@
     jepret() {
       play('buy');
       sheet.jepret = true;
-      drawPhoto();
+      sheet.pajang = false;
+      const f = studioNow();
+      const now = new Date();
+      const mate = f.mates[f.b];
+      sheet.entry = { latar: PHOTO.latar[f.a][0], pose: f.k, hari: [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-'), a: { name: state.pet.name, look: { ...state.pet.look } }, b: mate ? { name: mate.name, look: { ...mate.look } } : null };
+      drawPhoto(sheet.entry);
       render();
       $('sheet').querySelector('.sheet-body').scrollTop = 0;
       animate($('sheet').querySelector('.foto-hasil'), [{ filter: 'brightness(3)', opacity: 0.4 }, { filter: 'none', opacity: 1 }], 420);
     },
     fotoLagi() { play('tap'); sheet.jepret = false; render(); $('sheet').querySelector('.sheet-body').scrollTop = 0; },
+    fotoBentuk(id) {
+      if (id === photoShape || !photoOpen()) return;
+      play('tap');
+      photoShape = id;
+      drawPhoto(photoOpen());
+      render();
+    },
     fotoSimpan(id, el) {
       if (!photo) { attempt({ ok: false, reason: 'Fotonya belum siap' }, el); return; }
       play('tap');
       const link = document.createElement('a');
       link.href = photo.url;
-      link.download = 'foto-meong.png';
+      link.download = photo.file.name;
       link.click();
     },
     fotoBagi() {
@@ -3212,6 +3339,14 @@
       play('care');
       floatFrom(el, `${icon('heart')}+${result.hearts}`);
       celebrate({ kind: 'dream', id: result.id, name: result.name, count: result.count });
+      save();
+    },
+    cake(id, el) {
+      const result = E.blowCake(state);
+      if (!attempt(result, el)) return;
+      play('buy');
+      floatFrom(el, `${icon('heart')}+${result.hearts}`);
+      celebrate({ kind: 'ultah', name: result.name, cat: result.cat, hearts: result.hearts });
       save();
     },
     rainbow(id, el) {

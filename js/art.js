@@ -166,6 +166,7 @@
   const lamp=(x,y,r)=>anim(dot(x,y,r+4,'#efff65',' opacity=".32" stroke="none"')+dot(x,y,r,'#dcff52')+dot(x-1,y-1,r*.52,'#ffffd2',' stroke="none"'),'spark');
   const paws=(x,y,gap=11)=>dot(x-gap,y,7,milk)+dot(x+gap,y,7,milk);
   const hats = {
+    ultah:()=>'<svg x="31" y="-17" width="46" height="52" viewBox="0 0 48 54" overflow="visible">'+globalThis.UltahArt.topi().replace(/^<svg[^>]*>|<\/svg>$/g,'')+'</svg>',
     piyama:()=>path('M30 26Q40-11 81 11L98 29L75 22Z','#8975dc')+path('M29 24Q55 13 82 22L81 32Q54 24 29 34Z',milk)+dot(98,30,8,milk)+plain(star(58,12,1.1)),
     ikan:()=>path('M23 34Q57 5 91 34L88 26Q57 3 26 26Z','#52d9c0')+partyFish,
     dansa:()=>line('M12 50C10-7 104-7 102 50',ink,10)+line('M12 50C10-7 104-7 102 50','#b48aff',4)+

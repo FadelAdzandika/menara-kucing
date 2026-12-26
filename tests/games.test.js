@@ -424,7 +424,7 @@ test('hadiah: tiga permainan pertama tiap hari dibayar, rekor selalu tersimpan',
   assert.ok(Number.isSafeInteger(bad.games.best.lift));
   const old = E.toSave(s, 0);
   delete old.games;
-  assert.deepEqual(E.restore(old, 0).games.best, { menara: 0, ikan: 0, lift: 0, umpet: 0, capit: 0, cuci: 0, seluncur: 0, kandang: 0, pulang: 0 });
+  assert.deepEqual(E.restore(old, 0).games.best, { menara: 0, ikan: 0, lift: 0, umpet: 0, capit: 0, cuci: 0, seluncur: 0, kandang: 0, pulang: 0, trampolin: 0 });
 });
 
 test('Mesin Capit: tiga kali meleset selesai, bidikan tepat selalu dapat', () => {
@@ -497,4 +497,41 @@ test('pulang: tap maju, geser menghindar, nabrak mundur, dan tempatnya berganti 
   assert.equal(s.row, 2, 'tap saat melompat disimpan satu');
   const speed = (homes) => { const x = pulang.create({ types: ['oren'], rng: E.makeRng(5) }); x.homes = homes; pulang.lay(x); return Math.max(...x.lanes.map((l) => Math.abs(l.v))); };
   assert.ok(speed(0) < speed(8) && speed(8) < speed(40) && speed(40) < speed(400), 'makin lama makin cepat');
+});
+
+test('trampolin: memantul menambah nilai, luput mengurangi nyawa, dan kucingnya bertambah tanpa batas', () => {
+  const { trampolin } = G.RULES;
+  const B = G.BOUNCE;
+  for (const [w, h] of [[300, 380], [300, 580], [560, 300]]) {
+    for (let seed = 1; seed <= 6; seed++) {
+      const s = trampolin.create({ types: ['oren'], rng: E.makeRng(seed) });
+      trampolin.size(s, w, h);
+      const places = new Set();
+      const news = new Set();
+      let most = 0;
+      for (let i = 0; i < 60 * 150 && !s.over; i++) {
+        const soon = s.cats.slice().sort((a, b) => trampolin.lands(a) - trampolin.lands(b))[0];
+        if (soon) trampolin.move(s, soon.to);
+        trampolin.step(s, 1 / 60);
+        s.news.splice(0).forEach((n) => news.add(n));
+        most = Math.max(most, s.cats.length);
+        places.add(trampolin.status(s).place);
+        const scene = trampolin.scene(s);
+        assert.equal(new Set(scene.map((x) => x.id)).size, scene.length, 'id sprite kembar');
+        scene.forEach((it) => assert.ok(Number.isFinite(it.x) && Number.isFinite(it.y) && it.x > 0 && it.x < w, it.id));
+      }
+      assert.ok(!s.over && s.lives === B.lives, `yang mengejar tepat tidak pernah kalah (${w}x${h}, ${seed}: ${s.score})`);
+      assert.equal(most, B.more.length + 1);
+      assert.equal(places.size, B.places.length);
+      assert.ok(news.has('emas') && news.has('tawan'));
+    }
+  }
+  const s = trampolin.create({ types: ['oren'], rng: E.makeRng(4) });
+  trampolin.move(s, NaN);
+  trampolin.move(s, -999);
+  let lost = 0;
+  for (let i = 0; i < 60 * 60 && !s.over; i++) { trampolin.step(s, 1 / 60); lost += s.news.splice(0).filter((n) => n === 'empuk').length; }
+  assert.ok(s.over && s.lives === 0 && lost === B.lives);
+  const gap = (score) => trampolin.gap({ score });
+  assert.ok(gap(0) > gap(45) && gap(45) > gap(200) && gap(200) > gap(2000), 'makin sulit terus');
 });
