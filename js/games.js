@@ -461,6 +461,8 @@
     return walk(start) ? path : null;
   };
   const typesIn = (s) => s.cages.map((c) => c.cats.map((x) => x.type));
+  /** Kandang yang bisa dituju dari kandang ke-i. */
+  const goalsOf = (s, i) => { const all = typesIn(s); return i < 0 ? [] : all.map((_, j) => j).filter((j) => j !== i && moving(all[i], all[j])); };
   const kandang = {
     solve,
     create({ types, rng }) {
@@ -498,7 +500,10 @@
       if (from === cage) { s.picked = -1; s.news.push('taruh'); return; }
       const n = from ? moving(from.cats.map((c) => c.type), cage.cats.map((c) => c.type)) : 0;
       if (!n) { // belum memilih, atau tujuannya tidak cocok: kandang yang ditap jadi pilihan baru
-        if (cage.cats.length) { s.picked = i; s.news.push('pilih'); } else { s.picked = -1; s.news.push('taruh'); }
+        if (!cage.cats.length) { s.picked = -1; s.news.push('taruh'); return; }
+        const could = goalsOf(s, s.picked).length; // sebelumnya ada tujuan lain: jelaskan kenapa bukan yang ini
+        s.picked = i;
+        s.news.push(could ? (cage.cats.length >= HOME.size ? 'sesak' : 'beda') : goalsOf(s, i).length ? 'pilih' : 'mentok');
         return;
       }
       cage.cats.push(...from.cats.splice(-n).reverse());
@@ -533,12 +538,15 @@
     },
     status: (s) => ({ kind: 'lives', left: s.lives, of: HOME.lives, tag: `${s.room + 1}/${HOME.rooms.length}` }),
     scene(s) {
-      const list = s.cages.map((c, i) => ({ id: 'r' + c.id, art: ['toy', s.picked === i ? 'kandangpilih' : c.bonus ? 'kandangbonus' : 'kandang'], w: HOME.w, tap: i, ...kandang.place(s, i) }));
+      const goals = goalsOf(s, s.picked);
+      const list = s.cages.map((c, i) => ({ id: 'r' + c.id, art: ['toy', s.picked === i ? 'kandangpilih' : goals.includes(i) ? 'kandangtuju' : c.bonus ? 'kandangbonus' : 'kandang'], w: HOME.w, tap: i, ...kandang.place(s, i) }));
       s.cages.forEach((c, i) => {
         const group = s.picked === i ? c.cats.length - moving(c.cats.map((x) => x.type), []) : Infinity;
         c.cats.forEach((cat, k) => list.push({ id: 'c' + cat.id, art: ['cat', cat.type, c.done && !c.shut ? 'happy' : 'ok', 'sit'], w: 40, front: true, x: cat.x, y: cat.y - (k >= group ? 4 + Math.abs(Math.sin(s.t * 7)) * 5 : 0) }));
       });
       s.cages.forEach((c, i) => { if (c.done && !c.shut) list.push({ id: 't' + c.id, art: ['toy', 'kandangtutup'], w: HOME.w, front: true, ...kandang.place(s, i) }); });
+      // Panah di tempat kosong berikutnya, supaya tujuannya langsung kelihatan.
+      goals.forEach((i) => { const at = kandang.slot(s, i, s.cages[i].cats.length); list.push({ id: 'p' + s.cages[i].id, art: ['toy', 'panah'], w: 24, front: true, x: at.x, y: at.y - 10 - Math.abs(Math.sin(s.t * 5)) * 7 }); });
       return list;
     },
   };

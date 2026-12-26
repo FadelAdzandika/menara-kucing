@@ -268,9 +268,7 @@ button.kid { pointer-events: auto; }
 .kind.kecil { background: #ece3ff; color: #4a3580; }
 .lang-link { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; font-size: 14px; }
 .lang-link .ico { width: 18px; height: 18px; }
-.ver-link + .lang-link { margin-top: 6px; margin-bottom: -8px; }
 .lang-row .seg { margin: 0; flex: none; width: 190px; }
-.ver-link { display: block; width: 100%; min-height: 44px; margin-bottom: -8px; font-size: 13px; }
 @media (orientation: landscape) and (max-height: 500px) {
   #party .card[data-key="stamp"] { max-width: 480px; }
   #party [data-key="stamp"] .burst { height: 58px; padding-top: 8px; }
@@ -1332,7 +1330,8 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
   .play-card .art { padding-block: 12px; }
   .play-card { padding-bottom: 10px; }
   .daily-row { margin-top: 5px; }
-  .finds { grid-column: 2; }
+  .finds { grid-column: 2; grid-row: 1 / span 4; }
+  .quick .art > .gift { width: 34px; height: 34px; }
   .find-row:has(> :nth-child(5)) { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .find-row:has(> :nth-child(5)) .find { display: flex; flex-direction: column; align-items: center; padding: 4px; }
   .find-row .find small { align-self: center; }
@@ -1405,6 +1404,16 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .sheet-body:has(.go-branch) :is(.big-card,.find) { padding-block: 4px; min-height: 44px; }
 .sheet-body:has(.go-branch) .find .art { width: 36px; height: 36px; }
 .sheet-body:has(.go-branch) .find-row { row-gap: 5px; }
+/* Bagian paling bawah Menu: akun, bahasa, versi. */
+.menu-foot .find.wide { grid-column: 1/-1; grid-template-columns: auto 1fr auto; background: #fff0c4; box-shadow: inset 0 0 0 1px #e5ab39; }
+.menu-foot .find.wide .art { background: #fffdf5; }
+.menu-foot .find.wide .art .cat { width: 34px; height: 34px; }
+.menu-foot .find.wide > .ico { grid-area: 1/3/3/4; align-self: center; width: 20px; height: 20px; }
+.menu-foot .find-row > .find.ver-link:last-child { grid-column: auto; }
+.menu-foot .find b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-foot [data-key="bahasa"] .art { background: #d8ebff; }
+.menu-foot .ver-link .art { background: #eadffd; }
+.spark { font: 22px/1 var(--isi); color: #6b4bb8; }
 .go-branch.ready { background: #fff0c4; border-color: #dda139; }
 .find[data-id="pantai"] .art { background: #ffe2a3; }
 .find[data-id="gunung"] .art { background: #dcebfa; }

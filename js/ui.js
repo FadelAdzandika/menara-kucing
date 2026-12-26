@@ -910,7 +910,7 @@
         + branchCard()
         + quickRow()
         + `<section class="menu-part finds" data-key="finds"><h3>Koleksi</h3><div class="find-row">${finds.join('')}</div></section>`
-        + `<button class="link ver-link" data-key="versi" data-act="sheet" data-id="versi" data-arg="lain">Versi ${Kabar[0].versi}, lihat yang berubah</button>` + (Akun.ada ? `<button class="link" data-key="akun" data-act="akun">${Akun.siapa() ? `Akun <span class="own">${Akun.siapa().nama}</span>` : 'Simpan hotel ke akun'}</button>` : '') + langLink()];
+        + menuFoot()];
     },
 
     /** Semua minigame. Permainan baru cukup ditambah di GAMES (engine), halamannya memanjang sendiri. */
@@ -1314,6 +1314,15 @@
       return `<button class="chapter${p && p.ready ? ' ready' : ''}" data-key="${id}" data-act="${p && p.ready ? 'albumGift' : 'album'}" data-id="${id}"><span class="art">${item.art()}</span><b>${item.title}<small>${count}</small></b>${bar}${prize}</button>`;
     });
     return ['Album', `<p class="note">Tiap album yang penuh ada hadiahnya.</p><div class="pair album-grid">${cards.join('')}</div>`];
+  }
+
+  /** Bagian paling bawah Menu: akun, bahasa, dan versi, dengan bentuk kartu yang sama seperti Koleksi. */
+  function menuFoot() {
+    const card = (id, act, pic, name, small, cls = '') => `<button class="find ${cls}" data-key="${id}" ${act}><span class="art">${pic}</span><b>${name}</b><small>${small}</small>${cls === 'wide' ? icon('kanan') : ''}</button>`;
+    const me = Akun.ada && Akun.siapa();
+    const akun = Akun.ada ? card('akun', 'data-act="akun"', petSVG({ look: petNow() }, { mood: 'happy', still: true }), me ? `<span class="own">${me.nama}</span>` : 'Buat akun', me ? 'Akunmu' : 'Supaya hotelmu tidak hilang', 'wide') : '';
+    const to = Lang.on ? 'id' : 'en';
+    return `<section class="menu-part menu-foot" data-key="kaki"><h3>Lainnya</h3><div class="find-row">${akun}${card('bahasa', `data-act="lang" data-id="${to}"`, icon('bahasa'), `<span lang="${to}">${Lang.on ? 'Indonesia' : 'English'}</span>`, 'Ganti bahasa')}${card('versi', 'data-act="sheet" data-id="versi" data-arg="lain"', '<i class="spark">✦</i>', `Versi ${Kabar[0].versi}`, 'Lihat yang baru', 'ver-link')}</div></section>`;
   }
 
   const branchPage = (id) => `<h3>${PLACES[id].guests}</h3><div class="stamps">${E.BRANCHES[id].cats.map(stampHTML).join('')}</div>

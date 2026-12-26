@@ -264,6 +264,21 @@ test('kandang: tap ganda, tujuan salah, dan jalan buntu', () => {
   assert.equal(s.picked, -1, 'tap dua kali membatalkan');
   R.choose(s, 0); R.choose(s, 2);
   assert.equal(s.picked, 2, 'tujuan yang tidak cocok jadi pilihan baru, tanpa hukuman');
+  assert.equal(s.news.pop(), 'beda');
+  const arrows = () => R.scene(s).filter((x) => x.art[1] === 'panah').length;
+  assert.equal(arrows(), 1, 'panah hanya di kandang yang bisa dituju');
+  // Dari laporan pemain: Persia terpilih, kandang Persia lain penuh, sisanya berujung kucing lain.
+  put(['persia', 'siam', 'persia', 'persia'], ['siam', 'kecap', 'siam'], ['siam', 'persia'], ['kecap', 'kecap', 'kecap']);
+  R.choose(s, 2);
+  assert.deepEqual([s.news.pop(), arrows()], ['mentok', 0]);
+  R.choose(s, 0);
+  assert.deepEqual([s.picked, s.news.pop(), arrows()], [0, 'pilih', 1]);
+  R.choose(s, 2);
+  assert.deepEqual([kinds()[2], arrows()], ['siam,persia,persia,persia', 0]);
+  put(['oren'], ['kecap', 'kecap', 'oren', 'oren'], []);
+  R.choose(s, 0); R.choose(s, 1);
+  assert.equal(s.news.pop(), 'sesak');
+  put(['oren', 'kecap', 'kecap'], ['kecap', 'kecap'], ['oren', 'oren', 'oren'], []);
   R.choose(s, 0); R.choose(s, 1);
   assert.deepEqual(kinds(), ['oren', 'kecap,kecap,kecap,kecap', 'oren,oren,oren', ''], 'yang sejenis pindah bersama');
   assert.ok(s.cages[1].done);
