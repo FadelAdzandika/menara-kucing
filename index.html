@@ -1458,6 +1458,45 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .saran-hitung small { font-size: 13px; color: var(--tinta-lembut); font-variant-numeric: tabular-nums; }
 .akun-isian > textarea { display: block; width: 100%; min-height: 124px; padding: 10px 12px; border: 2px solid var(--tinta); border-radius: 11px; background: #fff; color: var(--tinta); font: inherit; font-weight: 600; font-size: 16px; line-height: 1.45; resize: none; user-select: text; -webkit-user-select: text; }
 .akun-isian:has(textarea) + .note { margin-top: 12px; }
+.teman-list { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.teman { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 6px; border-radius: 14px; background: var(--kertas); box-shadow: inset 0 0 0 1.5px var(--garis); }
+.teman.ajakan { background: #fff7de; box-shadow: inset 0 0 0 1.5px #dda139; }
+.teman .who { flex: 1; min-width: 0; min-height: 48px; display: grid; grid-template-columns: auto minmax(0,1fr); align-content: center; column-gap: 8px; text-align: left; }
+.teman .who:not(:has(.art)) { grid-template-columns: minmax(0,1fr); padding-left: 8px; }
+.teman .who .art { grid-row: span 2; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; background: #ffe7c4; }
+.teman .who .cat { width: 42px; height: 42px; }
+.teman .who b { align-self: end; font-size: 15px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.teman .who small { align-self: start; font-size: 13px; color: var(--tinta-lembut); }
+.teman .btn, .tuan .btn, .ikan-datang .btn { flex: none; min-width: 0; min-height: 44px; padding: 4px 12px 8px; font-size: 14px; }
+.titip, .ikan-datang .btn { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.duo-cat { display: flex; justify-content: center; }
+.duo-cat .cat { flex: none; width: 104px; height: 104px; }
+.duo-cat .cat + .cat { margin-left: -30px; }
+.saran-usai .duo-cat .cat { width: 108px; height: 108px; margin: 0; }
+.saran-usai .duo-cat .cat + .cat { margin-left: -30px; }
+.saran-usai.kecil .duo-cat .cat { width: 76px; height: 76px; }
+.quick .art > .duo-cat { width: auto; }
+.quick .duo-cat .cat { width: 100%; max-width: 46px; height: 100%; }
+.quick .duo-cat .cat + .cat { margin-left: -14px; }
+.titip .ico { width: 22px; height: 22px; }
+.titip.off .ico { width: 16px; height: 16px; }
+.ikan-datang { margin-bottom: 12px; }
+.ikan-datang .btn .ico { width: 18px; height: 18px; }
+.ajak-teman { margin-bottom: 12px; }
+.ajak-teman .field { margin-top: 6px; }
+.ajak-teman .akun-pesan:empty { min-height: 0; margin-top: 8px; }
+.link-ajak { width: 100%; margin-top: 8px; }
+.pair-btn { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.pair-btn > :only-child { grid-column: 1/-1; }
+.saran-usai.kecil { margin-bottom: 12px; }
+.tuan { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.tuan > div { flex: 1; min-width: 0; }
+.tuan b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; }
+.tuan small { font-size: 13px; color: var(--tinta-lembut); }
+.tuan .art { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 14px; background: #ffe7c4; }
+.tuan .art .cat { width: 46px; height: 46px; }
+.hotel-teman { max-width: 420px; margin-inline: auto; --lantai: 112px; padding: 14px 12px 0; border-radius: 14px; background: linear-gradient(#8fd8ee, #d9f3ee); overflow: hidden; }
+.hotel-teman .floor { pointer-events: none; }
 .saran-usai { text-align: center; }
 .saran-usai .cat { width: 132px; height: 132px; margin: 4px auto 0; display: block; }
 .saran-usai h3 { margin: 6px 0; font-size: 19px; }

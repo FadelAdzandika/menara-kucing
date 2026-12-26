@@ -599,6 +599,7 @@
       albumGifts: {}, // album penuh yang hadiahnya sudah diambil
       letters: [], // id surat dari pengelola game yang sudah diambil
       votes: [], // [id surat, pilihan ke berapa] untuk polling yang sudah dijawab
+      fish: [], // [nama teman, hari] ikan titipan terakhir yang sudah diambil
       giftWear: {}, // baju yang didapat dari surat
       tripDay: 0, // hari liburan terakhir
       photos: {}, // foto kenangan menurut momennya
@@ -2384,6 +2385,27 @@
     return letterTaken(s, letter.id) ? { ok: true, coins: 0, hearts: 0, wear: null } : takeLetter(s, letter);
   }
 
+  // ---------------------------------------------------------------- Teman
+
+  const FISH = { hearts: 2, keep: 60 }; // hati untuk satu ikan titipan, dan berapa teman yang diingat
+  const fishFrom = (x) => typeof x === 'string' && /^[a-z0-9_]{3,16}$/.test(x);
+  const fishReady = (s, name, day) => fishFrom(name) && Number.isInteger(day) && day > 0 && day < 1e6 && !s.fish.some((x) => x[0] === name && x[1] >= day);
+  /** Mengambil semua ikan titipan. list = [[nama, hari], ...] dari server; hari yang sudah diambil dilewati. */
+  function takeFish(s, list) {
+    const fresh = (Array.isArray(list) ? list : []).filter((x, i, all) => Array.isArray(x) && fishReady(s, x[0], x[1]) && all.findIndex((y) => Array.isArray(y) && y[0] === x[0]) === i);
+    if (!fresh.length) return fail('Belum ada ikan titipan');
+    const names = fresh.map((x) => x[0]);
+    s.fish = [...fresh.map((x) => [x[0], x[1]]), ...s.fish.filter((x) => !names.includes(x[0]))].slice(0, FISH.keep);
+    const hearts = fresh.length * FISH.hearts;
+    s.hearts += hearts;
+    return { ok: true, count: fresh.length, hearts };
+  }
+  /** Hotel teman untuk dilihat saja. Isinya dari server, jadi dibersihkan seperti simpanan. */
+  function peekHotel(data, now) {
+    const d = obj(data);
+    try { return restore(JSON.stringify({ ...toSave(newState(now), now), level: d.level, floors: d.floors, rooms: d.rooms, facilities: d.facilities, names: obj(d.names), pet: d.pet, queue: [], guide: null }), now); } catch (e) { return null; }
+  }
+
   // ---------------------------------------------------------------- Stempel harian
 
   const stampOpen = (s) => !s.guide && grown(s) >= STAMP.floor;
@@ -3066,6 +3088,7 @@
     s.letters = [...new Set((Array.isArray(data.letters) ? data.letters : []).filter(letterId))].slice(0, LETTER.keep);
     const voted = new Set();
     s.votes = (Array.isArray(data.votes) ? data.votes : []).filter((x) => Array.isArray(x) && letterId(x[0]) && [0, 1, 2, 3].includes(x[1]) && !voted.has(x[0]) && voted.add(x[0])).map((x) => [x[0], x[1]]).slice(0, LETTER.votes);
+    s.fish = (Array.isArray(data.fish) ? data.fish : []).filter((x, i, all) => Array.isArray(x) && fishFrom(x[0]) && Number.isInteger(x[1]) && x[1] > 0 && x[1] < 1e6 && all.findIndex((y) => Array.isArray(y) && y[0] === x[0]) === i).map((x) => [x[0], x[1]]).slice(0, FISH.keep);
     const worn = obj(data.giftWear);
     PET_LOOK.baju.list.slice(1).forEach(([id]) => { if (Object.hasOwn(worn, id) && worn[id]) s.giftWear[id] = 1; });
     // Simpanan sebelum ada level langsung berdiri di level yang pantas, tanpa rentetan kartu.
@@ -3095,7 +3118,7 @@
   return {
     BRANCHES, BRANCH_IDS, PLACE_IDS, ALL_CATS, WAVE, atBranch, hotelAt, owns, nextBranch, grown, floorList, facilityName, branchNeeds, branchOpen, branchReady, visit, emptyJar, jarLimit, jarTotal, findCount, pickWave,
     PET, PET_LOOK, PET_PARTS, HOTEL_LETTERS, KID, TRICKS, cleanName, renameHotel, petOpen, petLook, petType, adoptPet, petReady, patPet, petFloor, playKid,
-    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, LETTER, letterTaken, takeLetter, voteOf, vote, NEWS, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
+    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, LETTER, letterTaken, takeLetter, voteOf, vote, FISH, fishReady, takeFish, peekHotel, NEWS, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
     toCode, fromCode,
     VERSION, MAX_FLOORS, MAX_QUEUE, MAX_ROOM_LEVEL, MAX_FACILITY_LEVEL, MAX_STAFF_LEVEL, OFFLINE_CAP, URGENT,
     WAGE_PERIOD, REPAIR_TAPS, RIOT_TAPS, FIRST_EVENT_AT, SULTAN_LEVEL, NEEDS, CATS, TRAITS, TRAIT_IDS, ROOM_LEVELS,

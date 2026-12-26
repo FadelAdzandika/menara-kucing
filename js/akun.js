@@ -57,7 +57,19 @@
     /** Isinya datang dari luar, jadi bentuknya dirapikan sebelum dipakai layar. */
     const rapi = (daftar) => (Array.isArray(daftar) ? daftar : []).filter((x) => x && /^[a-z0-9]{8,20}$/.test(x.id) && typeof x.judul === 'string' && x.sampai > 0)
       .map((x) => ({ ...polling(x), id: String(x.id), judul: x.judul, isi: String(x.isi || ''), koin: Number(x.koin) || 0, hati: Number(x.hati) || 0, baju: String(x.baju || ''), at: Number(x.at) || 0, sampai: Number(x.sampai) }));
-    const titipan = (r) => { if (r.surat) suratku = rapi(r.surat); };
+    const NAMA = /^[A-Za-z0-9_]{3,16}$/;
+    let teman = null; // null = belum pernah dimuat
+    let ajakan = 0; // ajakan berteman yang menunggu
+    let ikan = []; // [nama, hari] titipan dari teman
+    const kabarTeman = (r) => {
+      ajakan = Math.max(0, Math.floor(Number(r.ajakan)) || 0);
+      ikan = (Array.isArray(r.ikan) ? r.ikan : []).filter((x) => Array.isArray(x) && NAMA.test(x[0]) && Number.isInteger(x[1])).map((x) => [String(x[0]), x[1]]);
+    };
+    const rapiTeman = (daftar) => (Array.isArray(daftar) ? daftar : []).filter((x) => x && NAMA.test(x.nama) && ['y', 'k', 'm'].includes(x.status))
+      .map((x) => ({ nama: String(x.nama), status: x.status, level: Number(x.level) || 1, lantai: Number(x.lantai) || 1, rupa: x.rupa && typeof x.rupa === 'object' ? x.rupa : {}, dititipi: Boolean(x.dititipi) }))
+      .sort((a, b) => a.nama.localeCompare(b.nama));
+    const lupaTeman = () => { teman = null; ajakan = 0; ikan = []; };
+    const titipan = (r) => { if (r.surat) suratku = rapi(r.surat); if (r.teman) kabarTeman(r.teman); };
 
     const siapa = () => {
       const isi = baca() || diingat;
@@ -67,7 +79,7 @@
     const ubah = (bagian) => { const isi = siapa(); if (isi) catat({ ...isi, ...bagian }); };
     const capBaru = () => jam().toString(36) + Math.random().toString(36).slice(2, 10);
     const masih = (token) => { const isi = siapa(); return Boolean(isi && isi.token === token); };
-    const lepas = () => { pilihan = null; suratku = []; catat(null); };
+    const lepas = () => { pilihan = null; suratku = []; lupaTeman(); catat(null); };
 
     /** Satu permintaan dalam satu waktu; yang kedua diabaikan, bukan diantre. */
     const sendiri = (kerja) => async (...isi) => {
@@ -99,6 +111,16 @@
       if (lama.includes(r.cap) && ulang) { ubah({ rev: r.rev, cap: lama }); return simpan(data, false); }
       pilihan = { data: r.data, rev: r.rev, at: r.at };
       ubah({ cap: lama });
+      return r;
+    }
+
+    /** Permintaan atas nama akun ini; sesi yang sudah mati melepas akunnya. */
+    async function untukku(isi) {
+      const aku = siapa();
+      if (!aku) return { gagal: 'sesi' };
+      const r = await kirim({ ...isi, token: aku.token });
+      if (!masih(aku.token)) return { gagal: 'sesi' };
+      if (r.gagal === 'sesi') lepas();
       return r;
     }
 
@@ -137,6 +159,23 @@
       /** Mengambil surat untuk semua pemain. Gagal = yang lama tetap dipakai. */
       async tengok() { if (!ada) return; const r = await umum(); if (r) suratUmum = rapi(r); },
       surat: () => [...suratku, ...suratUmum].filter((x) => x.sampai > jam()).sort((a, b) => b.at - a.at),
+      teman: () => teman,
+      ajakan: () => ajakan,
+      ikan: () => ikan,
+      async muatTeman() {
+        const r = await untukku({ aksi: 'teman' });
+        if (!r.gagal) { teman = rapiTeman(r.teman); kabarTeman(r); }
+        return r;
+      },
+      /** aksi: temanAjak, temanLepas, temanKunjung, temanIkan. Daftar di layar langsung disesuaikan kalau berhasil. */
+      async urusTeman(aksi, nama) {
+        const r = await untukku({ aksi, nama });
+        if (r.gagal || !teman) return r;
+        const sama = (x) => x.nama.toLowerCase() === nama.toLowerCase();
+        if (aksi === 'temanLepas') { teman = teman.filter((x) => !sama(x)); ajakan = teman.filter((x) => x.status === 'm').length; }
+        if (aksi === 'temanIkan') teman.filter(sama).forEach((x) => { x.dititipi = true; });
+        return r;
+      },
       idBaru: baruId,
       async saran(isi) {
         const aku = siapa();
