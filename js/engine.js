@@ -135,6 +135,10 @@
   const NEIGHBOR = { name: 'Pak Kumis', from: 2, at: 25, time: 45, bye: 5, friends: 6, hearts: 1, gift: 1, gifts: 6 }; // from = hari, at = detik setelah buka, gift = kali bayaran rata-rata
 
   // Mimpi: gelembung di atas kucing yang tidur. Satu tap mengintip mimpinya.
+  // Ulang tahun langganan: kuenya ada di kamar selama dia menginap. Terlewat tidak apa-apa. rest = hari sampai langganan yang sama bisa berulang tahun lagi.
+  const BDAY = { floor: 2, first: 150, every: [420, 780], stay: 22, hearts: 5, rest: 4 };
+  // Dinding foto: hasil Studio foto yang dipajang. Yang disimpan hanya pilihannya, gambarnya disusun ulang. latar dan poses sama dengan PHOTO di ui.js.
+  const WALL = { max: 6, latar: ['lobi', 'pantai', 'salju', 'bintang', 'sakura', 'konser'], poses: 4 };
   const DREAM = { floor: 2, first: 100, every: [55, 95], time: 16, hearts: 1 };
   const DREAMS = [
     { id: 'ikan', name: 'Terbang Naik Ikan' }, { id: 'kardus', name: 'Raja Kardus' }, { id: 'bulan', name: 'Memancing Bulan' },
@@ -143,7 +147,7 @@
     { id: 'kecil', name: 'Hotel Mungil' },
   ];
 
-  const NEWS = 10; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
+  const NEWS = 11; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
 
   // Pelangi: muncul saat hujan reda, sekali tiap Hari Hujan. Di gunung yang turun salju, jadi tidak ada pelangi.
   const RAINBOW = { from: 14, to: 18.5, hearts: 2, coins: 1 }; // jam, dan coins = kali bayaran rata-rata
@@ -196,6 +200,7 @@
     { id: 'kandang', name: 'Kucing Sekandang', how: 'Kumpulkan kucing yang sama', unit: 'poin', target: 24 },
     { id: 'capit', name: 'Mesin Capit', how: 'Jepit boneka pakai capit kaki kucing', unit: 'poin', target: 20 },
     { id: 'pulang', name: 'Pulang ke Kandang', how: 'Antar kucing pulang, hindari rintangan', unit: 'poin', target: 30 },
+    { id: 'trampolin', name: 'Trampolin Kucing', how: 'Pantulkan kucing yang jatuh', unit: 'poin', target: 60 },
   ];
   const DOLLS = [ // boneka Mesin Capit; id sama dengan DOLLS di games.js
     { id: 'sarden', name: 'Ikan sarden' }, { id: 'tikus', name: 'Tikus kain' }, { id: 'onigiri', name: 'Onigiri kucing' }, { id: 'benang', name: 'Bola benang' },
@@ -624,6 +629,10 @@
       nextNap: NAP.first,
       dream: null, // mimpi yang sedang terlihat: { id, roomId, catId, left }
       nextDream: DREAM.first,
+      birthday: null, // langganan yang sedang berulang tahun: { roomId, catId }
+      nextBirthday: BDAY.first,
+      wall: [], // dinding foto: { latar, pose, hari, a: { name, look }, b } dengan b = null kalau sendirian
+      wallTop: 0, // foto yang dibingkai di lobi
       dreams: {}, // berapa kali tiap mimpi diintip
       pal: null, // teman Kucingku: { name, look }
       antics: {}, // tingkah berdua yang sudah dilihat
@@ -2271,6 +2280,68 @@
     out.push({ type: 'dream', id: s.dream.id, roomId: room.id });
   }
 
+  /** Sesekali langganan yang sedang menginap berulang tahun. Kuenya menunggu sampai dia pulang. */
+  function tickBirthday(s, dt, rng, out) {
+    if (s.guide || grown(s) < BDAY.floor) return;
+    if (s.birthday) {
+      const room = getRoom(s, s.birthday.roomId);
+      if (!room || !isHome(room) || room.cat.id !== s.birthday.catId || room.broken) s.birthday = null;
+      return;
+    }
+    s.nextBirthday -= dt;
+    if (s.nextBirthday > 0 || (s.event && !isViral(s))) return;
+    const due = (cat) => { const r = s.regulars.find((x) => x.name === cat.name); return r && (!r.cake || Math.abs(shiftDay(s) - r.cake) >= BDAY.rest); };
+    const party = shown(s).filter((r) => !r.broken && !r.cat.kid && r.cat.left > BDAY.stay && moodFace(r.cat.mood) !== 'sad' && due(r.cat)
+      && !(s.snap && s.snap.roomId === r.id) && !(s.dream && s.dream.roomId === r.id));
+    if (!party.length) { s.nextBirthday = 5; return; }
+    const room = pick(party, rng);
+    s.birthday = { roomId: room.id, catId: room.cat.id };
+    s.nextBirthday = between(...BDAY.every, rng);
+    out.push({ type: 'birthday', roomId: room.id, name: room.cat.name });
+  }
+  function blowCake(s) {
+    const room = s.birthday && getRoom(s, s.birthday.roomId);
+    if (!room || !isHome(room) || room.cat.id !== s.birthday.catId) return fail('Pestanya sudah selesai');
+    const friend = s.regulars.find((x) => x.name === room.cat.name);
+    if (friend) friend.cake = shiftDay(s);
+    s.birthday = null;
+    s.hearts += BDAY.hearts;
+    room.cat.mood = 100;
+    return { ok: true, name: room.cat.name, cat: room.cat.type, hearts: BDAY.hearts };
+  }
+
+  // ---------------------------------------------------------------- Dinding foto
+
+  const photoName = (raw) => (typeof raw === 'string' ? raw : '').replace(/[^A-Za-z0-9 ._-]/g, '').trim().slice(0, 16); // nama kucing atau nickname teman
+  /** Satu foto dari luar jadi bentuk yang aman, atau null. */
+  function readPhoto(raw) {
+    const p = obj(raw);
+    const who = (x) => { const c = obj(x); const name = photoName(c.name); return name ? { name, look: petLook(c.look) } : null; };
+    const a = who(p.a);
+    if (!a || !WALL.latar.includes(p.latar)) return null;
+    return { latar: p.latar, pose: int(p.pose, 0, WALL.poses - 1, 0), hari: /^\d{4}-\d\d-\d\d$/.test(p.hari) ? p.hari : '', a, b: who(p.b) };
+  }
+  /** Memajang foto. at = foto yang digantikan, dipakai saat dindingnya penuh. */
+  function hangPhoto(s, raw, at) {
+    const p = readPhoto(raw);
+    if (!p) return fail('Fotonya belum siap');
+    if (s.wall[at]) { s.wall[at] = p; return { ok: true, at }; }
+    if (s.wall.length >= WALL.max) return fail('Dindingnya penuh');
+    s.wall.push(p);
+    return { ok: true, at: s.wall.length - 1 };
+  }
+  function starPhoto(s, at) {
+    if (!s.wall[at]) return fail('Fotonya sudah diturunkan');
+    s.wallTop = at;
+    return { ok: true };
+  }
+  function dropPhoto(s, at) {
+    if (!s.wall[at]) return fail('Fotonya sudah diturunkan');
+    s.wall.splice(at, 1);
+    if (at === s.wallTop) s.wallTop = 0; else if (at < s.wallTop) s.wallTop--;
+    return { ok: true };
+  }
+
   const dreamCount = (s) => DREAMS.filter((d) => s.dreams[d.id]).length;
   function peekDream(s) {
     const room = s.dream && getRoom(s, s.dream.roomId);
@@ -2465,7 +2536,7 @@
   /** Hotel teman untuk dilihat saja. Isinya dari server, jadi dibersihkan seperti simpanan. */
   function peekHotel(data, now) {
     const d = obj(data);
-    try { return restore(JSON.stringify({ ...toSave(newState(now), now), level: d.level, floors: d.floors, rooms: d.rooms, facilities: d.facilities, names: obj(d.names), pet: d.pet, dolls: obj(d.dolls), queue: [], guide: null }), now); } catch (e) { return null; }
+    try { return restore(JSON.stringify({ ...toSave(newState(now), now), level: d.level, floors: d.floors, rooms: d.rooms, facilities: d.facilities, names: obj(d.names), pet: d.pet, dolls: obj(d.dolls), wall: d.wall, wallTop: d.wallTop, queue: [], guide: null }), now); } catch (e) { return null; }
   }
 
   // ---------------------------------------------------------------- Stempel harian
@@ -2740,6 +2811,7 @@
     s.snap = null;
     s.nap = null;
     s.dream = null;
+    s.birthday = null;
     s.wave = null;
     const jar = emptyJar(s, place);
     const next = s.others[place] || newBranch(place);
@@ -2799,6 +2871,7 @@
       tickSnap(s, step, rng, out);
       tickNap(s, step, rng, out);
       tickDream(s, step, rng, out);
+      tickBirthday(s, step, rng, out);
       tickNeighbor(s, step, out);
       tickWave(s, step, rng, out);
       fillJars(s, step);
@@ -2881,7 +2954,7 @@
       const r = readGuest(item);
       if (!r || secretType(r.type) || names.has(r.name)) return null;
       names.add(r.name);
-      return { name: r.name, type: r.type, trait: r.trait, visits: int(item.visits, 0, 1e6, 0) };
+      return { name: r.name, type: r.type, trait: r.trait, visits: int(item.visits, 0, 1e6, 0), ...(int(item.cake, 0, 1e9, 0) ? { cake: int(item.cake, 0, 1e9, 0) } : {}) };
     }).filter(Boolean).slice(0, MAX_REGULARS);
   }
 
@@ -2974,6 +3047,9 @@
       if (n.floor <= s.floors && CATS.some((c) => c.id === p.type)) s.naps[n.id] = { type: p.type, day: int(p.day, 1, 1e9, 1) };
     });
     s.nextDream = num(data.nextDream, 0, DREAM.first, DREAM.first);
+    s.nextBirthday = num(data.nextBirthday, 0, BDAY.every[1], BDAY.first);
+    s.wall = (Array.isArray(data.wall) ? data.wall : []).slice(0, WALL.max).map(readPhoto).filter(Boolean);
+    s.wallTop = int(data.wallTop, 0, Math.max(0, s.wall.length - 1), 0);
     const dreams = obj(data.dreams);
     DREAMS.forEach((d) => { const n = Object.hasOwn(dreams, d.id) ? int(dreams[d.id], 0, 1e9, 0) : 0; if (n) s.dreams[d.id] = n; });
     const counts = (raw, list) => { const from = obj(raw); return Object.fromEntries(list.map(({ id }) => [id, Object.hasOwn(from, id) ? int(from[id], 0, 1e9, 0) : 0]).filter(([, n]) => n)); };
@@ -3197,7 +3273,7 @@
   return {
     BRANCHES, BRANCH_IDS, PLACE_IDS, ALL_CATS, WAVE, atBranch, hotelAt, owns, nextBranch, grown, floorList, facilityName, branchNeeds, branchOpen, branchReady, visit, emptyJar, jarLimit, jarTotal, findCount, pickWave,
     PET, PET_LOOK, PET_PARTS, HOTEL_LETTERS, KID, TRICKS, cleanName, renameHotel, petOpen, petLook, petType, adoptPet, petReady, patPet, petFloor, playKid,
-    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, LETTER, letterTaken, takeLetter, voteOf, vote, FISH, fishReady, takeFish, greetVisitor, COMICS, COMIC, comicOpen, newComics, photoParts, readComic, DOLLS, peekHotel, NEWS, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
+    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, LETTER, letterTaken, takeLetter, voteOf, vote, FISH, fishReady, takeFish, greetVisitor, COMICS, COMIC, comicOpen, newComics, photoParts, readComic, DOLLS, peekHotel, NEWS, BDAY, blowCake, WALL, hangPhoto, starPhoto, dropPhoto, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
     toCode, fromCode,
     VERSION, MAX_FLOORS, MAX_QUEUE, MAX_ROOM_LEVEL, MAX_FACILITY_LEVEL, MAX_STAFF_LEVEL, OFFLINE_CAP, URGENT,
     WAGE_PERIOD, REPAIR_TAPS, RIOT_TAPS, FIRST_EVENT_AT, SULTAN_LEVEL, NEEDS, CATS, TRAITS, TRAIT_IDS, ROOM_LEVELS,

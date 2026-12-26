@@ -55,6 +55,9 @@ Diperbarui 23 Desember 2026.
    - Semua minigame tanpa batas: berakhir hanya karena nyawa habis, dan kesulitannya naik terus lewat `rise` dan `shrink` di games.js. Minigame baru wajib mengikuti aturan ini. Bar waktu layar membaca `status(s).time`
    - Selesai (14.0): minigame Pulang ke Kandang (`WALK`, `pulang` di games.js; gambarnya `js/pulang.js`). `jump` = tap, `move` = geseran; keduanya dibedakan di play.js saat jari bergerak
    - Selesai (14.0): Studio foto (`studio`, `drawPhoto` di ui.js; gambarnya `js/studio.js`), boneka di kamar (`room.doll`, `placeDoll`; satu boneka satu kamar, hanya hiasan), dan Penjaga cabang (`GUARD`, `hireGuard`, `s.guards`)
+   - Selesai (15.0): minigame Trampolin Kucing (`BOUNCE`, `trampolin` di games.js; gambarnya `js/trampolin.js`). Waktu dan tempat mendarat dipilih saat memantul (`plan`), supaya dua pendaratan selalu terkejar
+   - Selesai (15.0): Dinding foto (`WALL`, `s.wall`, `hangPhoto`, `SHEETS.dinding`; papan dan bingkainya di `js/pesta.js`). Yang disimpan hanya pilihan fotonya, bukan gambarnya; `temanKunjung` ikut mengirimnya. Ulang tahun langganan (`BDAY`, `tickBirthday`, `blowCake`): `cake` di data langganan = hari terakhir dirayakan
+   - Tampilan 15.0 ada di bagian "Tampilan 15.0" paling bawah CSS `index.html` dan menimpa gaya lama di atasnya
    - Selesai: kucing teman mampir (`visitor` di ui.js, `greetVisitor` di engine, aksi `temanTos`). `mm:tos:<penerima>` berisi hari terakhir tiap penyapa, dan isian `*` hari terakhir pemilik akun menyapa
    - Menu dibagi kelompok (`menuGroups` di ui.js): fitur baru cukup satu `tile(...)` di kelompoknya, dan kelompok kosong tidak tampil
    - Kelancaran minigame: selama permainan terbuka `#app` berkelas `playing`, hotelnya disembunyikan dan animasinya dijeda (jangan pakai `:has()` untuk ini, hotelnya ikut dihitung ulang tiap ada benda baru). `paintScene` memakai ulang gambar yang sudah lewat; id benda jangan berganti di tengah permainan

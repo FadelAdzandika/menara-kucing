@@ -870,6 +870,140 @@
     },
   };
 
+  // ---------------------------------------------------------------- Trampolin Kucing
+
+  // Tiap lompatan sudah tahu kapan dan di mana mendaratnya, jadi dua kucing tidak pernah mendarat berdekatan waktunya di tempat yang tidak terkejar.
+  // gap = jarak detik antarpendaratan, makin pendek seiring panas; more = nilai saat kucingnya bertambah; run = laju geser wajar yang dijadikan patokan jarak.
+  // pad = kain dari dasar lapangan, rest = sekejap menekan kain, late = terlambat sedikit masih tertangkap.
+  const BOUNCE = { lives: 3, warm: 45, gap: 0.98, tighter: 0.85, more: [5, 16, 32, 54, 85], air: [1.6, 2.7], enter: 1.25, high: [0.5, 0.82], edge: 62, run: 330, reach: 58, w: 150, pad: 40, rest: 0.1, late: 18, safe: 0.9, nap: 1.1, wait: 0.7,
+    cat: 62, places: ['siang', 'senja', 'malam', 'awan'], stay: 25, treat: 7, every: [6, 10], heal: 14, gold: 3, coats: ['oren', 'putih', 'abu', 'cokelat'] };
+  const trampolin = {
+    create: ({ rng }) => ({ id: 'trampolin', w: FIELD.w, h: FIELD.h, x: FIELD.w / 2, goal: FIELD.w / 2, score: 0, lives: BOUNCE.lives, over: false, t: 0, cats: [], naps: [], treat: null, treatAt: 8, healAt: BOUNCE.heal, press: 0, oops: 0, next: 0.3, trip: 0, n: 0, rng, news: [] }),
+    tallest: 580,
+    size(s, w, h) {
+      const kx = w / s.w;
+      const ky = h / s.h;
+      s.cats.forEach((c) => { c.from *= kx; c.to *= kx; c.high *= ky; });
+      s.naps.forEach((c) => { c.x *= kx; });
+      if (s.treat) { s.treat.x *= kx; s.treat.y *= ky; }
+      Object.assign(s, { w, h, x: s.x * kx, goal: s.goal * kx });
+    },
+    move(s, x) { if (s.lives && Number.isFinite(x)) s.goal = clamp(x, 74, s.w - 74); }, // kedua pemegangnya selalu terlihat,
+    heat: (s) => rise(s.score / BOUNCE.warm),
+    gap: (s) => BOUNCE.gap / (1 + BOUNCE.tighter * trampolin.heat(s)),
+    crowd: (s) => 1 + BOUNCE.more.filter((n) => s.score >= n).length,
+    place: (s) => BOUNCE.places[s.trip % BOUNCE.places.length],
+    /** Letak kucing di udara; p = bagian lompatan yang sudah lewat, lebih dari 1 berarti luput. */
+    spot(s, c) {
+      const p = c.sit > 0 ? 0 : c.t / c.air;
+      return { p, x: c.from + (c.to - c.from) * Math.min(1, p), y: s.h - BOUNCE.pad - 4 * c.high * p * (1 - p) + (c.sit > 0 ? 9 : 0) };
+    },
+    lands: (c) => c.air - c.t + Math.max(0, c.sit),
+    /** Memilih pendaratan: waktunya berjarak dari yang lain, dan tempatnya terkejar dari pendaratan sebelum dan sesudahnya. */
+    plan(s, from, base, others) {
+      const gap = trampolin.gap(s);
+      const edge = BOUNCE.edge;
+      let best = null;
+      for (let i = 0; i < 24; i++) {
+        const air = base + (i ? s.rng() * gap * 1.8 : 0);
+        const to = clamp(from + (s.rng() - 0.5) * 2 * Math.min(s.w - edge * 2, 110 + 60 * Math.min(2, trampolin.heat(s))), edge, s.w - edge);
+        let bad = 0;
+        others.forEach((c) => {
+          const apart = Math.abs(trampolin.lands(c) - air);
+          bad += Math.max(0, gap - apart) * 3 + Math.max(0, Math.abs(c.to - to) - BOUNCE.reach * 0.7 - apart * BOUNCE.run) / BOUNCE.run;
+        });
+        if (!best || bad < best.bad) best = { bad, air, to };
+        if (!bad) break;
+      }
+      return best;
+    },
+    /** Kucing baru jatuh dari atas, lurus ke bawah supaya mudah ditebak. */
+    enter(s) {
+      const c = { id: s.n++, coat: pick(BOUNCE.coats, s.rng), sit: 0, high: s.h - BOUNCE.pad + 50 };
+      const { air, to } = trampolin.plan(s, s.w / 2 + (s.rng() - 0.5) * (s.w - BOUNCE.edge * 2), BOUNCE.enter, s.cats);
+      Object.assign(c, { air: air * 2, t: air, from: to, to }); // paruh kedua sebuah lompatan setinggi layar
+      s.cats.push(c);
+    },
+    bounce(s, c) {
+      const from = trampolin.spot(s, c).x;
+      const others = s.cats.filter((x) => x !== c);
+      const { air, to } = trampolin.plan(s, from, clamp(trampolin.gap(s) * trampolin.crowd(s) * 1.05, ...BOUNCE.air) / (1 + 0.12 * Math.max(0, trampolin.heat(s) - 1)), others);
+      const [low, top] = BOUNCE.high;
+      Object.assign(c, { from, to, air, t: 0, sit: BOUNCE.rest, high: (s.h - BOUNCE.pad) * (low + (top - low) * s.rng()) });
+      const f = s.treat;
+      if (f && !f.by && s.rng() < 0.6) { // lompatan ini lewat tepat di bonusnya
+        f.by = c.id;
+        c.high = s.h - BOUNCE.pad - f.y;
+        c.to = clamp(f.x * 2 - from, BOUNCE.edge, s.w - BOUNCE.edge);
+      }
+      s.score++;
+      s.press = 0.16;
+      s.news.push('pantul');
+      if (Math.floor(s.score / BOUNCE.stay) > s.trip) { s.trip++; s.news.push('t' + trampolin.place(s)); }
+    },
+    miss(s, c) {
+      s.naps.push({ id: c.id, coat: c.coat, x: trampolin.spot(s, c).x, t: 0 });
+      s.next = Math.max(s.next, BOUNCE.wait);
+      if (s.oops || !s.lives) return; // dua kucing yang jatuh hampir bersamaan dihitung sekali
+      s.lives--;
+      s.oops = BOUNCE.safe;
+      s.healAt = Math.max(s.healAt, s.t + BOUNCE.heal / 2);
+      s.news.push('empuk');
+    },
+    step(s, dt) {
+      if (s.over) return;
+      s.t += dt;
+      s.oops = Math.max(0, s.oops - dt);
+      s.press = Math.max(0, s.press - dt);
+      s.x += (s.goal - s.x) * Math.min(1, dt * 26);
+      s.naps = s.naps.filter((c) => (c.t += dt) < BOUNCE.nap);
+      if (!s.lives) { if (!s.oops) s.over = true; return; } // yang terakhir sempat terlihat mendarat di bantal
+      s.next = Math.max(0, s.next - dt);
+      if (!s.next && s.cats.length < trampolin.crowd(s)) { trampolin.enter(s); s.next = BOUNCE.wait; }
+      s.cats = s.cats.filter((c) => {
+        if (c.sit > 0) { c.sit -= dt; return true; }
+        c.t += dt;
+        const { p, x, y } = trampolin.spot(s, c);
+        const f = s.treat;
+        if (f && Math.hypot(f.x - x, f.y - (y - 28)) < 40) {
+          if (f.kind === 'hati') s.lives = Math.min(BOUNCE.lives, s.lives + 1); else s.score += BOUNCE.gold;
+          s.news.push(f.kind);
+          s.treat = null;
+        }
+        if (p < 1) return true;
+        if (Math.abs(x - s.x) <= BOUNCE.reach) { trampolin.bounce(s, c); return true; }
+        if (y < s.h - BOUNCE.pad + BOUNCE.late) return true;
+        trampolin.miss(s, c);
+        return false;
+      });
+      if (s.treat && (s.treat.t += dt) > BOUNCE.treat) s.treat = null;
+      if (!s.treat && s.t >= s.treatAt) {
+        const heart = s.lives < BOUNCE.lives && s.t >= s.healAt;
+        s.treat = { id: s.n++, kind: heart ? 'hati' : 'emas', x: BOUNCE.edge + 20 + s.rng() * (s.w - BOUNCE.edge * 2 - 40), y: s.h * (0.22 + s.rng() * 0.22), t: 0 };
+        s.treatAt = s.t + BOUNCE.treat + BOUNCE.every[0] + s.rng() * (BOUNCE.every[1] - BOUNCE.every[0]);
+        if (heart) s.healAt = s.t + BOUNCE.heal * (1 + Math.min(1, trampolin.heat(s)));
+      }
+    },
+    status: (s) => ({ left: s.lives, place: trampolin.place(s) }),
+    scene(s) {
+      const list = [];
+      const f = s.treat;
+      if (f) list.push({ id: 'b' + f.id, art: ['trampolin', f.kind === 'hati' ? 'heart' : 'fish'], w: f.kind === 'hati' ? 34 : 44, mid: true, x: f.x, y: f.y + Math.sin(s.t * 3) * 4 + 18, z: Math.min(1, 0.4 + f.t * 3, 0.4 + (BOUNCE.treat - f.t) * 3) });
+      list.push({ id: 'kain', art: ['trampolin', 'trampoline', s.press ? 'tekan' : 'diam'], w: BOUNCE.w, x: s.x, y: s.h - 4 });
+      s.naps.forEach((c) => {
+        const x = clamp(c.x, 44, s.w - 44);
+        list.push({ id: 'g' + c.id, art: ['trampolin', 'pillow'], w: 88, front: true, x, y: s.h - 2 });
+        list.push({ id: 'z' + c.id, art: ['trampolin', 'cat', c.coat, 'bantal'], w: BOUNCE.cat, front: true, x, y: s.h - 16 - 14 * Math.max(0, Math.sin(c.t * 9)) * Math.max(0, 1 - c.t * 2.2) });
+      });
+      s.cats.forEach((c) => {
+        const { p, x, y } = trampolin.spot(s, c);
+        const flip = c.air > 1.9 && p > 0.3 && p < 0.62; // lompatan panjang sempat bersalto
+        list.push({ id: 'k' + c.id, art: ['trampolin', 'cat', c.coat, c.sit > 0 ? 'mendarat' : flip ? 'salto' : p < 0.5 ? 'pantul' : 'jatuh'], w: BOUNCE.cat, mid: true, x, y: y + 5, r: flip ? (p - 0.3) / 0.32 * 360 * (c.to < c.from ? -1 : 1) : 0 });
+      });
+      return list;
+    },
+  };
+
   // ---------------------------------------------------------------- Contoh main untuk tutorial
 
   /**
@@ -937,6 +1071,13 @@
       return { x: m.x, y: m.y, down: true };
     },
     /** Berhenti di baris aman, geser ke tempat yang kosong, lalu tap sampai baris aman berikutnya. */
+    trampolin(s, m, dt) {
+      const soon = s.cats.slice().sort((a, b) => trampolin.lands(a) - trampolin.lands(b))[0];
+      const to = soon ? soon.to : s.w / 2;
+      m.x += clamp(to - m.x, -260 * dt, 260 * dt);
+      trampolin.move(s, m.x);
+      return { x: s.x + 8, y: s.h - 46, down: Math.abs(to - m.x) > 2 };
+    },
     pulang(s, m, dt) {
       const hand = () => ({ x: clamp(s.x + 26, 0, s.w), y: Math.min(s.h - 8, pulang.y(s, s.row) + 4), down: m.wait > 0.12 || Math.abs(s.goal - s.x) > 3 });
       if (s.rest || s.hurt || s.hop || m.wait > 0) return hand();
@@ -964,6 +1105,6 @@
     return { step: d.step, now: () => d.s, point: () => d.hand };
   }
 
-  const RULES = { menara, ikan, lift, umpet, cuci, seluncur, kandang, capit, pulang };
-  return { FIELD, RULES, STACK, FISH, LIFT, TELLS, HIDE, WASH, SLIDE, HOME, CLAW, WALK, DOLLS, demo };
+  const RULES = { menara, ikan, lift, umpet, cuci, seluncur, kandang, capit, pulang, trampolin };
+  return { FIELD, RULES, STACK, FISH, LIFT, TELLS, HIDE, WASH, SLIDE, HOME, CLAW, WALK, BOUNCE, DOLLS, demo };
 });
