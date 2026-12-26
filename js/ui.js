@@ -68,6 +68,7 @@
   const ICONS = {
     gosip: `<path d="M3 4h18v12H11l-5 5v-5H3z" fill="#fff6df" ${S}/><path d="M12 13.500c-4-2.500-2-5 0-3.300 2-1.700 4 .8 0 3.300z" fill="#eb5260"/>`,
     hadiah: `<path d="M4 10h16v10H4z" fill="#ffcf56" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M3 7h18v4H3z" fill="#ef5662" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M12 7v13M12 7c-5 0-5-5-2-4 1 0 2 2 2 4 0-2 1-4 2-4 3-1 3 4-2 4" fill="none" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`,
+    ikan: `<path d="M15.500 12L21.500 7v10z" fill="#ff9f43" ${S}/><path d="M2.500 12c3-7 11-7 14 0-3 7-11 7-14 0z" fill="#ffbf69" ${S}/><circle cx="7" cy="11" r="1.300" fill="${INK}"/><path d="M11 9.500q1.500 2.500 0 5" fill="none" ${S}/>`,
     saran: `<path d="M8 15.500c-3-2-4-4-4-6.500a8 8 0 0 1 16 0c0 2.500-1 4.500-4 6.500v2H8z" fill="#ffcf56" ${S}/><path d="M8.500 20.800h7" ${S}/><path d="M9.500 10l2.500 2 2.500-2M12 12v5" fill="none" ${S}/>`,
     rusak: `<path d="M20.500 7.500a5.500 5.500 0 0 1-7.300 5.200L7 19a2.600 2.600 0 0 1-3.700-3.700l6.200-6.200a5.500 5.500 0 0 1 7-7L13.400 5.200l.6 3.600 3.600.6z" fill="#65c9f3" ${S}/>`,
     amplop: `<path d="M2.500 5.500h19v14h-19z" fill="#fff6df" ${S}/><path d="M3 6l9 7.500L21 6" fill="none" ${S}/><path d="M12 17.500c-4-2.500-2-5 0-3.300 2-1.700 4 .8 0 3.300z" fill="#eb5260"/>`,
@@ -510,7 +511,7 @@
   const stampNow = () => E.stampReady(state, today());
   const branchNew = () => E.BRANCH_IDS.some((id) => E.branchReady(state, id));
   const TABS = [['bangun', 'Bangun'], ['staf', 'Staf'], ['album', 'Album'], ['misi', 'Misi'], ['lain', 'Menu']];
-  const MENU_PAGES = ['mini', 'kamarhias', 'cabang', 'kucingku', 'pamer', 'saran']; // halaman yang dibuka dari tab Menu, jadi tabnya tetap menyala
+  const MENU_PAGES = ['mini', 'kamarhias', 'cabang', 'kucingku', 'pamer', 'saran', 'teman', 'kunjung']; // halaman yang dibuka dari tab Menu, jadi tabnya tetap menyala
   const activeTab = () => sheet && (MENU_PAGES.includes(sheet.kind) ? 'lain' : sheet.kind);
 
   /** Kabar sekali saat sebuah album baru saja penuh. Yang sudah penuh sejak game dibuka cukup ditandai titik di tab. */
@@ -526,7 +527,7 @@
     const news = E.tabNews(state);
     patch($('tabs'), TABS.map(([id, label]) => {
       const lock = E.tabLock(state, id === 'lain' ? 'main' : id);
-      return `<button data-key="${id}" class="tab${lock ? ' locked' : ''}" data-act="tab" data-id="${id}" aria-expanded="${activeTab() === id}"${lock ? ` aria-disabled="true" aria-label="${label}, terkunci. ${lock}"` : ''}>${icon(id)}${label}${id === 'lain' && (E.boxReady(state) || branchNew() || stampNow() || newLetters().length) ? `<i class="dot"></i><span class="sr">, ada ${branchNew() ? 'cabang baru' : 'hadiah'}</span>` : ''}${id === 'album' && E.albumsReady(state).length ? '<i class="dot"></i><span class="sr">, ada hadiah</span>' : ''}${news.includes(id) ? `<i class="dot${isSpot('tab') && spot.tab === id ? ' top' : ''}"></i><span class="sr">, ada yang bisa dibeli</span>` : ''}</button>`;
+      return `<button data-key="${id}" class="tab${lock ? ' locked' : ''}" data-act="tab" data-id="${id}" aria-expanded="${activeTab() === id}"${lock ? ` aria-disabled="true" aria-label="${label}, terkunci. ${lock}"` : ''}>${icon(id)}${label}${id === 'lain' && (E.boxReady(state) || branchNew() || stampNow() || newLetters().length || Akun.ajakan() || fishWaiting().length) ? `<i class="dot"></i><span class="sr">, ada ${branchNew() ? 'cabang baru' : 'hadiah'}</span>` : ''}${id === 'album' && E.albumsReady(state).length ? '<i class="dot"></i><span class="sr">, ada hadiah</span>' : ''}${news.includes(id) ? `<i class="dot${isSpot('tab') && spot.tab === id ? ' top' : ''}"></i><span class="sr">, ada yang bisa dibeli</span>` : ''}</button>`;
     }).join(''));
   }
 
@@ -619,6 +620,9 @@
     ajak: () => cardHTML('ajak', catSVG('oren', { mood: 'happy' }) + badge('heart'), 'Simpan hotelmu, yuk!',
       '<p>Sekarang hotelmu cuma ada di perangkat ini. Buat akun supaya tidak hilang dan bisa dibuka di HP lain. Cukup nickname dan password.</p>',
       '<button class="btn" data-act="akun" data-id="daftar">Buat akun</button><button class="btn plain" data-act="closeParty">Nanti saja</button><button class="link" data-act="akun" data-id="masuk">Sudah punya akun? Masuk</button>'),
+    undang: ({ nama }) => cardHTML('undang', `${duoCat()}`, 'Ada yang mengajak!',
+      `<p><b class="own">${nama}</b> mau berteman denganmu. Kalian bisa saling main ke hotel dan titip ikan.</p>${Akun.siapa() ? '' : '<p>Buat akun dulu, cukup nickname dan password.</p>'}`,
+      (Akun.siapa() ? `<button class="btn" data-act="undangTerima" data-id="${nama}">Berteman</button>` : '<button class="btn" data-act="akun" data-id="daftar">Buat akun</button>') + '<button class="btn plain" data-act="undangLewat">Nanti saja</button>'),
     surat: ({ letter, more }) => cardHTML('surat' + letter.id, `<span class="letter-pic">${icon('amplop')}</span>`, letter.pilihan ? 'Ikut polling, yuk!' : 'Ada surat!',
       `<p class="ver own">${plain(letter.judul)}</p>${letterGain(letter)}${more ? `<p>Dan ${more} surat lagi di Kotak Surat.</p>` : ''}`,
       '<button class="btn" data-act="suratBuka">Buka Kotak Surat</button><button class="btn plain" data-act="closeParty">Nanti saja</button>'),
@@ -923,6 +927,44 @@
       return ['Kotak Surat', list.length ? `<div class="letters">${list.map(letterHTML).join('')}</div>` : `<div class="no-letter">${icon('amplop')}<p>Belum ada surat.</p></div>`, TO_MENU];
     },
 
+    /** Teman: ikan titipan, ajakan yang masuk, daftar teman, lalu cara mengajak. */
+    teman() {
+      const card = `<button class="mailbox" data-key="pamer" data-act="sheet" data-id="pamer"><span class="art">${icon('pamer')}</span><b>Kartu pamer</b><small>Kirim gambar hotelmu ke teman</small>${icon('kanan')}</button>`;
+      const pesan = `<p class="akun-pesan" role="alert">${sheet.pesan || ''}</p>`;
+      const me = Akun.siapa();
+      if (!me) return ['Teman', `<div class="saran-usai">${duoCat()}<h3>Main ke hotel teman, yuk!</h3><p>Buat akun dulu supaya temanmu bisa menemukanmu.</p></div>${sheet.pesan ? pesan : ''}<div class="pair-btn"><button class="btn plain" data-act="akun" data-id="masuk">Masuk</button><button class="btn" data-act="akun" data-id="daftar">Buat akun</button></div>${card}`, TO_MENU];
+      const all = Akun.teman();
+      if (!all) return ['Teman', `${sheet.pesan ? `${pesan}<div class="pair-btn"><button class="btn" data-act="teman">Coba lagi</button></div>` : '<p class="note">Memuat...</p>'}${card}`, TO_MENU];
+      const by = (status) => all.filter((x) => x.status === status);
+      const fish = fishWaiting();
+      const names = fish.map(([n]) => (all.find((x) => x.nama.toLowerCase() === n) || { nama: n }).nama);
+      const gift = fish.length ? `<section class="letter ready ikan-datang" data-key="ikan"><header><span class="art">${icon('ikan')}</span><div><b>${fish.length} ikan titipan</b><small>Dari <span class="own">${names.slice(0, 2).join(', ')}</span>${names.length > 2 ? ` dan ${names.length - 2} teman lagi` : ''}</small></div><button class="btn" data-act="ikanAmbil">Ambil ${icon('heart')} ${fish.length * E.FISH.hearts}</button></header></section>` : '';
+      const ask = by('m').map((x) => `<li class="teman ajakan" data-key="m${x.nama}"><div class="who"><b class="own">${x.nama}</b><small>Mau berteman denganmu</small></div><button class="btn plain" data-act="temanTolak" data-id="${x.nama}">Tolak</button><button class="btn" data-act="temanTerima" data-id="${x.nama}">Terima</button></li>`);
+      const pals = by('y').map((x) => `<li class="teman" data-key="y${x.nama}"><button class="who" data-act="kunjung" data-id="${x.nama}"><span class="art">${petSVG({ look: E.petLook(x.rupa) }, { mood: 'happy', still: true })}</span><b class="own">${x.nama}</b><small>Level ${x.level}, ${x.lantai} lantai</small></button>${fishButton(x.nama, x.dititipi)}</li>`);
+      const wait = by('k').map((x) => `<li class="teman" data-key="k${x.nama}"><div class="who"><b class="own">${x.nama}</b><small>Menunggu jawaban</small></div><button class="btn plain" data-act="temanTolak" data-id="${x.nama}">Batal</button></li>`);
+      const none = !pals.length && !ask.length ? `<div class="saran-usai kecil">${duoCat()}<p>Belum ada teman. Ajak yang juga main Menara Meong!</p></div>` : '';
+      return ['Teman', `${gift}${ask.length ? `<ul class="teman-list">${ask.join('')}</ul>` : ''}${none}${pals.length ? `<ul class="teman-list">${pals.join('')}</ul>` : ''}
+        <section class="ajak-teman" data-key="ajak"><h3>Ajak teman</h3><div class="field"><input id="teman-nama" type="text" maxlength="16" placeholder="Nickname temanmu" aria-label="Nickname temanmu" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="send"><button class="btn${sheet.sibuk ? ' off' : ''}" data-act="temanAjak">Ajak</button></div>${pesan}
+        ${sheet.link ? `<input class="code" id="teman-link" readonly value="${inviteLink(me.nama)}" aria-label="Link ajakan">` : ''}<button class="btn plain link-ajak" data-act="temanLink">${navigator.share ? 'Bagikan link ajakan' : 'Salin link ajakan'}</button></section>
+        ${wait.length ? `<h3>Sudah diajak</h3><ul class="teman-list">${wait.join('')}</ul>` : ''}${card}`, TO_MENU];
+    },
+
+    /** Hotel Kota milik teman, hanya untuk dilihat. */
+    kunjung(nama) {
+      const back = { act: 'teman', id: '', label: 'Kembali ke Teman' };
+      const h = sheet.hotel;
+      if (!h) return ['Hotel teman', sheet.pesan ? `<p class="akun-pesan" role="alert">${sheet.pesan}</p>` : '<p class="note">Sedang jalan ke sana...</p>', back];
+      const floor = (n) => {
+        const info = E.floorList(h)[n];
+        const level = info.facility ? h.facilities[info.facility] : 0;
+        const rooms = h.rooms.filter((r) => r.floor === n).map((r) => `<div class="room lv${r.level}" data-key="${r.id}">${roomArt(r.level, n, look(r))}<div>${r.cat ? catSVG(r.cat.type, { mood: 'happy', pose: ['sit', 'play', 'sleep'][(n + r.id.charCodeAt(1)) % 3] }) : ''}</div>${frontArt(r.level, false)}</div>`).join('');
+        return `<div class="floor" data-key="f${n}"><div class="fac">${facilityArt(n, level || 1)}<span class="plate"><b>${n}</b> ${info.name}</span>${n === 1 && h.pet ? `<div class="mypet">${petSVG(h.pet, { mood: 'happy' })}</div>` : ''}</div>${rooms}</div>`;
+      };
+      return ['Hotel teman', `<div class="tuan"><span class="art">${petSVG(h.pet || { look: E.petLook({}) }, { mood: 'happy', still: true })}</span><div><b class="own">${nama}</b><small>Level ${h.level}, ${h.floors} lantai</small></div>${fishButton(nama, sheet.dititipi)}</div>
+        <div class="hotel-teman">${art('roof', 'roof', '', h.names.kota || '')}${Array.from({ length: h.floors }, (_, i) => floor(h.floors - i)).join('')}</div>
+        <button class="link akun-link" data-act="temanHapus" data-id="${nama}">${sheet.yakin ? 'Yakin? Tap sekali lagi' : 'Berhenti berteman'}</button>`, back];
+    },
+
     /** Saran untuk pengelola game. id = terkirim sesudah berhasil. */
     saran(id) {
       if (id === 'terkirim') return ['Kirim saran', `<div class="saran-usai">${petSVG({ look: petNow() }, { mood: 'happy' })}<h3>Terima kasih!</h3><p>Saranmu sudah sampai. Kalau dibalas, suratnya masuk ke Kotak Surat.</p></div><div class="actions"><button class="btn" data-act="sheet" data-id="lain">Selesai</button></div>`, TO_MENU];
@@ -976,7 +1018,7 @@
 
     pamer() {
       return ['Kartu pamer', `<div class="share-pic">${shareCard ? `<img src="${shareCard.url}" alt="Kartu pamer ${hotelTitle(state.place)}">` : `<p>${shareFail ? 'Gambarnya gagal dibuat. Coba buka lagi.' : 'Menggambar hotelmu...'}</p>`}</div>
-        <div class="actions"><button class="btn plain" data-act="sheet" data-id="nama">Ganti nama</button><button class="btn${shareCard ? '' : ' off'}" data-act="share"${shareCard ? '' : ' aria-disabled="true"'}>${canShare() ? 'Bagikan' : 'Simpan gambar'}</button></div>`, TO_MENU];
+        <div class="actions"><button class="btn plain" data-act="sheet" data-id="nama">Ganti nama</button><button class="btn${shareCard ? '' : ' off'}" data-act="share"${shareCard ? '' : ' aria-disabled="true"'}>${canShare() ? 'Bagikan' : 'Simpan gambar'}</button></div>`, Akun.ada ? { act: 'teman', id: '', label: 'Kembali ke Teman' } : TO_MENU];
     },
 
     /** Pindah hotel: cukup satu tap, dan yang ditinggal selalu aman. */
@@ -1173,7 +1215,7 @@
       tile('albumku', icon('album'), 'Album', gifts ? 'Ambil hadiah!' : `${albums.filter((p) => p.taken || p.have >= p.all).length} dari ${albums.length} penuh`, gifts > 0, 'data-act="album"'),
       E.petOpen(state) && tile('kucingku', petSVG(state.pet || { look: E.petLook({}) }, { mood: 'happy', still: true }), state.pet ? `<span class="own">${state.pet.name}</span>` : 'Kucingku', state.pet ? 'Kucingku' : 'Bawa pulang'),
       E.decorOpen(state) && tile('kamarhias', miniRoom(roomPic(first), first.level, null, false, look(first)), 'Hias kamar', 'Ganti suasana'),
-      E.petOpen(state) && tile('pamer', icon('pamer'), 'Kartu pamer', 'Kirim ke teman'),
+      E.petOpen(state) && (Akun.ada ? tile('teman', duoCat(), 'Teman', Akun.ajakan() ? 'Ada ajakan!' : fishWaiting().length ? 'Ada ikan!' : 'Main ke hotelnya', Boolean(Akun.ajakan() || fishWaiting().length), 'data-act="teman"') : tile('pamer', icon('pamer'), 'Kartu pamer', 'Kirim ke teman')),
     ].filter(Boolean);
     return `<section class="menu-part quick-row" data-key="daily">${tiles.join('')}</section>`;
   }
@@ -1362,6 +1404,56 @@
     const fresh = sheet.fresh && sheet.fresh.includes(x.id);
     return `<article class="letter${(gift || poll) && !done ? ' ready' : ''}" data-key="${x.id}"><header><span class="art">${wear ? wearPic(wear[0], { still: true }) : icon('amplop')}</span><div><b class="own">${plain(x.judul)}</b><small>${sejak(x.at)}</small></div>${fresh ? '<i class="new">Baru</i>' : ''}</header>${x.isi ? `<p class="own">${plain(x.isi)}</p>` : ''}${poll ? pollHTML(x) : ''}${gift ? `<footer>${letterGain(x)}${taken ? `<span class="done">${icon('centang')} Sudah diambil</span>` : poll ? '<span class="done">Pilih dulu, ya</span>' : `<button class="btn" data-act="suratAmbil" data-id="${x.id}">Ambil</button>`}</footer>` : ''}</article>`;
   }
+  // ---------------------------------------------------------------- Teman
+
+  /** Kucingku dan seekor kucing teman, untuk gambar yang berhubungan dengan berteman. */
+  const duoCat = () => `<span class="duo-cat">${petSVG({ look: E.petLook({ warna: 'krem', corak: 'topeng', kalung: 'syal' }) }, { mood: 'happy', still: true })}${petSVG({ look: petNow() }, { mood: 'happy', still: true })}</span>`;
+  const fishWaiting = () => (state.guide ? [] : Akun.ikan().filter((x) => E.fishReady(state, x[0], x[1])));
+  const fishButton = (nama, sent) => `<button class="btn titip${sent ? ' off' : ''}" data-act="temanIkan" data-id="${nama}"${sent ? ' aria-disabled="true"' : ''}>${sent ? `${icon('centang')} Dititipi` : `${icon('ikan')} Titip ikan`}</button>`;
+  const inviteLink = (nama) => new URL('./?teman=' + nama, location.href).href;
+  /** Nama pengajak dari link ajakan. Disimpan supaya tetap ada sesudah panduan dan pembuatan akun. */
+  const UNDANG = 'menara-meong-undangan';
+  let undangan = '';
+  let undanganUntuk = ''; // sudah ditampilkan saat 'tamu' atau saat 'akun'
+  function simpanUndangan(nama) {
+    undangan = nama;
+    try { if (nama) localStorage.setItem(UNDANG, nama); else localStorage.removeItem(UNDANG); } catch (e) { /* berlaku sampai halaman ditutup */ }
+  }
+  function bacaUndangan() {
+    const benar = (x) => /^[A-Za-z0-9_]{3,16}$/.test(x || '');
+    const link = new URLSearchParams(location.search).get('teman');
+    if (link !== null) try { history.replaceState(null, '', location.pathname); } catch (e) { /* alamatnya dibiarkan */ }
+    let lama = '';
+    try { lama = localStorage.getItem(UNDANG); } catch (e) { /* tidak ada */ }
+    if (benar(link)) simpanUndangan(link); else if (benar(lama)) undangan = lama;
+  }
+  function nextUndangan() {
+    if (!undangan || !Akun.ada || state.guide || tip || selected !== null || state.event || Akun.pilihan()) return null;
+    const me = Akun.siapa();
+    if (me && me.nama.toLowerCase() === undangan.toLowerCase()) { simpanUndangan(''); return null; }
+    const untuk = me ? 'akun' : 'tamu';
+    if (undanganUntuk === untuk) return null;
+    undanganUntuk = untuk;
+    return { kind: 'undang', nama: undangan };
+  }
+  /** Mengambil isi lembar dari server; lembar yang sudah ditutup tidak diisi. */
+  function isiLembar(kerja, beres) {
+    const milik = sheet;
+    milik.pesan = '';
+    kerja().catch(() => ({ gagal: 'server' })).then((r) => {
+      if (sheet !== milik) return;
+      if (r.gagal) milik.pesan = pesanAkun(r.gagal); else beres(milik, r);
+      render();
+    });
+  }
+  function ajakTeman(nama, el) {
+    akunTunggu(async () => { const r = await Akun.urusTeman('temanAjak', nama); if (!r.gagal) await Akun.muatTeman(); return r; }, (r) => {
+      if (el) el.value = '';
+      play(r.status === 'y' ? 'build' : 'tap');
+      toast(r.status === 'y' ? `Kamu dan ${r.nama} sekarang berteman!` : `Ajakan terkirim ke ${r.nama}`);
+    });
+  }
+
   // ---------------------------------------------------------------- Kirim saran
 
   const SARAN = [
@@ -1866,7 +1958,7 @@
     if (party || sheet || Play.active()) return;
     const card = E.guideCard(state);
     // Perayaan tidak memotong pemain yang sedang memilih kamar.
-    const next = card ? { kind: card } : (selected === null && parties.length && !(parties[0].at > clock()) && parties.shift()) || nextStamp() || nextMorning() || nextLesson();
+    const next = card ? { kind: card } : (selected === null && parties.length && !(parties[0].at > clock()) && parties.shift()) || nextUndangan() || nextStamp() || nextMorning() || nextLesson();
     if (!next) return;
     party = Object.assign(next, { shownAt: clock() });
     $('party').hidden = false;
@@ -1962,6 +2054,14 @@
     // Lembar dari tab tetap menyisakan tab; lembar lain menutup sampai bawah.
     $('sheet').classList.toggle('over', !isTabSheet());
     if (kind === 'pamer') drawShare();
+    if (kind === 'teman' && Akun.siapa()) isiLembar(() => Akun.muatTeman(), () => {});
+    if (kind === 'kunjung') {
+      isiLembar(() => Akun.urusTeman('temanKunjung', id), (milik, r) => {
+        milik.hotel = E.peekHotel(r.hotel, Date.now());
+        milik.dititipi = Boolean(r.dititipi);
+        if (!milik.hotel) milik.pesan = pesanAkun('server');
+      });
+    }
     render();
     syncInert();
     if (!wasOpen) animate($('sheet'), [{ transform: 'translateY(40%)', opacity: 0 }, { transform: 'none', opacity: 1 }], 200);
@@ -2994,6 +3094,41 @@
         save();
       });
     },
+    teman() { play('tap'); openSheet('teman'); },
+    kunjung(id) { play('tap'); openSheet('kunjung', id); },
+    temanAjak() {
+      const el = $('teman-nama');
+      const nama = el.value.trim();
+      if (!/^[A-Za-z0-9_]{3,16}$/.test(nama)) { akunPesan('nama'); el.focus({ preventScroll: true }); return; }
+      ajakTeman(nama, el);
+    },
+    temanTerima(id) { ajakTeman(id); },
+    temanTolak(id) { akunTunggu(() => Akun.urusTeman('temanLepas', id), () => play('tap')); },
+    temanHapus(id) {
+      if (!sheet.yakin) { sheet.yakin = true; render(); return; }
+      akunTunggu(() => Akun.urusTeman('temanLepas', id), () => { play('tap'); openSheet('teman'); });
+    },
+    temanIkan(id, el) {
+      if (el.getAttribute('aria-disabled')) { toast(`Besok bisa titip ikan lagi ke ${id}`); return; }
+      const milik = sheet;
+      akunTunggu(() => Akun.urusTeman('temanIkan', id), () => { milik.dititipi = true; play('buy'); toast(`Ikannya dititipkan ke ${id}`); });
+    },
+    ikanAmbil(id, el) {
+      const result = E.takeFish(state, fishWaiting());
+      if (!attempt(result, el)) return;
+      play('buy');
+      toast(`${result.count} ikan jadi ${result.hearts} hati`);
+      save();
+    },
+    temanLink() {
+      const link = inviteLink(Akun.siapa().nama);
+      if (navigator.share) { navigator.share({ title: 'Menara Meong', text: Lang.t('Main Menara Meong bareng aku, yuk!'), url: link }).catch(() => {}); return; }
+      sheet.link = true;
+      render();
+      salinKotak($('teman-link'), 'Link ajakan disalin', 'Linknya sudah dipilih. Salin sendiri, ya.');
+    },
+    undangTerima(id) { simpanUndangan(''); hideParty(); openSheet('teman'); render(); ajakTeman(id); },
+    undangLewat() { simpanUndangan(''); ACTIONS.closeParty(); },
     saranJenis(id) { play('tap'); saranku.jenis = id; render(); },
     saranKirim() {
       const milik = sheet;
@@ -3178,7 +3313,7 @@
     focusNext = null;
     const room = el.closest('.room');
     ACTIONS[el.dataset.act](el.dataset.id, el);
-    if (!/^(akun|saran|polling|close|lang|news|suratBuka|(sheet|tab|album|book|slot|hias|hiasDari)$)/.test(el.dataset.act)) Akun.tandai(); // membuka menu belum dihitung bermain
+    if (!/^(akun|saran|polling|teman|kunjung|undang|close|lang|news|suratBuka|(sheet|tab|album|book|slot|hias|hiasDari)$)/.test(el.dataset.act)) Akun.tandai(); // membuka menu belum dihitung bermain
     settleGuide();
     render();
     nextParty();
@@ -3204,7 +3339,7 @@
     if (Play.active()) return;
     if (event.key === 'Enter' && event.target.matches && event.target.matches('#sheet input')) {
       event.preventDefault();
-      if (!event.isComposing) $('sheet').querySelector('.actions .btn:last-child').click();
+      if (!event.isComposing) $('sheet').querySelector(event.target.id === 'teman-nama' ? '[data-act="temanAjak"]' : '.actions .btn:last-child').click();
       return;
     }
     if (event.key === 'Escape') {
@@ -3236,11 +3371,12 @@
     nama: 'Nickname 3 sampai 16 huruf atau angka, tanpa spasi.', sandi: 'Password paling sedikit 6 huruf atau angka.', dipakai: 'Nickname itu sudah dipakai. Coba yang lain.',
     salah: 'Nickname atau password salah.', kode: 'Nickname atau kode pemulihan salah.', batas: 'Terlalu banyak percobaan. Coba lagi nanti.', internet: 'Tidak ada internet. Coba lagi nanti.',
     sesi: 'Kamu sudah keluar dari akun ini. Masuk lagi, ya.', sibuk: 'Sedang menyimpan. Coba lagi sebentar.',
+    sendiri: 'Itu nicknamemu sendiri.', takada: 'Nickname itu tidak ditemukan.', penuhteman: `Temanmu sudah penuh. Paling banyak 20.`, bukanteman: 'Kalian belum berteman.',
     selesai: 'Pollingnya sudah berakhir.', saranPendek: 'Tulis dulu saranmu, ya.', saranBatas: 'Hari ini sudah 3 saran. Besok kirim lagi, ya.',
   };
   const pesanAkun = (gagal) => AKUN_PESAN[gagal] || 'Server akun sedang bermasalah. Coba lagi nanti.';
   function akunPesan(gagal) {
-    if (!sheet || !/^(akun|saran)/.test(sheet.kind)) { toast(pesanAkun(gagal)); return; }
+    if (!sheet || !/^(akun|saran|teman|kunjung)/.test(sheet.kind)) { toast(pesanAkun(gagal)); return; }
     sheet.pesan = pesanAkun(gagal);
     render();
   }
@@ -3503,6 +3639,7 @@
     nextParty();
     Play.setup($('game'));
     $('app').addEventListener('click', onClick);
+    bacaUndangan();
     $('sheet').addEventListener('input', onInput);
     document.addEventListener('keydown', onKey);
     document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); if (Akun.siapa() && (Akun.siapa().kotor || clock() - awanTerakhir > 60e3)) kirimAkun(); sleepAudio(); } else if (asleep || takenOver()) { asleep = true; location.reload(); } else { if (audio) wakeAudio(); comeBack(); lihatAkun(); } });
