@@ -215,6 +215,80 @@ test('seluncur: tanpa batas waktu, nyawa habis baru selesai, dan tempatnya berga
   assert.ok(s.over, 'selesai sesudah guling terakhir');
 });
 
+test('kandang: selalu ada jalan keluar, tidak pernah macet, dan kucingnya tidak hilang', () => {
+  const { HOME } = G;
+  const R = G.RULES.kandang;
+  const kinds = (s) => s.cages.map((c) => c.cats.map((x) => x.type));
+  const totals = { teliti: 0, asal: 0 };
+  for (let seed = 1; seed <= 25; seed++) {
+    for (const mode of ['teliti', 'asal']) {
+      const rng = E.makeRng(seed + 500);
+      let plan = null;
+      let room = -1;
+      const { s, seconds } = run('kandang', seed, (x, r, f) => {
+        if (room !== x.room) {
+          room = x.room;
+          plan = null;
+          assert.ok(R.solve(kinds(x)), 'kamar baru selalu bisa diselesaikan');
+        }
+        assert.equal(kinds(x).flat().length, HOME.rooms[x.room] * HOME.size);
+        assert.ok(x.cages.length <= 10 && x.cages.every((c) => c.cats.length <= HOME.size));
+        x.cages.forEach((c, i) => { const p = r.place(x, i); assert.ok(p.y - 70 >= 0 && p.y <= G.FIELD.h, 'kandang di dalam lapangan'); });
+        if (f % 20 || x.rest || x.ending) return;
+        if (mode === 'teliti') {
+          if (!plan || !plan.length) plan = R.solve(kinds(x)) || [];
+          const step = plan.shift();
+          r.choose(x, step[0]);
+          r.choose(x, step[1]);
+        } else r.choose(x, Math.floor(rng() * x.cages.length));
+      });
+      assert.ok(seconds < 1500, mode + ' ' + seconds);
+      if (mode === 'teliti') assert.deepEqual([s.lives, s.room], [HOME.lives, HOME.rooms.length - 1]);
+      totals[mode] += s.score / 25;
+    }
+  }
+  assert.equal(Math.round(totals.teliti), HOME.rooms.reduce((a, b) => a + b) + HOME.lives * HOME.bonus);
+  assert.ok(totals.asal < totals.teliti, JSON.stringify(totals));
+});
+
+test('kandang: tap ganda, tujuan salah, dan jalan buntu', () => {
+  const R = G.RULES.kandang;
+  const s = R.create({ types: TYPES, rng: E.makeRng(3) });
+  let n = 900;
+  const put = (...lists) => { s.cages = lists.map((l, i) => ({ id: 'u' + i, cats: l.map((type) => ({ id: n++, type, x: 0, y: 0 })), done: false, shut: 0, bonus: false })); s.picked = -1; s.news = []; };
+  const kinds = () => s.cages.map((c) => c.cats.map((x) => x.type).join());
+  put(['oren', 'kecap', 'kecap'], ['kecap', 'kecap'], ['oren', 'oren', 'oren'], []);
+  R.choose(s, 3);
+  assert.equal(s.picked, -1, 'kandang kosong tidak bisa dipilih');
+  R.choose(s, 0); R.choose(s, 0);
+  assert.equal(s.picked, -1, 'tap dua kali membatalkan');
+  R.choose(s, 0); R.choose(s, 2);
+  assert.equal(s.picked, 2, 'tujuan yang tidak cocok jadi pilihan baru, tanpa hukuman');
+  R.choose(s, 0); R.choose(s, 1);
+  assert.deepEqual(kinds(), ['oren', 'kecap,kecap,kecap,kecap', 'oren,oren,oren', ''], 'yang sejenis pindah bersama');
+  assert.ok(s.cages[1].done);
+  R.choose(s, 1);
+  assert.equal(s.picked, -1, 'kandang yang sudah tertutup tidak bisa dibuka');
+  R.choose(s, 0); R.choose(s, 2);
+  assert.ok(s.cages[2].done && s.rest > 0 && s.lives === 3);
+  // Buntu: tiap bantuan memakan satu nyawa; tanpa nyawa, permainan selesai sebelum kamar terakhir.
+  let helped = 0;
+  let lost = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const rng = E.makeRng(seed);
+    const x = R.create({ types: TYPES, rng });
+    if (seed % 2) x.lives = 0;
+    let news = [];
+    for (let i = 0; i < 90000 && !x.over; i++) { if (i % 20 === 0) R.choose(x, Math.floor(rng() * x.cages.length)); R.step(x, DT); news = news.concat(x.news.splice(0)); }
+    assert.ok(x.over);
+    const help = news.filter((w) => w === 'bantuan').length;
+    assert.equal(help, seed % 2 ? 0 : 3 - x.lives);
+    helped += help;
+    if (news.includes('penuh')) { lost++; assert.equal(x.lives, 0); }
+  }
+  assert.ok(helped > 5 && lost > 5, helped + ' ' + lost);
+});
+
 test('tutorial: contoh main tiap permainan berhasil mencetak nilai, jarinya tidak keluar lapangan', () => {
   Object.keys(G.RULES).forEach((id) => {
     const d = G.demo(id, { types: TYPES, rng: E.makeRng(4) });
@@ -264,5 +338,5 @@ test('hadiah: tiga permainan pertama tiap hari dibayar, rekor selalu tersimpan',
   assert.ok(Number.isSafeInteger(bad.games.best.lift));
   const old = E.toSave(s, 0);
   delete old.games;
-  assert.deepEqual(E.restore(old, 0).games.best, { menara: 0, ikan: 0, lift: 0, umpet: 0, cuci: 0, seluncur: 0 });
+  assert.deepEqual(E.restore(old, 0).games.best, { menara: 0, ikan: 0, lift: 0, umpet: 0, cuci: 0, seluncur: 0, kandang: 0 });
 });
