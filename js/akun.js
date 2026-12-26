@@ -65,8 +65,10 @@
       ajakan = Math.max(0, Math.floor(Number(r.ajakan)) || 0);
       ikan = (Array.isArray(r.ikan) ? r.ikan : []).filter((x) => Array.isArray(x) && NAMA.test(x[0]) && Number.isInteger(x[1])).map((x) => [String(x[0]), x[1]]);
     };
+    const angkaSaja = (x) => Object.fromEntries(Object.entries(x && typeof x === 'object' ? x : {}).filter((y) => Number.isInteger(y[1]) && y[1] > 0));
+    let temanSaat = -Infinity; // kapan daftarnya terakhir dimuat
     const rapiTeman = (daftar) => (Array.isArray(daftar) ? daftar : []).filter((x) => x && NAMA.test(x.nama) && ['y', 'k', 'm'].includes(x.status))
-      .map((x) => ({ nama: String(x.nama), status: x.status, level: Number(x.level) || 1, lantai: Number(x.lantai) || 1, rupa: x.rupa && typeof x.rupa === 'object' ? x.rupa : {}, dititipi: Boolean(x.dititipi) }))
+      .map((x) => ({ nama: String(x.nama), status: x.status, level: Number(x.level) || 1, lantai: Number(x.lantai) || 1, rupa: x.rupa && typeof x.rupa === 'object' ? x.rupa : {}, rekor: angkaSaja(x.rekor), dititipi: Boolean(x.dititipi) }))
       .sort((a, b) => a.nama.localeCompare(b.nama));
     const lupaTeman = () => { teman = null; ajakan = 0; ikan = []; };
     const titipan = (r) => { if (r.surat) suratku = rapi(r.surat); if (r.teman) kabarTeman(r.teman); };
@@ -160,11 +162,12 @@
       async tengok() { if (!ada) return; const r = await umum(); if (r) suratUmum = rapi(r); },
       surat: () => [...suratku, ...suratUmum].filter((x) => x.sampai > jam()).sort((a, b) => b.at - a.at),
       teman: () => teman,
+      temanBasi: () => !teman || jam() - temanSaat > 3 * 60e3,
       ajakan: () => ajakan,
       ikan: () => ikan,
       async muatTeman() {
         const r = await untukku({ aksi: 'teman' });
-        if (!r.gagal) { teman = rapiTeman(r.teman); kabarTeman(r); }
+        if (!r.gagal) { teman = rapiTeman(r.teman); temanSaat = jam(); kabarTeman(r); }
         return r;
       },
       /** aksi: temanAjak, temanLepas, temanKunjung, temanIkan. Daftar di layar langsung disesuaikan kalau berhasil. */

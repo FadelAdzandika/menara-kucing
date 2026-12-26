@@ -73,6 +73,25 @@ test('teman: ikan sekali sehari, dan hatinya masuk sekali', async () => {
   assert.deepEqual((await r('teman')).ikan, []);
 });
 
+test('teman: rekor minigame ikut tampil, juga dari akun yang terakhir menyimpan di versi lama', async () => {
+  const { aku, redis, token, p } = await siap('Mochi', 'Rara', 'Budi');
+  const [m, r] = [aku('Mochi'), aku('Rara')];
+  const best = { ikan: 58, menara: '7', lift: -3, cuci: 1e99, umpet: 0, '<b>': 5, __proto__: null };
+  await p('simpan', { token: token.Rara, rev: 1, data: JSON.stringify({ games: { best } }), versi: '12.0' });
+  await m('temanAjak', { nama: 'Rara' });
+  assert.equal((await m('teman')).teman[0].rekor, undefined, 'belum berteman, belum kelihatan');
+  await r('temanAjak', { nama: 'Mochi' });
+  const rekor = async () => (await m('teman')).teman[0].rekor;
+  assert.deepEqual(await rekor(), { ikan: 58, menara: 7, cuci: 1e6 });
+  const a = redis.isi.get('mm:akun:rara');
+  const ringkas = JSON.parse(a.ringkas);
+  delete ringkas.rekor;
+  a.ringkas = JSON.stringify(ringkas);
+  assert.equal((await rekor()).ikan, 58);
+  a.data = '{"games":{"best":5}}';
+  assert.deepEqual(await rekor(), {});
+});
+
 test('teman: batas jumlah, dan akun yang dihapus hilang dari daftar temannya', async () => {
   const nama = Array.from({ length: 22 }, (_, i) => 'kucing' + i);
   const { aku, token, p } = await siap('Mochi', ...nama);

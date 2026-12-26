@@ -580,13 +580,13 @@ button.kid { pointer-events: auto; }
 .g-points { display: grid; justify-items: end; }
 .g-best { font-size: 13px; font-weight: 700; }
 .g-end { z-index: 4; }
-.g-end .card { gap: 14px; padding: 24px 18px 18px; background: repeating-linear-gradient(90deg,var(--cover) 0 22px,#fff 22px 44px) top center / 100% 12px no-repeat, var(--kertas-dingin); }
+.g-end .card { grid-template-columns: minmax(0,1fr); gap: 14px; padding: 24px 18px 18px; background: repeating-linear-gradient(90deg,var(--cover) 0 22px,#fff 22px 44px) top center / 100% 12px no-repeat, var(--kertas-dingin); }
 .g-cheer { position: relative; isolation: isolate; width: 92px; height: 92px; }
 .g-cheer svg { width: 100%; height: 100%; }
 .g-cheer::before { content: ""; position: absolute; inset: 4px; background: var(--paper); border-radius: 50%; z-index: -1; }
 .g-end .record .g-cheer::before { inset: -12px; background: repeating-conic-gradient(#ffcf56 0deg 12deg,#fff0bf 12deg 24deg); }
 .g-end .record .g-cheer::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 10px; border-radius: 2px; transform: rotate(25deg); box-shadow: -72px 4px var(--sirup), -52px 50px var(--kunyit), 52px -54px var(--kunyit), 66px -18px var(--tosca-muda), 72px 3px var(--sirup), -70px 32px var(--tosca-muda); }
-.g-result { display: grid; gap: 8px; justify-items: center; text-wrap: balance; }
+.g-result { grid-template-columns: minmax(0,1fr); min-width: 0; max-width: 100%; display: grid; gap: 8px; justify-items: center; text-wrap: balance; }
 .g-end h2 { font: 400 22px/1.15 var(--display); }
 .g-end .total { font: 400 42px/1 var(--display); color: var(--sirup-tua); }
 .g-end .total small { font: 700 15px var(--isi); color: var(--tinta-lembut); }
@@ -600,7 +600,7 @@ button.kid { pointer-events: auto; }
   .g-score { font-size: 21px; }
   .g-hint { display: none; }
   .g-bar { height: 5px; }
-  .g-end .card { grid-template-columns: 20% 1fr 26%; align-items: center; max-width: 456px; gap: 8px; padding: 28px 12px 18px; }
+  .g-end .card { grid-template-columns: 20% minmax(0,1fr) 26%; align-items: center; max-width: 456px; gap: 8px; padding: 28px 12px 18px; }
   .g-cheer { width: 64px; height: 64px; }
   .g-end .record .g-cheer::after { display: none; }
   .g-result { font-size: 13px; }
@@ -1458,7 +1458,7 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .saran-hitung small { font-size: 13px; color: var(--tinta-lembut); font-variant-numeric: tabular-nums; }
 .akun-isian > textarea { display: block; width: 100%; min-height: 124px; padding: 10px 12px; border: 2px solid var(--tinta); border-radius: 11px; background: #fff; color: var(--tinta); font: inherit; font-weight: 600; font-size: 16px; line-height: 1.45; resize: none; user-select: text; -webkit-user-select: text; }
 .akun-isian:has(textarea) + .note { margin-top: 12px; }
-.teman-list { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.teman-list { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
 .teman { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 6px; border-radius: 14px; background: var(--kertas); box-shadow: inset 0 0 0 1.5px var(--garis); }
 .teman.ajakan { background: #fff7de; box-shadow: inset 0 0 0 1.5px #dda139; }
 .teman .who { flex: 1; min-width: 0; min-height: 48px; display: grid; grid-template-columns: auto minmax(0,1fr); align-content: center; column-gap: 8px; text-align: left; }
@@ -1469,6 +1469,36 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .teman .who small { align-self: start; font-size: 13px; color: var(--tinta-lembut); }
 .teman .btn, .tuan .btn, .ikan-datang .btn { flex: none; min-width: 0; min-height: 44px; padding: 4px 12px 8px; font-size: 14px; }
 .titip, .ikan-datang .btn { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.rekor-kartu { margin: 0 0 12px; background: #fff0c4; box-shadow: inset 0 0 0 1px #dda139; }
+.play-grid .rival { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 30px; max-width: calc(100% - 10px); margin: 6px 0 2px; padding: 2px 10px 2px 4px; border-radius: 99px; background: #fff; box-shadow: inset 0 0 0 1.5px #1d2b4426; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.rival > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rival .own { font-style: normal; }
+.play-grid .rival > b { flex: none; display: block; padding: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.rival .cat { flex: none; width: 26px; height: 26px; }
+.play-grid .rival.top { padding-inline: 8px 12px; background: #ffd35c; box-shadow: inset 0 0 0 1.5px var(--tinta); }
+.rival .ico { width: 20px; height: 20px; }
+.rekor-pilih { padding-top: 3px; display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+.rekor-pilih button { display: grid; place-items: center; min-height: 46px; border-radius: 11px; background: var(--cover); opacity: .75; }
+.rekor-pilih .gamecard { width: 38px; height: 38px; }
+.rekor-pilih [aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 3px var(--tinta); }
+.rekor-judul { margin: 14px 0 8px; font-size: 16px; }
+.papan .teman { min-height: 58px; padding-right: 14px; }
+.papan .aku { background: #fff0c4; box-shadow: inset 0 0 0 2px var(--tinta); }
+.papan .art { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
+.papan .art .cat { width: 42px; height: 42px; }
+.papan .urut { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font: 400 16px/1 var(--display); }
+.papan .juara1 { background: #ffca47; } .papan .juara2 { background: #d3dde3; } .papan .juara3 { background: #eeb488; }
+.papan .nama { flex: 1; min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.papan .nilai { flex: none; font-size: 13px; color: var(--tinta-lembut); }
+.papan .nilai b { font-size: 17px; color: var(--tinta); }
+.g-rival { max-width: 100%; overflow-wrap: anywhere; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; }
+.g-rival:not(.win) { padding: 4px 12px 4px 6px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--garis); text-align: left; }
+.g-rival > span { min-width: 0; }
+.papan .aku { scroll-margin-block: 10px; }
+.g-rival .cat { flex: none; width: 40px; height: 40px; }
+.g-rival .cat svg { width: 100%; height: 100%; }
+.g-rival .ico { flex: none; width: 24px; height: 24px; }
+.g-rival.win { padding: 7px 13px; border-radius: 12px; background: #ffe089; font-weight: 700; font-size: 15px; }
 .duo-cat { display: flex; justify-content: center; }
 .duo-cat .cat { flex: none; width: 104px; height: 104px; }
 .duo-cat .cat + .cat { margin-left: -30px; }
