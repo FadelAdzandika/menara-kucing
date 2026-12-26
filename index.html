@@ -1198,6 +1198,21 @@ div.issue { display: flex; align-items: center; gap: 10px; }
 .album-grid .art > :is(.ico,.cat,.pal,.sticker) { width: 60px; height: 60px; }
 .album-grid .sticker .cat { width: 45px; }
 .album-grid .bar { width: 90%; height: 7px; }
+.album-grid .chapter { justify-content: flex-start; }
+.album-grid .chapter b { flex: none; }
+.loot-line { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1px 4px; margin-top: auto; padding: 3px 9px; border-radius: 9px; background: #ffefbf; color: #6d4210; font-size: 13px; font-weight: 800; }
+.loot-line .ico { width: 15px; height: 15px; }
+.loot-line.done { flex-wrap: nowrap; padding-inline: 0; background: none; color: #125749; }
+.album-grid .chapter.ready { background: #fff0c4; border-color: #e5ab39; }
+.chapter.ready .loot-line { background: var(--sirup-tua); color: #fff; }
+.prize { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 12px; border: 2px dashed #e0b45c; border-radius: 13px; background: #fff7df; }
+.prize.ready { border-style: solid; background: #fff0c4; }
+.prize > .art { flex: none; width: 56px; height: 56px; display: grid; place-items: center; }
+.prize > .art > * { width: 56px; height: 56px; }
+.prize > div { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.prize small { font-size: 13px; font-weight: 700; color: #75462c; }
+.prize .gain { font-weight: 800; color: #125749; }
+.prize > .ico { width: 24px; height: 24px; color: #125749; }
 #sheet :is(.shut .napcard,.shut .mailcard,.shut .mini,.drama.shut,.sticker.shut) {
   background: #fff3da; border: 2px dashed #b47b4d; color: #75462c; opacity: 1;
 }

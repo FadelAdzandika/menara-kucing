@@ -2676,7 +2676,7 @@ test('baju: terbuka menurut level, dan yang belum terbuka dilepas', () => {
   E.adoptPet(s, 'Oyen', { baju: 'mahkota' });
   assert.equal(s.pet.look.baju, 'polos');
   assert.equal(E.petType(s.pet.look), 'milik-bulat-oranye-polos-merah');
-  const levels = E.PET_LOOK.baju.list.slice(1).filter((x) => !x[4]).map((x) => x[3]);
+  const levels = E.PET_LOOK.baju.list.slice(1).filter((x) => !x[4] && !x[5]).map((x) => x[3]);
   assert.deepEqual(levels, levels.slice().sort((a, b) => a - b));
   assert.ok(levels.every((n) => n > 1 && n <= E.LEVEL.max));
 });
@@ -2814,4 +2814,72 @@ test('simpanan lama dan rusak: teman dan bintang tetap aman', () => {
     E.patPet(b);
     assert.doesNotThrow(() => E.tick(b, 1, E.makeRng(1)));
   });
+});
+
+// ---------------------------------------------------------------- Hadiah album
+
+/** Mengisi satu album sampai penuh. */
+function fillAlbum(s, id) {
+  const all = (list, owned, make = () => 1) => list.forEach((x) => { owned[x.id] = make(x); });
+  ({
+    jenis: () => all(E.CATS, s.album),
+    pantai: () => { all(E.BRANCHES.pantai.cats, s.album); all(E.BRANCHES.pantai.finds, s.finds); },
+    gunung: () => { all(E.BRANCHES.gunung.cats, s.album); all(E.BRANCHES.gunung.finds, s.finds); },
+    mimpi: () => all(E.DREAMS, s.dreams), berdua: () => all(E.ANTICS, s.antics), rasi: () => all(E.RASI, s.rasi), cilik: () => all(E.ALL_CATS, s.kids),
+    langganan: () => { s.regulars = Array.from({ length: E.MAX_REGULARS }, (_, i) => ({ name: 'L' + i, type: 'oren', trait: 'ramah', visits: 3 })); },
+    misterius: () => all(E.SECRETS, s.secrets, () => E.SECRET.visits), stiker: () => all(E.STICKERS, s.stickers), pos: () => all(E.POSTCARDS, s.cards),
+    foto: () => all(E.MOMENTS, s.photos), drama: () => all(E.DRAMAS, s.dramas), tidur: () => all(E.NAPS, s.naps),
+  })[id]();
+}
+
+test('album: tiap album yang penuh berhadiah tepat sekali', () => {
+  Object.keys(E.ALBUMS).forEach((id) => {
+    const s = E.newState(0);
+    s.guide = null;
+    const before = E.albumPrize(s, id);
+    assert.deepEqual([before.have, before.ready, E.takeAlbum(s, id).ok], [0, false, false], id);
+    fillAlbum(s, id);
+    assert.ok(E.albumsReady(s).includes(id), id);
+    const { coins, hearts } = s;
+    const got = E.takeAlbum(s, id);
+    assert.ok(got.ok && got.coins > 0 && got.hearts > 0, id);
+    assert.deepEqual([s.coins, s.hearts], [coins + got.coins, hearts + got.hearts]);
+    assert.ok(!E.takeAlbum(s, id).ok && !E.albumsReady(s).includes(id));
+    assert.equal(E.restore(JSON.parse(JSON.stringify(E.toSave(s))), 0).albumGifts[id], 1, 'tidak bisa diambil lagi setelah dibuka ulang');
+  });
+  const s = E.newState(0);
+  ['tetangga', 'tamu', 'toString', undefined].forEach((id) => assert.ok(E.albumPrize(s, id) === null && !E.takeAlbum(s, id).ok));
+});
+
+test('album: baju hadiahnya hanya terbuka lewat album, dan bertahan di simpanan', () => {
+  const wears = E.PET_LOOK.baju.list.filter((x) => x[5]);
+  assert.equal(new Set(wears.map((x) => x[5])).size, wears.length);
+  wears.forEach(([id, , , , , album]) => {
+    const s = E.newState(0);
+    Object.assign(s, { guide: null, floors: 5, level: 30, hearts: 900 });
+    s.stamp.n = 700;
+    assert.ok(Object.hasOwn(E.ALBUMS, album) && !E.clothesOpen(s, id), id);
+    fillAlbum(s, album);
+    assert.ok(!E.clothesOpen(s, id), 'terbuka setelah diambil, bukan saat penuh');
+    assert.equal(E.takeAlbum(s, album).wear, id);
+    s.pet = { name: 'Oyen', look: E.petLook({ baju: id }), day: 0, pats: 0 };
+    assert.equal(E.restore(JSON.parse(JSON.stringify(E.toSave(s))), 0).pet.look.baju, id);
+    s.albumGifts = {};
+    assert.equal(E.restore(JSON.parse(JSON.stringify(E.toSave(s))), 0).pet.look.baju, 'polos');
+  });
+});
+
+test('album: hadiah tetap sekali walau isinya bertambah, dan simpanan lama atau rusak aman', () => {
+  const s = E.newState(0);
+  s.guide = null;
+  fillAlbum(s, 'langganan');
+  E.takeAlbum(s, 'langganan');
+  s.regulars.pop();
+  assert.ok(E.albumPrize(s, 'langganan').taken);
+  fillAlbum(s, 'langganan');
+  assert.ok(!E.takeAlbum(s, 'langganan').ok);
+  const old = JSON.parse(JSON.stringify(E.toSave(s)));
+  delete old.albumGifts;
+  assert.deepEqual(E.restore(old, 0).albumGifts, {});
+  [null, 5, 'x', [1], { ngawur: 1, foto: 0 }].forEach((bad) => assert.deepEqual(E.restore({ ...old, albumGifts: bad }, 0).albumGifts, {}));
 });
