@@ -2489,6 +2489,15 @@
     "Story": "Story",
     "Mendatar": "Landscape",
     "Main bareng kucingku!": "Come play with my cat!",
+    "Main Cuci Kucing.": "Play Cat Wash.",
+    "Main Kucing Sekandang.": "Play Cats of a Kind.",
+    "Main Kucing Seluncur.": "Play Sledding Cat.",
+    "Main Menara Kucing.": "Play Cat Tower.",
+    "Main Petak Umpet.": "Play Hide and Seek.",
+    "Main Pulang ke Kandang.": "Play Way Home.",
+    "Main Siapa yang Kentut?.": "Play Who Farted?.",
+    "Main Tangkap Ikan.": "Play Catch the Fish.",
+    "Main Trampolin Kucing.": "Play Cat Trampoline.",
   };
 
   const KEY = 'menara-meong-bahasa';
