@@ -48,6 +48,7 @@
     box.innerHTML = `<div class="g-head"><div class="g-title"><b>${options.title}</b><div class="g-say" aria-live="polite"></div></div><span class="g-lives" role="img"></span><span class="g-round" hidden></span><span class="g-points"><span class="g-score" aria-live="polite">0</span>${options.best() ? `<small class="g-best">Rekor ${options.best()}</small>` : ''}</span><button class="icon-btn" data-g="close" aria-label="Keluar dari permainan">${icon('tutup')}</button></div>
       <div class="g-bar"${['menara', 'seluncur', 'kandang'].includes(options.id) ? ' hidden' : ''}><i></i></div><div class="g-area"><div class="g-field" tabindex="0" role="application" aria-label="${HINT[options.id]}"><div class="g-back">${options.paint('scenery', options.id)}</div><div class="g-items"></div></div><div class="g-start"${ready ? ' hidden' : ''}>${ready ? '' : readyHTML(options)}</div><div class="g-end" hidden></div></div><p class="g-hint">${HINT[options.id]}</p>`;
     box.hidden = false;
+    box.parentElement.classList.add('playing');
     box.dataset.game = options.id;
     box.classList.toggle('waiting', !ready);
     now = { ...options, place: undefined, far: undefined, demo: null, done: false, waiting: !ready, rules, s: rules.create({ types: options.types, rider: options.rider, rng: Math.random }), nodes: new Map(), last: 0, scale: 1, keys: 0, keysY: 0, field: box.querySelector('.g-field'), items: box.querySelector('.g-items') };
@@ -62,6 +63,7 @@
     if (!now) return;
     cancelAnimationFrame(now.frame);
     now.box.hidden = true;
+    now.box.parentElement.classList.remove('playing');
     now.box.innerHTML = '';
     now = null;
   }
@@ -120,12 +122,18 @@
   /** Menyamakan isi lapangan dengan daftar benda. tag = elemen untuk benda yang bisa ditap. */
   function paintScene(scene, nodes, items, tag) {
     const seen = new Set();
+    const spare = nodes.spare || (nodes.spare = new Map()); // gambar yang sudah lewat dipakai lagi: menyusun SVG baru di tengah permainan bikin tersendat
     scene.forEach((it) => {
       seen.add(it.id);
       let node = nodes.get(it.id);
+      const key = it.art.join();
+      if (!node && it.tap === undefined) {
+        node = (spare.get(key + it.w) || []).pop();
+        if (node) { node.style.display = ''; items.appendChild(node); nodes.set(it.id, node); } // dipasang lagi di paling depan, seperti gambar baru
+      }
       if (!node) {
         node = document.createElement(it.tap === undefined ? 'div' : tag);
-        node.className = 'g-item ' + it.art[0] + (it.front ? ' g-front' : '');
+        node.className = 'g-item ' + it.art[0];
         node.style.width = it.w + 'px';
         node.style.marginLeft = -it.w / 2 + 'px';
         if (it.mid) node.style.transformOrigin = '50% 50%'; // berputar di tengah badannya, bukan di titik pijaknya
@@ -133,11 +141,19 @@
         items.appendChild(node);
         nodes.set(it.id, node);
       }
-      const key = it.art.join();
+      if (node.front !== Boolean(it.front)) { node.front = Boolean(it.front); node.classList.toggle('g-front', node.front); }
+      node.wide = it.w;
       if (node.painted !== key) { node.painted = key; try { node.innerHTML = now.paint(...it.art); } catch (e) { console.error(e); node.innerHTML = ''; } } // satu gambar gagal tidak menghentikan permainan
       node.style.transform = `translate(${it.x.toFixed(1)}px, ${it.y.toFixed(1)}px) translateY(-100%) rotate(${(it.r || 0).toFixed(1)}deg)${it.z ? ` scale(${it.z.toFixed(3)})` : ''}`;
     });
-    nodes.forEach((node, id) => { if (!seen.has(id)) { node.remove(); nodes.delete(id); } });
+    nodes.forEach((node, id) => { if (seen.has(id)) return;
+      nodes.delete(id);
+      const key = node.painted + node.wide;
+      const rest = spare.get(key) || spare.set(key, []).get(key);
+      if (node.dataset.pick !== undefined || rest.length >= 8) { node.remove(); return; }
+      node.style.display = 'none';
+      rest.push(node);
+    });
   }
 
   /** Latar baru memudar di atas yang lama saat tempatnya berganti. */
