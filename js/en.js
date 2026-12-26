@@ -744,7 +744,6 @@
     "Baju baru untuk kucingmu:": "New outfit for your cat:",
     "Pakaikan": "Put it on",
     "Halaman {} dari {}": "Page {} of {}",
-    "Versi {}": "Version {}",
     "Main sekarang": "Play now",
     "Cap hari ke-{}": "Stamp day {}",
     "Hari {}{}": "Day {}{}",
@@ -865,7 +864,6 @@
     "Pindah hotel": "Switch hotel",
     "Hotel yang ditinggal berhenti sebentar. Kucingnya aman, dan celengannya terus terisi.": "The hotel you leave pauses for a while. Its cats are safe, and its piggy bank keeps filling.",
     "Cabang dibayar sekali, lalu milikmu selamanya.": "Pay for a branch once and it's yours forever.",
-    "Hias kamar": "Decorate room",
     "Pilih kamar yang mau dihias.": "Pick a room to decorate.",
     "{} dari {} hiasan": "{} of {} decorations",
     "{} dari {}. Hadiah {} koin.": "{} of {}. Reward {} coins.",
@@ -2090,6 +2088,17 @@
     "Tiap album yang penuh sekarang ada hadiahnya, dan enam di antaranya baju baru untuk Kucingku. Hadiahnya tertulis di kartu albumnya.": "Every full album now has a reward, and six of them are new outfits for My Cat. The reward is shown on the album card.",
     "Kurang {} lagi": "{} more to go",
     "Hadiah:": "Reward:",
+    "Tap satu kandang, lalu tap yang ada panahnya": "Tap a crate, then tap one with an arrow",
+    "Kucing di ujung hanya mau ke teman sejenis atau kandang kosong": "The cat at the edge only joins its own kind or an empty crate",
+    "Ujungnya beda kucing!": "Different cat there!",
+    "Kandangnya penuh!": "That crate is full!",
+    "Belum bisa pindah!": "It can't move yet!",
+    "Supaya hotelmu tidak hilang": "So your hotel never gets lost",
+    "Akunmu": "Your account",
+    "Lihat yang baru": "See what's new",
+    "Lainnya": "More",
+    "Versi {}": "Version {}",
+    "Hias kamar": "Room decor",
   };
 
   const KEY = 'menara-meong-bahasa';
