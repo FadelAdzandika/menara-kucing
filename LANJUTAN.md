@@ -50,6 +50,7 @@ Diperbarui 23 Desember 2026.
      - Kalau versi teratas di `kabar.js` tidak berubah, pembaruan terpasang diam-diam tanpa kartu
    - Taman atap pernah dibuat lalu dibatalkan atas permintaan pemilik; jangan ditambahkan lagi tanpa diminta
    - Selesai: komik hotel (`COMICS`, `readComic` di engine; gambar dan teks di `js/komik.js`, layarnya `SHEETS.komik` dan `SHEETS.bab`). Tiap bab empat panel; bab baru cukup ditambah di `COMICS`, `NASKAH`, dan CSS `.km-<bab>`. N adalah Nenek, jati dirinya baru dibuka di bab terakhir
+   - Selesai: komik bergerak (tanpa nomor versi baru). Bagian gambar yang bergerak dibungkus `K.a('<nama>', gambar, selisih, '--o:titik putar')` di `js/komik.js`; gerakannya `.kg-<nama>` di `index.html`, mati kalau HP memilih kurangi gerakan. Kucing yang memegang barang pakai `K.tenang` supaya tangannya tidak lepas. Panel muncul bergantian (`--mulai`), tap di komik menampilkan semuanya, sampul di daftar bab diam (`K.mati`).
    - Selesai: minigame Mesin Capit (`CLAW`, `capit` di games.js; gambarnya `js/capit.js`). Lapangannya mengikuti layar lewat `size`. Bonekanya (`DOLLS`) dicatat di `s.dolls` dan punya album `boneka`
    - Selesai: kucing teman mampir (`visitor` di ui.js, `greetVisitor` di engine, aksi `temanTos`). `mm:tos:<penerima>` berisi hari terakhir tiap penyapa, dan isian `*` hari terakhir pemilik akun menyapa
    - Menu dibagi kelompok (`menuGroups` di ui.js): fitur baru cukup satu `tile(...)` di kelompoknya, dan kelompok kosong tidak tampil

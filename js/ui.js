@@ -963,7 +963,7 @@
       const panel = (i, cls) => `<div class="${cls}">${art('art', 'komik', `${id}-${i + 1}`)}${lines[i].map((x, n) => (n % 2 ? '' : `<div class="${x}">${lines[i][n + 1]}</div>`)).join('')}</div>`;
       const next = nextComic(id);
       const last = E.COMICS[E.COMICS.length - 1].id === id;
-      return [`<small>${COMIC_PLACE[c.place]} • Bab ${id.slice(-1)}</small>${c.name}`, `<div class="komik km-${id}"><div class="k-comic">${panel(0, 'k-frame')}<div class="k-pair">${panel(1, 'k-panel')}${panel(2, 'k-panel')}</div>${panel(3, 'k-frame')}</div>
+      return [`<small>${COMIC_PLACE[c.place]} • Bab ${id.slice(-1)}</small>${c.name}`, `<div class="komik km-${id}" data-key="bab${id}"><div class="k-comic">${panel(0, 'k-frame')}<div class="k-pair">${panel(1, 'k-panel')}${panel(2, 'k-panel')}</div>${panel(3, 'k-frame')}</div>
         <div class="k-foot"><button class="k-list" data-act="sheet" data-id="komik">${icon('kiri')}Daftar</button>${sheet.gain ? `<span class="gain">${icon('heart')} +${sheet.gain}</span>` : ''}<button class="btn" data-act="${next ? 'bab' : 'sheet'}" data-id="${next || 'komik'}">${next ? 'Lanjut' : last ? 'Tamat' : 'Selesai'}</button></div></div>`];
     },
 
@@ -2133,6 +2133,13 @@
     nextParty();
   }
 
+  const COMIC_PACE = { panel: 1400, bang: 900 }; // sama dengan --mulai dan jeda tulisan bunyi di index.html
+  /** Bunyi komik, tepat saat tulisannya muncul. Batal kalau babnya ditutup, diganti, atau langsung ditampilkan semua. */
+  function comicSound(mine) {
+    const [at, name, wait = COMIC_PACE.bang] = Komik.BUNYI[mine.id] || [];
+    if (!at || calmMotion.matches) return;
+    setTimeout(() => { if (sheet === mine && !$('sheet').classList.contains('langsung')) play(name); }, (at - 1) * COMIC_PACE.panel + wait);
+  }
   function openSheet(kind, id) {
     const wasOpen = Boolean(sheet);
     if (!wasOpen) sheetOpener = document.activeElement;
@@ -2151,6 +2158,8 @@
     // Lembar dari tab tetap menyisakan tab; lembar lain menutup sampai bawah.
     $('sheet').classList.toggle('over', !isTabSheet());
     $('sheet').classList.toggle('baca', kind === 'bab');
+    $('sheet').classList.remove('langsung');
+    if (kind === 'bab') comicSound(sheet);
     if (kind === 'pamer') drawShare();
     if ((kind === 'mini' || kind === 'rekor') && Akun.siapa() && Akun.temanBasi()) isiLembar(() => Akun.muatTeman(), () => {});
     if (kind === 'teman' && Akun.siapa()) isiLembar(() => Akun.muatTeman(), () => {});
@@ -2621,6 +2630,9 @@
   let band = null; // pemutar musik
   const TUNES = { // [frekuensi, mulai, lama]
     cilik: [[880, 0, 0.06], [1175, 0.08, 0.08], [1397, 0.18, 0.1]], meong: [[698, 0, 0.1], [1047, 0.08, 0.16], [784, 0.24, 0.2]],
+    klik: [[1200, 0, 0.03], [700, 0.05, 0.05]], tok: [[220, 0, 0.07], [330, 0, 0.04], [220, 0.22, 0.07], [330, 0.22, 0.04]], byur: [[300, 0, 0.12], [420, 0.08, 0.14], [260, 0.18, 0.28]],
+    bruk: [[110, 0, 0.22], [160, 0.03, 0.12], [90, 0.12, 0.3]], blup: [[330, 0, 0.07], [520, 0.09, 0.1]],
+    kring: [[1568, 0, 0.5], [2093, 0.01, 0.6], [1568, 0.16, 0.5], [2093, 0.17, 0.7]],
     tap: [[520, 0, 0.05]], care: [[660, 0, 0.07], [880, 0.07, 0.09]], coin: [[988, 0, 0.06], [1319, 0.06, 0.14]],
     buy: [[523, 0, 0.08], [659, 0.08, 0.08], [784, 0.16, 0.16]], no: [[196, 0, 0.12]],
     alert: [[740, 0, 0.1], [587, 0.12, 0.1], [740, 0.24, 0.14]], build: [[392, 0, 0.1], [523, 0.1, 0.1], [659, 0.2, 0.1], [1047, 0.3, 0.25]],
@@ -3785,6 +3797,8 @@
     nextParty();
     Play.setup($('game'));
     $('app').addEventListener('click', onClick);
+    // Tap di gambar komik: semua panel langsung tampil.
+    $('sheet').addEventListener('click', (e) => { if (e.target.closest('.k-comic')) $('sheet').classList.add('langsung'); });
     bacaUndangan();
     $('sheet').addEventListener('input', onInput);
     document.addEventListener('keydown', onKey);

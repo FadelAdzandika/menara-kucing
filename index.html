@@ -1518,6 +1518,106 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .komik-kartu.ready { background: #ffe089; }
 .komik-kartu.ready small { color: var(--sirup-tua) !important; font-weight: 800; }
 .komik-kartu:active { transform: translateY(2px); box-shadow: 0 2px var(--tinta); }
+/* Komik bergerak: panel muncul bergantian, balonnya menyusul, lalu bagian .kg di gambarnya bergerak terus. */
+.k-comic { --mulai: 0s; cursor: pointer; }
+.k-pair > .k-panel, .k-pair::before { --mulai: 1.4s; }
+.k-pair > .k-panel + .k-panel, .k-pair::after { --mulai: 2.8s; }
+.k-pair + .k-frame { --mulai: 4.2s; }
+#sheet.langsung :is(.k-frame, .k-panel), #sheet.langsung .k-pair::before, #sheet.langsung .k-pair::after { --mulai: -9s; }
+.kg { transform-box: fill-box; }
+@media (prefers-reduced-motion: no-preference) {
+  .k-comic :is(.k-frame, .k-panel), .k-pair::before, .k-pair::after { animation: k-masuk .45s ease-out var(--mulai) backwards; }
+  .k-comic :is(.k-say, .k-note, .k-letter, .k-bang) { animation: k-muncul .35s cubic-bezier(.3,1.5,.5,1) calc(var(--mulai) + var(--susul, .5s)) backwards; }
+  .k-comic .art ~ div + div { --susul: .9s; }
+  .k-comic .art ~ div + div + div { --susul: 1.4s; }
+  .komik .kg-kelip { transform-origin: center; animation: kg-kelip 1.8s ease-in-out var(--d, 0s) infinite alternate; }
+  .komik .kg-hujan { animation: kg-hujan .8s linear var(--d, 0s) infinite; }
+  .komik .kg-lampu { animation: kg-lampu 5s linear infinite; }
+  .komik .kg-ayun { transform-origin: 85% 0; animation: kg-ayun 1.5s ease-in-out infinite alternate; }
+  .komik .kg-gantung { transform-origin: 50% 0; animation: kg-gantung 1.9s ease-in-out infinite alternate; }
+  .komik .kg-tetes { animation: kg-tetes 1.6s ease-in var(--d, 0s) infinite; }
+  .komik :is(.kg-putar, .kg-daun, .kg-tekan, .kg-palu, .kg-hantam, .kg-sorot, .kg-toleh, .kg-kibar) { transform-box: view-box; transform-origin: var(--o, 0 0); }
+  .komik .kg-putar { animation: kg-putar 40s linear infinite; }
+  .komik .kg-salju { animation: kg-jatuh var(--t) linear infinite; }
+  .komik .kg-serbuk { animation: kg-serbuk 3.2s linear var(--d, 0s) infinite; }
+  .komik .kg-sinar { animation: kg-sinar 1.4s ease-in-out var(--d, 0s) infinite alternate; }
+  .komik .kg-sorot { animation: kg-sorot 2.2s ease-in-out infinite alternate; }
+  .komik .kg-awan { animation: kg-awan 9s ease-in-out infinite alternate; }
+  .komik .kg-ombak { animation: kg-ombak 2.4s ease-in-out infinite alternate; }
+  .komik .kg-daun { animation: kg-gantung 2.6s ease-in-out infinite alternate; }
+  .komik .kg-cipak { transform-origin: 50% 100%; animation: kg-cipak 1.5s ease-out var(--d, 0s) infinite; }
+  .komik .kg-apung { transform-origin: center; animation: kg-apung 1.7s ease-in-out var(--d, 0s) infinite alternate; }
+  .komik .kg-gelembung { animation: kg-gelembung 2.4s ease-in var(--d, 0s) infinite; }
+  .komik .kg-uap { transform-origin: 50% 100%; animation: kg-uap 2.2s ease-in-out var(--d, 0s) infinite; }
+  .komik .kg-api { transform-origin: 50% 100%; animation: kg-api .55s ease-in-out var(--d, 0s) infinite alternate; }
+  .komik .kg-kibar { animation: kg-kibar .8s ease-in-out infinite alternate; }
+  .komik .kg-jejak { animation: kg-jejak 5s linear var(--d, 0s) infinite; }
+  .komik .kg-kedip { transform-origin: center; animation: blink 4.3s var(--d, 0s) infinite; }
+  .komik .kg-timbang { transform-origin: center; animation: kg-timbang 2s ease-in-out infinite alternate; }
+  .komik .kg-detak { transform-origin: center; animation: kg-detak .9s ease-in-out infinite alternate; }
+  .komik .kg-toleh { animation: kg-toleh 2.2s ease-in-out infinite alternate; }
+  .komik .kg-arah { animation: kg-arah .8s ease-in-out infinite alternate; }
+  .komik .kg-goyah { transform-origin: 20% 30%; animation: kg-goyah 1.1s ease-in-out infinite alternate; }
+  .komik .kg-guncang { transform-origin: center; animation: kg-guncang .5s linear infinite; }
+  .komik .kg-gemas { transform-origin: 50% 100%; animation: kg-gemas .28s ease-in-out infinite alternate; }
+  .komik .kg-gigil { animation: kg-gigil .16s linear infinite alternate; }
+  .komik .kg-sedu { transform-origin: 50% 100%; animation: kg-sedu .7s ease-in-out infinite alternate; }
+  .komik .kg-laju { animation: kg-laju .8s linear var(--d, 0s) infinite; }
+  .komik .kg-kejut { transform-origin: center; animation: kg-kejut 1.6s ease-in-out infinite; }
+  .komik .kg-hentak { animation: kg-hentak 3.6s linear calc(var(--mulai) + .4s) infinite both; }
+  .komik .kg-palu { animation: kg-palu 1.1s ease-in infinite; }
+  .komik .kg-hantam { animation: kg-hantam 1.1s linear infinite; }
+  .komik .kg-tenang :is(.art-head, .art-whole) { animation: none !important; }
+  .komik .kg-kunci { transform-origin: 20% 50%; animation: kg-kunci 1.4s ease-in-out infinite alternate; }
+  .komik .kg-angkat { animation: kg-angkat 2.6s ease-in-out infinite alternate; }
+  .komik :is(.kg-bel, .kg-tombol, .kg-tekan, .kg-dering) { animation: 3.6s linear calc(var(--mulai) + .8s) infinite both; }
+  .komik .kg-bel { transform-origin: 50% 100%; animation-name: kg-bel; }
+  .komik .kg-tombol { animation-name: kg-tombol; }
+  .komik .kg-tekan { animation-name: kg-tekan; }
+  .komik .kg-dering { transform-origin: 100% 60%; animation-name: kg-dering; }
+}
+@keyframes k-masuk { from { opacity: 0; translate: 0 14px; } }
+@keyframes k-muncul { from { opacity: 0; scale: .5; } }
+@keyframes kg-kelip { from { transform: scale(.45) rotate(-12deg); opacity: .5; } to { transform: scale(1.1); } }
+@keyframes kg-hujan { to { transform: translate(var(--x), var(--y)); } }
+@keyframes kg-lampu { 0%, 58%, 66%, 74%, 100% { opacity: 1; } 61%, 70% { opacity: .25; } }
+@keyframes kg-ayun { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
+@keyframes kg-gantung { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes kg-tetes { 0% { transform: translateY(-5px); opacity: 0; } 25%, 60% { transform: none; opacity: 1; } 100% { transform: translateY(24px); opacity: 0; } }
+@keyframes kg-putar { to { transform: rotate(360deg); } }
+@keyframes kg-kunci { from { transform: rotate(-3deg); } to { transform: rotate(3deg) scale(1.05); } }
+@keyframes kg-angkat { from { transform: translateY(7px) rotate(2deg); } to { transform: translateY(-4px) rotate(-2deg); } }
+@keyframes kg-bel { 0%, 24%, 100% { transform: none; } 3%, 9%, 15% { transform: rotate(-7deg); } 6%, 12%, 18% { transform: rotate(7deg); } 21% { transform: rotate(-3deg); } }
+@keyframes kg-tombol { 0%, 8%, 100% { transform: none; } 3% { transform: translateY(6px); } }
+@keyframes kg-tekan { 0%, 16%, 100% { transform: rotate(5deg); } 3%, 8% { transform: none; } }
+@keyframes kg-jatuh { to { transform: translateY(var(--y)); } }
+@keyframes kg-serbuk { from { transform: translate(8px, -14px); opacity: 0; } 25%, 75% { opacity: 1; } to { transform: translate(-10px, 16px); opacity: 0; } }
+@keyframes kg-sinar { from { opacity: .45; } to { opacity: 1; } }
+@keyframes kg-sorot { from { opacity: .55; transform: rotate(-1.5deg); } to { opacity: 1; transform: rotate(1.5deg); } }
+@keyframes kg-awan { from { transform: translateX(-9px); } to { transform: translateX(11px); } }
+@keyframes kg-ombak { from { transform: translateX(-5px); opacity: .6; } to { transform: translateX(6px); } }
+@keyframes kg-cipak { from { transform: translateY(12px) scale(.8); opacity: 0; } 35% { opacity: 1; } to { transform: translateY(-14px) scale(1.06); opacity: 0; } }
+@keyframes kg-apung { from { transform: translateY(3px) rotate(-3deg); } to { transform: translateY(-3px) rotate(3deg); } }
+@keyframes kg-gelembung { from { transform: translateY(12px) scale(.5); opacity: 0; } 30%, 75% { opacity: 1; } to { transform: translateY(-16px) scale(1.15); opacity: 0; } }
+@keyframes kg-uap { from { transform: translateY(6px) scaleY(.7); opacity: 0; } 40% { opacity: 1; } to { transform: translateY(-9px) scaleY(1.15); opacity: 0; } }
+@keyframes kg-api { from { transform: scale(1.03, .93); } to { transform: scale(.96, 1.06); } }
+@keyframes kg-kibar { from { transform: rotate(5deg) scaleX(1.02); } to { transform: rotate(-7deg) scaleX(.94); } }
+@keyframes kg-jejak { 0% { opacity: 0; } 6%, 84% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@keyframes kg-timbang { from { transform: translateY(1.5px) rotate(-1.2deg); } to { transform: translateY(-1.5px) rotate(1.2deg); } }
+@keyframes kg-detak { from { transform: scale(.96); } to { transform: scale(1.06); } }
+@keyframes kg-toleh { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+@keyframes kg-arah { from { transform: translateX(-2px); } to { transform: translateX(5px); } }
+@keyframes kg-goyah { from { transform: rotate(-2.5deg); } to { transform: rotate(3deg); } }
+@keyframes kg-guncang { 0%, 100% { transform: none; } 25% { transform: translate(-2px, -3px) rotate(-1.5deg); } 60% { transform: translate(2px, 2px) rotate(1.5deg); } }
+@keyframes kg-gemas { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg) translateY(-1px); } }
+@keyframes kg-gigil { from { transform: translateX(-.7px); } to { transform: translateX(.7px); } }
+@keyframes kg-sedu { from { transform: none; } to { transform: scale(1.015, .97); } }
+@keyframes kg-laju { from { transform: translate(34px, 6px); opacity: 0; } 40% { opacity: 1; } to { transform: translate(-34px, -6px); opacity: 0; } }
+@keyframes kg-kejut { 0%, 60%, 100% { transform: scale(.8); opacity: .25; } 15%, 40% { transform: scale(1.08); opacity: 1; } }
+@keyframes kg-hentak { 0%, 14%, 100% { transform: none; } 2%, 8% { transform: translate(-2px, 1.5px); } 5%, 11% { transform: translate(2px, -1px); } }
+@keyframes kg-palu { 0%, 100% { transform: none; } 45%, 65% { transform: rotate(-24deg); } }
+@keyframes kg-hantam { 0%, 18% { opacity: 1; } 32%, 92% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes kg-dering { 0%, 26%, 100% { opacity: 0; transform: scale(.7); } 4%, 20% { opacity: 1; transform: none; } 12% { transform: scale(1.12); } }
 /* Menu: kelompok berjudul, petak seragam. Kelompok baru cukup memakai .petak. */
 .menu-part > h3 { margin: 12px 0 6px; font-size: 15px; line-height: 1.2; }
 .menu-part button { min-width: 0; line-height: 1.2; border-radius: 14px; }
@@ -1622,7 +1722,8 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .komik.km-gunung1 .k-comic>.k-frame:first-child .art{clip-path:inherit}
 .komik.km-gunung1 .k-pair{margin-top:-20px;clip-path:polygon(0 0,100% 20px,100% 100%,0 100%)}
 .komik.km-gunung1 .k-pair .art{top:3px}
-.komik.km-gunung1 .k-pair:after{content:"";position:absolute;inset:0;clip-path:polygon(0 0,100% 20px,100% 23px,0 3px);background:var(--tinta)}
+.komik.km-gunung1 .k-pair:before,.komik.km-gunung1 .k-pair:after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;clip-path:polygon(0 0,51% 10.2px,51% 13.2px,0 3px);background:var(--tinta)}
+.komik.km-gunung1 .k-pair:after{clip-path:polygon(51% 10.2px,100% 20px,100% 23px,51% 13.2px)}
 .komik.km-gunung1 .k-g3{top:10%}
 :is(.km-kota1,.km-pantai1,.km-gunung1) .k-g3{top:4%;right:4%;width:84%;--tip:17%;--lean:-16deg}
 .komik.km-pantai1 .k-comic{grid-template-rows:30fr 39fr 30fr}
