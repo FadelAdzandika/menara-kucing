@@ -579,6 +579,7 @@
    * Tambahkan di atas dan naikkan NEWS di engine.js. Pemain yang melewatkan satu versi melihat semua yang belum dikenalnya.
    */
   const WHATS_NEW = [
+    [7, 'akun', () => catSVG('oren', { mood: 'happy' }) + badge('heart'), 'Akun', () => 'Simpan hotelmu dengan nickname dan password, lalu buka di HP lain. Tanpa email. Buat di Pengaturan. Tanpa akun pun tetap bisa main.'],
     [6, 'kandang', () => art('cover', 'gamecard', 'kandang'), 'Minigame Kucing Sekandang', () => 'Kumpulkan empat kucing yang sama dalam satu kandang. Tap satu kandang, lalu tap tujuannya. Tidak ada batas waktu, jadi santai saja.'],
     [5, 'inggris', () => catSVG('turis', { mood: 'happy' }), 'Bahasa Inggris', () => 'Game ini sekarang bisa dimainkan dalam bahasa Inggris. Ganti bahasanya kapan saja di Pengaturan, atau di bagian bawah Menu.'],
     [4, 'seluncur', () => art('cover', 'gamecard', 'seluncur'), 'Minigame Kucing Seluncur', () => 'Meluncur di salju naik kardus. Geser ke kiri dan kanan untuk mengambil ikan. Kalau kamu punya Kucingku, dia yang meluncur.'],
@@ -602,7 +603,10 @@
   const CARDS = {
     sambut: () => cardHTML('sambut', catSVG('oren', { mood: 'happy' }), 'Selamat datang, Bos!',
       `<p>Kamu pemilik hotel kucing. Terima tamu, rawat mereka, lalu bangun menara sampai ${E.MAX_FLOORS} lantai.</p>`,
-      '<button class="btn" data-act="guideNext">Mulai panduan</button><button class="link" data-act="skipGuide">Lewati</button>' + langLink()),
+      '<button class="btn" data-act="guideNext">Mulai panduan</button><button class="link" data-act="skipGuide">Lewati</button>' + (Akun.ada && !Akun.siapa() ? '<button class="link" data-act="akun" data-id="masuk">Sudah punya akun? Masuk</button>' : '') + langLink()),
+    ajak: () => cardHTML('ajak', catSVG('oren', { mood: 'happy' }) + badge('heart'), 'Simpan hotelmu, yuk!',
+      '<p>Sekarang hotelmu cuma ada di perangkat ini. Buat akun supaya tidak hilang dan bisa dibuka di HP lain. Cukup nickname dan password.</p>',
+      '<button class="btn" data-act="akun" data-id="daftar">Buat akun</button><button class="btn plain" data-act="closeParty">Nanti saja</button><button class="link" data-act="akun" data-id="masuk">Sudah punya akun? Masuk</button>'),
     tutup: () => cardHTML('tutup', catSVG('oren', { mood: 'happy' }), 'Kamu sudah bisa!',
       `<ol class="loop">${LOOP.map(([ic, name, text]) => `<li>${icon(ic)}<b>${name}</b><span>${text}</span></li>`).join('')}</ol>
       <p><b>Tujuan berikutnya:</b> ${nextAim()}.</p><p>Bingung? Tap tanda <b>?</b> di kanan atas.</p>`,
@@ -893,7 +897,7 @@
         + branchCard()
         + quickRow()
         + `<section class="menu-part finds" data-key="finds"><h3>Koleksi</h3><div class="find-row">${finds.join('')}</div></section>`
-        + `<button class="link ver-link" data-key="versi" data-act="sheet" data-id="versi" data-arg="lain">Versi ${Kabar[0].versi}, lihat yang berubah</button>` + langLink()];
+        + `<button class="link ver-link" data-key="versi" data-act="sheet" data-id="versi" data-arg="lain">Versi ${Kabar[0].versi}, lihat yang berubah</button>` + (Akun.ada ? `<button class="link" data-key="akun" data-act="akun">${Akun.siapa() ? `Akun <span class="own">${Akun.siapa().nama}</span>` : 'Simpan hotel ke akun'}</button>` : '') + langLink()];
     },
 
     /** Semua minigame. Permainan baru cukup ditambah di GAMES (engine), halamannya memanjang sendiri. */
@@ -1014,7 +1018,7 @@
         <div class="row"><div class="body"><b>Efek suara</b><span>${state.mute ? 'Sedang mati' : 'Sedang menyala'}</span></div><button class="btn plain" data-act="mute">${state.mute ? 'Nyalakan efek' : 'Matikan efek'}</button></div>
         <div class="row"><div class="body"><b>Tips saat main</b><span>${state.tips ? 'Kartu singkat saat ada hal baru' : 'Sedang mati'}</span></div><button class="btn plain" data-act="tips">${state.tips ? 'Matikan tips' : 'Nyalakan tips'}</button></div>
         <div class="row"><div class="body"><b>Panduan awal</b><span>Mulai dari nol, semua tips juga muncul lagi. Hotelmu tetap aman.</span></div><button class="btn plain" data-act="replay">Ulangi panduan</button></div>
-        <h3>Simpanan</h3><div class="row"><div class="body"><b>${saveOk ? 'Tersimpan otomatis' : 'Tidak bisa menyimpan'}</b><span>${saveOk ? 'Di browser perangkat ini' : 'Browser memblokir penyimpanan. Salin kodenya sebelum keluar.'}</span></div><button class="btn plain" data-act="sheet" data-id="pindah">Pindahkan</button></div>${offlineRow()}<div class="row"><div class="body"><b>Versi ${Kabar[0].versi}</b><span>${Kabar[0].nama}</span></div><button class="btn plain" data-act="sheet" data-id="versi">Riwayat versi</button></div>
+        <h3>Simpanan</h3>${akunRow()}<div class="row"><div class="body"><b>${saveOk ? 'Tersimpan otomatis' : 'Tidak bisa menyimpan'}</b><span>${saveOk ? 'Di browser perangkat ini' : 'Browser memblokir penyimpanan. Salin kodenya sebelum keluar.'}</span></div><button class="btn plain" data-act="sheet" data-id="pindah">Pindahkan</button></div>${offlineRow()}<div class="row"><div class="body"><b>Versi ${Kabar[0].versi}</b><span>${Kabar[0].nama}</span></div><button class="btn plain" data-act="sheet" data-id="versi">Riwayat versi</button></div>
         <div class="actions"><button class="btn plain" data-act="sheet" data-id="reset">Mulai dari awal</button></div>`];
     },
 
@@ -1022,6 +1026,40 @@
     versi(from) {
       const list = Kabar.map((k, i) => `<li data-key="v${k.versi}"><div class="ver-head"><b>Versi ${k.versi}</b>${i ? '' : '<span class="prize">Terpasang</span>'}<small>${k.tanggal}</small></div><h3>${k.nama}<span class="kind ${k.jenis}">${k.jenis === 'besar' ? 'Update besar' : 'Perbaikan'}</span></h3>${freshList(k.isi)}</li>`);
       return ['Riwayat versi', `<div class="actions"><button class="btn" data-act="news">Lihat perkenalan versi ini</button></div><ol class="versions">${list.join('')}</ol>`, from === 'lain' ? TO_MENU : { act: 'sheet', id: 'menu', label: 'Kembali ke Pengaturan' }];
+    },
+
+    /** id: daftar, masuk, atau pulih. Kalau sudah masuk, isinya keterangan akun. */
+    akun(id) {
+      const isi = Akun.siapa();
+      const pesan = `<p class="akun-pesan" role="alert">${sheet.pesan || ''}</p>`;
+      const tombol = (act, arg, label) => `<button class="btn${sheet.sibuk ? ' off' : ''}" data-act="${act}" data-id="${arg}">${sheet.sibuk ? 'Sebentar...' : label}</button>`;
+      const balik = { act: 'sheet', id: 'menu', label: 'Kembali ke Pengaturan' };
+      if (isi && id === 'hapus') return ['Hapus akun?', `<p>Hotel yang tersimpan di akun <b class="own">${isi.nama}</b> akan dihapus dan tidak bisa dikembalikan. Hotel di perangkat ini tetap ada.</p>${sandiRow('Password', 'current-password')}${pesan}<div class="actions"><button class="btn plain" data-act="akun">Tidak jadi</button>${tombol('akunHapus', '', 'Hapus akun')}</div>`, { act: 'akun', id: '', label: 'Kembali ke Akun' }];
+      if (isi) {
+        return ['Akun', `<div class="akun-siapa">${catSVG(state.pet ? E.petType(state.pet.look) : 'oren', { mood: 'happy', still: true })}<div><b class="own">${isi.nama}</b><span>${Akun.pilihan() ? 'Menunggu kamu memilih hotel' : isi.at ? `Terakhir tersimpan ${sejak(isi.at)}` : 'Belum tersimpan'}</span></div></div>
+          <p>Hotelmu tersimpan otomatis ke akun ini. Di perangkat lain, masuk dengan nickname dan password yang sama.</p>${pesan}
+          <div class="actions"><button class="btn plain" data-act="akunKeluar">Keluar</button>${tombol('akunSimpan', '', 'Simpan sekarang')}</div><button class="link akun-link" data-act="akun" data-id="hapus">Hapus akun</button>`, balik];
+      }
+      const baru = id !== 'masuk' && id !== 'pulih';
+      const pilih = segment('akunBagian', [['daftar', 'Buat akun'], ['masuk', 'Masuk']], baru ? 'daftar' : 'masuk');
+      if (id === 'pulih') return ['Lupa password', `<p>Pakai kode pemulihan yang kamu simpan saat membuat akun, lalu buat password baru.</p>${namaRow()}
+        <label class="akun-isian" data-key="kode"><span>Kode pemulihan</span><input id="akun-kode" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></label>${sandiRow('Password baru', 'new-password')}${pesan}
+        <div class="actions"><button class="btn plain" data-act="akunBagian" data-id="masuk">Kembali</button>${tombol('akunKirim', 'pulih', 'Ganti password')}</div>`, balik];
+      return ['Akun', `${pilih}<p>${baru ? 'Simpan hotelmu supaya tidak hilang dan bisa dibuka di perangkat lain. Tanpa email.' : 'Buka hotelmu di perangkat ini.'}</p>${namaRow()}${sandiRow('Password', baru ? 'new-password' : 'current-password')}${pesan}
+        <div class="actions">${tombol('akunKirim', baru ? 'daftar' : 'masuk', baru ? 'Buat akun' : 'Masuk')}</div>${baru ? '' : '<button class="link akun-link" data-act="akunLupa">Lupa password?</button>'}`, balik];
+    },
+
+    akunKode(id) {
+      return ['Simpan kode ini', `<p>Kalau lupa password, hanya kode ini yang bisa membuka akunmu. Tangkap layarnya atau salin ke catatan.</p>
+        <input class="code akun-kode" id="akun-kode-baru" readonly value="${kodePulih}" aria-label="Kode pemulihan">
+        <div class="actions"><button class="btn plain" data-act="akunSalin">Salin kode</button><button class="btn" data-act="akunSudah" data-id="${id}">Sudah saya simpan</button></div>`];
+    },
+
+    akunPilih() {
+      const lain = hotelAkun();
+      if (!lain) return ['Akun', '<p>Tidak ada yang perlu dipilih.</p><div class="actions"><button class="btn" data-act="close">Tutup</button></div>'];
+      const kotak = (judul, s, saat, act, label) => `<div class="akun-hotel"><h3>${judul}</h3><b>Level ${s.level}, ${E.grown(s)} lantai</b><span>${fmt(s.coins)} koin, ${fmt(s.hearts)} hati</span><small>${saat}</small><button class="btn" data-act="${act}">${label}</button></div>`;
+      return ['Pilih hotelmu', `<p>Hotel di akun dan di perangkat ini berbeda. Yang tidak dipilih akan diganti dan tidak bisa dikembalikan.</p><div class="akun-dua">${kotak('Di akun', lain, `Dimainkan ${sejak(Akun.pilihan().at)}`, 'akunPakai', 'Pakai yang ini')}${kotak('Di perangkat ini', state, 'Sedang dibuka', 'akunSini', 'Pakai yang ini')}</div>`];
     },
 
     pindah() {
@@ -1037,7 +1075,7 @@
     },
 
     reset() {
-      return ['Mulai dari awal?', `<p>${E.grown(state)} lantai, ${branchNames(state)}${fmt(state.coins)} koin, ${fmt(state.hearts)} hati, seluruh album, langganan, dan dekorasi akan dihapus. Ini tidak bisa dibatalkan.</p><div class="actions"><button class="btn plain" data-act="close">Tidak jadi</button><button class="btn red" data-act="reset">Hapus dan mulai ulang</button></div>`];
+      return ['Mulai dari awal?', `<p>${E.grown(state)} lantai, ${branchNames(state)}${fmt(state.coins)} koin, ${fmt(state.hearts)} hati, seluruh album, langganan, dan dekorasi akan dihapus.${Akun.siapa() ? ' Hotel di akunmu juga ikut mulai dari awal.' : ''} Ini tidak bisa dibatalkan.</p><div class="actions"><button class="btn plain" data-act="close">Tidak jadi</button><button class="btn red" data-act="reset">Hapus dan mulai ulang</button></div>`];
     },
 
     offline() {
@@ -1053,6 +1091,15 @@
 
   const bondNext = (bond) => (bond.next ? `${bond.left} kunjungan bahagia lagi ke ${bond.next}` : 'Sudah tingkat tertinggi');
 
+  const sejak = (at) => { const s = Math.max(0, (Date.now() - at) / 1000); return s < 90 ? 'baru saja' : `${duration(s)} lalu`; };
+  const namaRow = () => '<label class="akun-isian" data-key="nama"><span>Nickname</span><input id="akun-nama" type="text" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false"></label>';
+  const sandiRow = (label, auto) => `<label class="akun-isian" data-key="sandi"><span>${label}</span><span class="field"><input id="akun-sandi" type="${sheet.lihat ? 'text' : 'password'}" maxlength="72" autocomplete="${auto}" autocapitalize="none" spellcheck="false"><button class="btn plain" type="button" data-act="akunLihat">${sheet.lihat ? 'Sembunyikan' : 'Lihat'}</button></span></label>`;
+  /** Baris akun di Pengaturan. */
+  const akunRow = () => {
+    if (!Akun.ada) return '';
+    const isi = Akun.siapa();
+    return `<div class="row"><div class="body"><b>Akun</b><span>${isi ? `Masuk sebagai <i class="own">${isi.nama}</i>` : 'Supaya hotelmu tidak hilang dan bisa dibuka di perangkat lain'}</span></div><button class="btn${isi ? ' plain' : ''}" data-act="akun">${isi ? 'Buka akun' : 'Buat akun'}</button></div>`;
+  };
   const TO_MENU = { act: 'sheet', id: 'lain', label: 'Kembali ke Menu' };
   const COLLECTION = [['langganan', 'Langganan'], ['stiker', 'Stiker'], ['foto', 'Foto'], ['pos', 'Kartu pos'], ['drama', 'Drama'], ['tamu', 'Buku tamu'], ['pantai', 'Pantai'], ['gunung', 'Gunung']];
   /** Ringkasan pendek untuk petak: "3 dari 12 tamat" menjadi "3/12". */
@@ -1803,6 +1850,7 @@
   /** Nama yang ditulis pemain sendiri, tidak ikut diterjemahkan. */
   function ownWords() {
     const own = Object.values(state.names).concat(state.pet ? state.pet.name : '', state.pal ? state.pal.name : '', sheet && sheet.draft ? sheet.draft : '');
+    if (Akun.siapa()) own.push(Akun.siapa().nama);
     return own.concat(own.map((x) => String(x || '').toUpperCase()));
   }
 
@@ -2530,6 +2578,7 @@
         hand: HAND, fresh: () => E.gameNew(state, id), taught: () => { state.games.seen[id] = true; save(); },
         end(score, far) {
           const r = E.finishGame(state, id, score);
+          Akun.tandai();
           save();
           play(r.record ? 'build' : 'coin');
           const left = E.gamesPaid(state);
@@ -2834,19 +2883,52 @@
     close() { closeSheet(); },
     music() { state.music = !state.music; save(); wakeAudio(); playMusic(); },
     mute() { state.mute = !state.mute; save(); if (!state.mute) { wakeAudio(); play('care'); } },
-    copyCode() {
-      const box = $('code-out');
-      const done = () => toast('Kode disalin');
-      const manual = () => {
-        box.focus();
-        box.select();
-        let ok = false;
-        try { ok = document.execCommand('copy'); } catch (e) { /* salin manual */ }
-        if (ok) done(); else toast('Kodenya sudah dipilih. Salin sendiri, ya.');
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value).then(done, manual);
-      else manual();
+    // Akun: layarnya di SHEETS.akun, aturannya di js/akun.js.
+    akun(id) { play('tap'); if (party) hideParty(); openSheet('akun', id || undefined); },
+    akunLihat() { sheet.lihat = !sheet.lihat; render(); $('akun-sandi').focus({ preventScroll: true }); },
+    akunBagian(id) { play('tap'); sheet.id = id; sheet.pesan = ''; focusSegment('akunBagian'); },
+    akunLupa() { play('tap'); sheet.id = 'pulih'; sheet.pesan = ''; render(); $('akun-kode').focus({ preventScroll: true }); },
+    akunKirim(id) {
+      const nama = $('akun-nama').value.trim();
+      const sandi = $('akun-sandi').value;
+      const jalan = id === 'daftar' ? () => Akun.daftar(nama, sandi, simpananTeks()) : id === 'pulih' ? () => Akun.pulih(nama, $('akun-kode').value, sandi) : () => Akun.masuk(nama, sandi);
+      const salah = !/^[A-Za-z0-9_]{3,16}$/.test(nama) ? 'nama' : sandi.length < 6 && id !== 'masuk' ? 'sandi' : '';
+      if (salah) { akunPesan(salah); return; }
+      akunTunggu(jalan, (r) => {
+        save();
+        awanTerakhir = clock();
+        if (r.kode) { kodePulih = r.kode; play('build'); openSheet('akunKode', id); return; }
+        play('build');
+        setelahMasuk();
+      });
     },
+    akunSalin() { salinKotak($('akun-kode-baru'), 'Kode disalin', 'Kodenya sudah dipilih. Salin sendiri, ya.'); },
+    akunSudah(id) {
+      kodePulih = '';
+      play('tap');
+      closeSheet();
+      if (Akun.pilihan()) setelahMasuk(); else toast(id === 'daftar' ? 'Hotelmu tersimpan di akun' : 'Password sudah diganti');
+    },
+    akunSimpan() {
+      if (Akun.pilihan()) { openSheet('akunPilih'); return; }
+      akunTunggu(() => Akun.simpan(simpananTeks()), () => { play('coin'); awanTerakhir = clock(); toast('Hotelmu tersimpan di akun'); });
+    },
+    akunKeluar() {
+      const lepas = () => { play('tap'); Akun.keluar(); closeSheet(); toast('Sudah keluar. Hotelnya tetap ada di perangkat ini.'); };
+      const isi = Akun.siapa();
+      if (!isi || !isi.kotor || sheet.paksa || Akun.pilihan()) { lepas(); return; }
+      akunTunggu(() => Akun.simpan(simpananTeks()), lepas, () => { sheet.paksa = true; }); // gagal menyimpan: tekan sekali lagi untuk tetap keluar
+    },
+    akunHapus() {
+      akunTunggu(() => Akun.hapus($('akun-sandi').value), () => { play('tap'); closeSheet(); toast('Akun dihapus. Hotelnya tetap ada di perangkat ini.'); });
+    },
+    akunPakai() { play('build'); muatAkun(); },
+    akunSini() {
+      Akun.pakaiSini();
+      closeSheet();
+      Akun.simpan(simpananTeks()).then((r) => { awanTerakhir = clock(); toast(r.ok ? 'Hotelmu tersimpan di akun' : 'Belum tersimpan di akun. Nanti dicoba lagi.'); });
+    },
+    copyCode() { salinKotak($('code-out'), 'Kode disalin', 'Kodenya sudah dipilih. Salin sendiri, ya.'); },
     checkCode() {
       const found = E.fromCode($('code-in').value, Date.now());
       if (!found) { toast('Kodenya belum lengkap. Salin ulang semuanya.'); return; }
@@ -2869,6 +2951,19 @@
     },
   };
 
+  function salinKotak(box, sudah, sendiri) {
+    const done = () => toast(sudah);
+    const manual = () => {
+      box.focus();
+      box.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { /* salin manual */ }
+      if (ok) done(); else toast(sendiri);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value).then(done, manual);
+    else manual();
+  }
+
   /** Nama yang sedang diketik ikut disimpan di rancangan sebelum lembarnya digambar ulang. */
   function keepName() { petDraft().name = E.cleanName($('pet-name').value, E.PET.letters); }
 
@@ -2880,7 +2975,7 @@
   }
 
   /** Mengganti seluruh hotel: sisa tampilan dari hotel lama dibersihkan. */
-  function swapState(next) {
+  function swapState(next, pergi = false) {
     state = next;
     parties = [];
     toasts = [];
@@ -2888,7 +2983,7 @@
     selected = null;
     knownKinds = 0;
     closeSheet();
-    save();
+    if (pergi) comeBack(); else save(); // hotel dari akun mendapat penghasilan selama ditinggal
   }
 
   function onClick(event) {
@@ -2899,6 +2994,7 @@
     focusNext = null;
     const room = el.closest('.room');
     ACTIONS[el.dataset.act](el.dataset.id, el);
+    if (!/^(akun|close|lang|news|(sheet|tab|album|koleksi|book|slot|hias|hiasDari)$)/.test(el.dataset.act)) Akun.tandai(); // membuka menu belum dihitung bermain
     settleGuide();
     render();
     nextParty();
@@ -2944,6 +3040,102 @@
   }
 
   // ================================================================ Simpan, muat, putaran waktu
+
+  // ---------------------------------------------------------------- Akun: menyimpan ke server di belakang layar
+
+  let kodePulih = ''; // hanya di memori, tampil sekali
+  let awanTerakhir = -1e9; // terakhir menyimpan ke akun, menurut clock()
+  let awanJeda = 0; // jangan mencoba lagi sebelum ini
+  let urusan = ''; // 'muat' atau 'pilih': menunggu layarnya kosong
+  const simpananTeks = () => JSON.stringify(E.toSave(state, Date.now()));
+  const AKUN_PESAN = {
+    nama: 'Nickname 3 sampai 16 huruf atau angka, tanpa spasi.', sandi: 'Password paling sedikit 6 huruf atau angka.', dipakai: 'Nickname itu sudah dipakai. Coba yang lain.',
+    salah: 'Nickname atau password salah.', kode: 'Nickname atau kode pemulihan salah.', batas: 'Terlalu banyak percobaan. Coba lagi nanti.', internet: 'Tidak ada internet. Coba lagi nanti.',
+    sesi: 'Kamu sudah keluar dari akun ini. Masuk lagi, ya.', sibuk: 'Sedang menyimpan. Coba lagi sebentar.',
+  };
+  const pesanAkun = (gagal) => AKUN_PESAN[gagal] || 'Server akun sedang bermasalah. Coba lagi nanti.';
+  function akunPesan(gagal) {
+    if (!sheet || !sheet.kind.startsWith('akun')) { toast(pesanAkun(gagal)); return; }
+    sheet.pesan = pesanAkun(gagal);
+    render();
+  }
+  /** Menjalankan permintaan akun sambil mengunci tombolnya. */
+  function akunTunggu(kerja, beres, gagal) {
+    if (sheet.sibuk) return;
+    const milik = sheet;
+    milik.sibuk = true;
+    milik.pesan = '';
+    kerja().catch(() => ({ gagal: 'server' })).then((r) => {
+      milik.sibuk = false;
+      if (r.gagal === 'bentrok') { openSheet('akunPilih'); return; }
+      if (r.gagal) { play('no'); if (gagal) gagal(r); akunPesan(r.gagal); return; }
+      beres(r);
+      render();
+    });
+  }
+
+  /** Hotel yang baru dimulai tidak perlu ditanyakan; langsung diganti hotel dari akun. */
+  const baruMulai = () => E.grown(state) === 1 && (Boolean(state.guide) || state.stats.served < 10);
+  function setelahMasuk() {
+    if (baruMulai()) muatAkun(); else openSheet('akunPilih');
+  }
+  const hotelAkun = () => { const p = Akun.pilihan(); return p && E.restore(p.data, Date.now()); };
+  function muatAkun() {
+    const next = hotelAkun();
+    if (!next) { toast(pesanAkun('server')); return; }
+    Akun.pakaiAkun();
+    next.mute = state.mute;
+    next.music = state.music;
+    swapState(next, true);
+    awanTerakhir = clock();
+    toast('Hotel dari akunmu sudah dimuat');
+  }
+
+  function hasilAkun(r) {
+    if (r.gagal === 'bentrok') urusan = 'pilih';
+    else if (r.muat) urusan = 'muat';
+    else if (r.gagal === 'sesi') toast(pesanAkun('sesi'));
+    else if (r.gagal && r.gagal !== 'sibuk') awanJeda = clock() + (r.gagal === 'internet' ? 60e3 : 300e3);
+  }
+  function lihatAkun() { if (Akun.siapa() && !asleep) Akun.cek().then(hasilAkun); }
+  function kirimAkun() {
+    if (asleep || !Akun.siapa() || Akun.pilihan() || Akun.sibuk()) return;
+    awanTerakhir = clock();
+    Akun.simpan(simpananTeks()).then(hasilAkun);
+  }
+
+  const AJAK = { key: 'menara-meong-ajak', detik: 300, hari: [1, 3, 7] }; // ajakan daftar: sesudah lima menit main, lalu makin jarang, paling banyak empat kali
+  let ajak = null;
+  function hitungAjakan(dt) {
+    if (!Akun.ada || Akun.siapa()) return;
+    if (!ajak) { try { ajak = JSON.parse(localStorage.getItem(AJAK.key)); } catch (e) { /* mulai dari nol */ } }
+    if (!ajak || !(ajak.detik >= 0) || !(ajak.kali >= 0) || !(ajak.lagi >= 0)) ajak = { detik: 0, kali: 0, lagi: 0 };
+    const catat = () => { try { localStorage.setItem(AJAK.key, JSON.stringify(ajak)); } catch (e) { /* tanpa penyimpanan, akun pun percuma */ } };
+    const lama = ajak.detik;
+    ajak.detik += dt;
+    if (Math.floor(lama / 15) !== Math.floor(ajak.detik / 15)) catat();
+    if (ajak.detik < AJAK.detik || ajak.kali > AJAK.hari.length || Date.now() < ajak.lagi || navigator.onLine === false) return;
+    if (state.guide || party || sheet || selected !== null || state.event || parties.length || Play.active()) return;
+    ajak.lagi = Date.now() + (AJAK.hari[ajak.kali] || 0) * 864e5;
+    ajak.kali++;
+    catat();
+    celebrate({ kind: 'ajak' });
+  }
+
+  /** Dipanggil tiap putaran, juga saat permainan dijeda. */
+  function urusAkun(dt) {
+    hitungAjakan(dt);
+    if (!Akun.siapa()) { urusan = ''; return; }
+    if (urusan && !party && !sheet && !Play.active()) {
+      const muat = urusan === 'muat' && !Akun.siapa().kotor;
+      urusan = '';
+      if (Akun.pilihan()) { if (muat) muatAkun(); else openSheet('akunPilih'); }
+      return;
+    }
+    if (clock() < awanJeda || clock() - awanTerakhir < 120e3) return;
+    if (Akun.pilihan()) { awanTerakhir = clock(); urusan = 'pilih'; } else if (Akun.siapa().kotor) kirimAkun();
+  }
+
 
   let saveOk = true;
   let moveCode = ''; // dibekukan saat lembar dibuka supaya tidak berubah ketika disalin
@@ -3042,6 +3234,7 @@
     playMusic();
     const now = Date.now();
     const dt = (now - lastFrame) / 1000;
+    urusAkun(Math.min(5, Math.max(0, dt)));
     // Tab yang sempat tidur diperlakukan sebagai offline, bukan dikejar dengan simulasi.
     if (dt > 5) { comeBack(); return; }
     lastFrame = now;
@@ -3096,12 +3289,13 @@
     if (state.guide) state.news = E.NEWS; // pemain baru: semuanya memang baru
     else if (state.news < E.NEWS) parties.push({ kind: 'news', at: 0 });
     comeBack();
+    lihatAkun();
     nextParty();
     Play.setup($('game'));
     $('app').addEventListener('click', onClick);
     $('sheet').addEventListener('input', onInput);
     document.addEventListener('keydown', onKey);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sleepAudio(); } else if (asleep || takenOver()) { asleep = true; location.reload(); } else { if (audio) wakeAudio(); comeBack(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); if (Akun.siapa() && (Akun.siapa().kotor || clock() - awanTerakhir > 60e3)) kirimAkun(); sleepAudio(); } else if (asleep || takenOver()) { asleep = true; location.reload(); } else { if (audio) wakeAudio(); comeBack(); lihatAkun(); } });
     window.addEventListener('storage', (event) => { if (event.key === SAVE_KEY && !document.hidden && !asleep && takenOver()) fallAsleep(); });
     window.addEventListener('pagehide', save);
     window.addEventListener('resize', () => { pointerKey = ''; }); // sasaran yang terdorong keluar layar digulir lagi
