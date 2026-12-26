@@ -61,12 +61,33 @@ test('ikan: 30 detik, semua yang jatuh bisa ditangkap, sandal tidak mengurangi n
   s.items = [{ id: 1, kind: 'sandal', x: s.x, y: G.FISH.bowl - 1, v: 200, spin: 0, r: 0 }];
   G.RULES.ikan.step(s, DT);
   assert.deepEqual([s.score, s.news[0]], [0, 'sandal']);
-  // Ikan di pinggir mangkuk ikut terhitung sekali, lalu hilang di balik badan mangkuk (324 sampai 372), bukan menembusnya.
-  s.news = [];
-  s.items = [{ id: 2, kind: 'ikan', x: s.x + 50, y: G.FISH.bowl - 1, v: 200, spin: 0, r: 0 }];
-  for (let i = 0; i < 30 && s.items.length; i++) { G.RULES.ikan.step(s, DT); s.items.forEach((f) => assert.ok(!f.in || (f.y < G.FISH.deep && Math.abs(f.x - s.x) <= G.FISH.reach))); }
-  assert.deepEqual([s.score, s.news, s.items.length], [1, ['ikan'], 0]);
   assert.ok(G.RULES.ikan.scene(s).find((x) => x.id === 'mangkuk').front, 'mangkuk di depan ikan');
+});
+
+test('ikan: yang tertangkap tidak pernah tembus ke bawah atau ke samping mangkuk', () => {
+  const R = G.RULES.ikan;
+  // Badan mangkuk: bibirnya 324 selebar 52 ke tiap sisi, dasarnya 372 selebar 28.
+  const hidden = (x, y) => y < 334 || (y < 370 && Math.abs(x) < 51 - ((y - 334) / 38) * 20);
+  for (let r = 0; r < 360; r += 15) for (const dx of [-60, -45, -20, 0, 33, 60]) for (const [y, side] of [[G.FISH.bowl - 1, 0], [G.FISH.bowl + 14, 0], [348, 0.75], [356, 0.75]]) for (const drag of [0, 9, -9]) {
+    const s = R.create({ types: TYPES, rng: () => 0.5 });
+    Object.assign(s, { next: 99, items: [{ id: 1, kind: 'ikan', x: s.x + dx * (side || 1), y, v: 200, spin: 0, r }] });
+    let n = 0;
+    while (s.items.length && n++ < 60) {
+      R.step(s, DT);
+      R.move(s, s.x + drag);
+      R.step(s, 0);
+      const f = R.scene(s).find((x) => x.id === 'f1');
+      if (!f || !f.z) continue;
+      assert.ok(f.mid, 'berputar di tengah, sama dengan hitungan di bawah');
+      const a = f.r * Math.PI / 180;
+      if (n > 5) for (let t = 0; t < 6.3; t += 0.4) { // badan ikan kira-kira lonjong 44 x 26
+        const [u, v] = [Math.cos(t) * 22 * f.z, Math.sin(t) * 13 * f.z];
+        const [px, py] = [f.x - s.x + u * Math.cos(a) - v * Math.sin(a), f.y - 15 + u * Math.sin(a) + v * Math.cos(a)];
+        assert.ok(hidden(px, py), `r ${r} dx ${dx} y ${y} geser ${drag} langkah ${n}: ${px.toFixed()},${py.toFixed()}`);
+      }
+    }
+    assert.deepEqual([s.score, s.news], [1, ['ikan']], 'terhitung tepat sekali');
+  }
 });
 
 test('lift: selalu tepat satu pelaku, salah atau telat tidak menghentikan permainan', () => {

@@ -98,8 +98,9 @@
 
   // ---------------------------------------------------------------- Tangkap Ikan
 
-  // bowl = bibir mangkuk, deep = ikan sudah tertutup badan mangkuk. Mangkuk digambar di depan, jadi ikan hilang tepat di bibirnya.
-  const FISH = { time: 30, reach: 54, bowl: 326, late: 18, deep: 354, inside: 26, first: 0.4, every: [0.72, 0.4], fall: [150, 235], kinds: { ikan: 1, emas: 3, sandal: 0 } };
+  // bowl = bibir mangkuk, reach = sejauh mana bibirnya menangkap. Di bawah bibir (sampai low), yang tertutup badan mangkuk (body) ikut terambil supaya tidak tampak tembus.
+  // Yang tertangkap melompat masuk dalam sink detik: merapat, mendatar, dan mengecil ke titik deep, jadi tidak ada ekor yang keluar dari mangkuk.
+  const FISH = { time: 30, reach: 60, bowl: 326, late: 18, low: 360, body: 46, deep: 344, inside: 12, small: 0.5, sink: 0.2, first: 0.4, every: [0.72, 0.4], fall: [150, 235], kinds: { ikan: 1, emas: 3, sandal: 0 } };
   const ikan = {
     create: ({ rng }) => ({ id: 'ikan', score: 0, left: FISH.time, over: false, x: FIELD.w / 2, items: [], next: FISH.first, oops: 0, gulp: 0, n: 0, rng, news: [] }),
     move(s, x) { s.x = clamp(x, 34, FIELD.w - 34); },
@@ -119,14 +120,23 @@
         s.next = mix(FISH.every);
       }
       s.items = s.items.filter((f) => {
-        f.y += f.v * dt;
-        if (f.in) { // sudah masuk: ikut mangkuk dan tenggelam di balik bibirnya
-          f.x += (clamp(f.x, s.x - FISH.inside, s.x + FISH.inside) - f.x) * Math.min(1, dt * 22);
-          return f.y < FISH.deep;
+        if (f.in) {
+          f.in = Math.min(1, f.in + dt / FISH.sink);
+          const near = 1 - (1 - f.in) ** 2;
+          const { dx, y, r } = f.from;
+          const goal = clamp(dx, -FISH.inside, FISH.inside);
+          f.x = s.x + dx + (goal - dx) * near;
+          f.y = y + (FISH.deep - y) * (y > FISH.deep ? near : f.in ** 2) - Math.abs(goal - dx) * 0.45 * Math.sin(f.in * Math.PI); // yang kena pinggir melompat dulu melewati bibirnya
+          f.r = r + (Math.round(r / 180) * 180 - r) * near;
+          f.z = 1 - (1 - FISH.small) * f.in;
+          return f.in < 1;
         }
+        f.y += f.v * dt;
         f.r += f.spin * dt;
-        if (f.y >= FISH.bowl && f.y < FISH.bowl + FISH.late && Math.abs(f.x - s.x) <= FISH.reach) {
-          f.in = true;
+        const off = Math.abs(f.x - s.x);
+        if (f.y >= FISH.bowl && f.y < FISH.low && off <= (f.y < FISH.bowl + FISH.late ? FISH.reach : FISH.body)) {
+          f.in = 1e-6;
+          f.from = { dx: f.x - s.x, y: f.y, r: f.r };
           s.score += FISH.kinds[f.kind];
           s.gulp = 0.16;
           if (f.kind === 'sandal') s.oops = 0.7;
@@ -136,7 +146,7 @@
       });
     },
     status: (s) => ({ kind: 'time', left: s.left, of: FISH.time }),
-    scene: (s) => s.items.map((f) => ({ id: 'f' + f.id, art: ['toy', f.kind], w: 46, x: f.x, y: f.y + 16, r: f.r }))
+    scene: (s) => s.items.map((f) => ({ id: 'f' + f.id, art: ['toy', f.kind], w: 46, x: f.x, y: f.y + 16, r: f.r, z: f.z, mid: true }))
       .concat({ id: 'mangkuk', art: ['toy', s.oops ? 'mangkuksandal' : 'mangkuk'], w: 104, front: true, x: s.x, y: FIELD.h - 8 + Math.sin(s.gulp / 0.16 * Math.PI) * 5, r: s.oops ? Math.sin(s.oops * 40) * 6 : 0 }),
   };
 
