@@ -26,7 +26,7 @@ module.exports = function tiruan() {
     if (cmd === 'LTRIM') { isi.set(k, potong(h(k) || [], ...v)); return 'OK'; }
     if (cmd === 'LRANGE') return potong(h(k) || [], ...v);
     if (cmd === 'ZADD') { const nx = v[0] === 'NX'; const [skor, nama] = nx ? v.slice(1) : v; const o = punya(k, {}); if (!nx || !(nama in o)) o[nama] = Number(skor); return 1; }
-    if (cmd === 'ZREM') { delete (h(k) || {})[v[0]]; return 1; }
+    if (cmd === 'ZREM') { v.forEach((x) => delete (h(k) || {})[x]); return v.length; }
     if (cmd === 'ZCARD') return Object.keys(h(k) || {}).length;
     if (cmd === 'ZCOUNT') return Object.values(h(k) || {}).filter((x) => x >= Number(v[0])).length;
     if (cmd === 'ZREVRANGE') return potong(urut(k), ...v);
@@ -46,6 +46,7 @@ module.exports = function tiruan() {
       }
       if (teks === skrip.GANTI) { if (!x || x.gen !== g[0]) return 0; Object.assign(x, { gen: String(Number(x.gen) + 1), garam: g[1], kunci: g[2], kode: g[3] }); return Number(x.gen); }
       if (teks === skrip.TITIP) { if (!x) return -1; if ((x.surat || '') !== g[0]) return 0; x.surat = g[1]; return 1; }
+      if (teks === skrip.PILIH) { const o = punya(kunci[0], {}); if (g[0] in o) return Number(o[g[0]]); o[g[0]] = g[1]; o['n:' + g[1]] = String(Number(o['n:' + g[1]] || 0) + 1); return Number(g[1]); }
       if (teks === skrip.KODE) { if (!x) return 0; x.kode = g[0]; return 1; }
     }
     throw new Error('perintah tidak dikenal ' + cmd);

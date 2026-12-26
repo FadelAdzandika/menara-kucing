@@ -68,6 +68,8 @@
   const ICONS = {
     gosip: `<path d="M3 4h18v12H11l-5 5v-5H3z" fill="#fff6df" ${S}/><path d="M12 13.500c-4-2.500-2-5 0-3.300 2-1.700 4 .8 0 3.300z" fill="#eb5260"/>`,
     hadiah: `<path d="M4 10h16v10H4z" fill="#ffcf56" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M3 7h18v4H3z" fill="#ef5662" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M12 7v13M12 7c-5 0-5-5-2-4 1 0 2 2 2 4 0-2 1-4 2-4 3-1 3 4-2 4" fill="none" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`,
+    saran: `<path d="M8 15.500c-3-2-4-4-4-6.500a8 8 0 0 1 16 0c0 2.500-1 4.500-4 6.500v2H8z" fill="#ffcf56" ${S}/><path d="M8.500 20.800h7" ${S}/><path d="M9.500 10l2.500 2 2.500-2M12 12v5" fill="none" ${S}/>`,
+    rusak: `<path d="M20.500 7.500a5.500 5.500 0 0 1-7.300 5.200L7 19a2.600 2.600 0 0 1-3.700-3.700l6.200-6.200a5.500 5.500 0 0 1 7-7L13.400 5.200l.6 3.600 3.600.6z" fill="#65c9f3" ${S}/>`,
     amplop: `<path d="M2.500 5.500h19v14h-19z" fill="#fff6df" ${S}/><path d="M3 6l9 7.500L21 6" fill="none" ${S}/><path d="M12 17.500c-4-2.500-2-5 0-3.300 2-1.700 4 .8 0 3.300z" fill="#eb5260"/>`,
     tamu: `<path d="M4 3h15v18H4Q2 21 2 19V5Q2 3 4 3Z" fill="#49baa6" ${S}/><path d="M6 3v18M3 17h16" ${S}/><path d="M4 18h14v2H4Z" fill="#fff6df"/><path d="M9 13q4-9 8 0q0 2-4 1-4 1-4-1" fill="#fff6df"/><circle cx="9" cy="9" r="1.4" fill="#fff6df"/><circle cx="13" cy="7" r="1.4" fill="#fff6df"/><circle cx="17" cy="9" r="1.4" fill="#fff6df"/><path d="M19 10l3-6-5 4-3 6Z" fill="#ffca47" ${S}/>`,
     kamera: `<path d="M3 7.500h4l1.500-3h7l1.500 3h4v12H3z" fill="#fff6df" ${S}/><circle cx="12" cy="13" r="4" fill="#65c9f3" ${S}/>`,
@@ -508,7 +510,7 @@
   const stampNow = () => E.stampReady(state, today());
   const branchNew = () => E.BRANCH_IDS.some((id) => E.branchReady(state, id));
   const TABS = [['bangun', 'Bangun'], ['staf', 'Staf'], ['album', 'Album'], ['misi', 'Misi'], ['lain', 'Menu']];
-  const MENU_PAGES = ['mini', 'kamarhias', 'cabang', 'kucingku', 'pamer']; // halaman yang dibuka dari tab Menu, jadi tabnya tetap menyala
+  const MENU_PAGES = ['mini', 'kamarhias', 'cabang', 'kucingku', 'pamer', 'saran']; // halaman yang dibuka dari tab Menu, jadi tabnya tetap menyala
   const activeTab = () => sheet && (MENU_PAGES.includes(sheet.kind) ? 'lain' : sheet.kind);
 
   /** Kabar sekali saat sebuah album baru saja penuh. Yang sudah penuh sejak game dibuka cukup ditandai titik di tab. */
@@ -617,7 +619,7 @@
     ajak: () => cardHTML('ajak', catSVG('oren', { mood: 'happy' }) + badge('heart'), 'Simpan hotelmu, yuk!',
       '<p>Sekarang hotelmu cuma ada di perangkat ini. Buat akun supaya tidak hilang dan bisa dibuka di HP lain. Cukup nickname dan password.</p>',
       '<button class="btn" data-act="akun" data-id="daftar">Buat akun</button><button class="btn plain" data-act="closeParty">Nanti saja</button><button class="link" data-act="akun" data-id="masuk">Sudah punya akun? Masuk</button>'),
-    surat: ({ letter, more }) => cardHTML('surat' + letter.id, `<span class="letter-pic">${icon('amplop')}</span>`, 'Ada surat!',
+    surat: ({ letter, more }) => cardHTML('surat' + letter.id, `<span class="letter-pic">${icon('amplop')}</span>`, letter.pilihan ? 'Ikut polling, yuk!' : 'Ada surat!',
       `<p class="ver own">${plain(letter.judul)}</p>${letterGain(letter)}${more ? `<p>Dan ${more} surat lagi di Kotak Surat.</p>` : ''}`,
       '<button class="btn" data-act="suratBuka">Buka Kotak Surat</button><button class="btn plain" data-act="closeParty">Nanti saja</button>'),
     tutup: () => cardHTML('tutup', catSVG('oren', { mood: 'happy' }), 'Kamu sudah bisa!',
@@ -919,6 +921,18 @@
     surat() {
       const list = letters();
       return ['Kotak Surat', list.length ? `<div class="letters">${list.map(letterHTML).join('')}</div>` : `<div class="no-letter">${icon('amplop')}<p>Belum ada surat.</p></div>`, TO_MENU];
+    },
+
+    /** Saran untuk pengelola game. id = terkirim sesudah berhasil. */
+    saran(id) {
+      if (id === 'terkirim') return ['Kirim saran', `<div class="saran-usai">${petSVG({ look: petNow() }, { mood: 'happy' })}<h3>Terima kasih!</h3><p>Saranmu sudah sampai. Kalau dibalas, suratnya masuk ke Kotak Surat.</p></div><div class="actions"><button class="btn" data-act="sheet" data-id="lain">Selesai</button></div>`, TO_MENU];
+      const pesan = `<p class="akun-pesan" role="alert">${sheet.pesan || ''}</p>`;
+      if (!Akun.siapa()) return ['Kirim saran', `<div class="saran-usai">${petSVG({ look: petNow() }, { mood: 'happy' })}<h3>Punya ide buat hotel ini?</h3><p>Buat akun dulu supaya balasannya bisa sampai ke kamu.</p></div>${sheet.pesan ? pesan : ''}<div class="actions"><button class="btn plain" data-act="akun" data-id="masuk">Masuk</button><button class="btn" data-act="akun" data-id="daftar">Buat akun</button></div>`, TO_MENU];
+      const [, , , contoh] = SARAN.find((x) => x[0] === saranku.jenis);
+      return ['Kirim saran', `<div class="saran-jenis" role="group" aria-label="Jenis saran">${SARAN.map(([jenis, gambar, nama]) => `<button data-act="saranJenis" data-id="${jenis}" aria-pressed="${jenis === saranku.jenis}">${icon(gambar)}<b>${nama}</b></button>`).join('')}</div>
+        <label class="akun-isian" data-key="saran"><span class="saran-hitung">Ceritakan singkat saja<small>${saranku.isi.length}/300</small></span><textarea id="saran-isi" class="own" maxlength="300" rows="5" placeholder="${contoh}">${plain(saranku.isi)}</textarea></label>
+        <p class="note">Versi game dan jenis HP ikut terkirim, supaya gampang diperiksa.</p>${pesan}
+        <div class="actions"><button class="btn${sheet.sibuk ? ' off' : ''}" data-act="saranKirim">${sheet.sibuk ? 'Sebentar...' : 'Kirim'}</button></div>`, TO_MENU];
     },
 
     /** Semua minigame. Permainan baru cukup ditambah di GAMES (engine), halamannya memanjang sendiri. */
@@ -1321,7 +1335,9 @@
   // ---------------------------------------------------------------- Kotak Surat
 
   const letters = () => (state.guide ? [] : Akun.surat());
-  const newLetters = () => letters().filter((x) => !E.letterTaken(state, x.id));
+  /** Polling baru dianggap selesai sesudah pemain memilih. */
+  const letterDone = (x) => (x.pilihan ? E.voteOf(state, x.id) >= 0 : E.letterTaken(state, x.id));
+  const newLetters = () => letters().filter((x) => !letterDone(x));
   /** Baju di suratnya, atau null. Bajunya bisa belum dikenal kalau gamenya masih versi lama. */
   const wearIn = (x) => (x.baju && x.baju !== 'polos' && E.clothes(x.baju)) || null;
   const hasGift = (x) => Boolean(x.koin || x.hati || wearIn(x));
@@ -1330,13 +1346,46 @@
     const parts = [x.koin && `<span>${icon('coin')} ${fmt(x.koin)}</span>`, x.hati && `<span>${icon('heart')} ${fmt(x.hati)}</span>`, wear && `<span>Baju ${wear[1]}</span>`].filter(Boolean);
     return parts.length ? `<p class="gain letter-gain">${parts.join(' ')}</p>` : '';
   }
+  function pollHTML(x) {
+    const mine = E.voteOf(state, x.id);
+    if (mine < 0) return `<div class="poll">${x.pilihan.map((p, i) => `<button class="poll-pick" data-act="polling" data-id="${x.id}" data-arg="${i}"><span class="own">${plain(p)}</span></button>`).join('')}</div>`;
+    const votes = x.hasil.map((n, i) => (i === mine ? Math.max(1, n) : n)); // hasil dari server bisa terlambat semenit
+    const all = votes.reduce((a, b) => a + b, 0);
+    return `<ul class="poll">${x.pilihan.map((p, i) => `<li class="poll-row${i === mine ? ' mine' : ''}"><i style="width:${(votes[i] / all) * 100}%"></i><span><b class="own">${plain(p)}</b>${i === mine ? `${icon('centang')}<span class="sr">Pilihanmu</span>` : ''}</span><b>${percent(votes[i] / all)}</b></li>`).join('')}</ul><small class="poll-all">${fmt(all)} pemain sudah memilih</small>`;
+  }
   function letterHTML(x) {
+    const poll = x.pilihan;
+    const done = letterDone(x);
     const taken = E.letterTaken(state, x.id);
     const wear = wearIn(x);
     const gift = hasGift(x);
     const fresh = sheet.fresh && sheet.fresh.includes(x.id);
-    return `<article class="letter${gift && !taken ? ' ready' : ''}" data-key="${x.id}"><header><span class="art">${wear ? wearPic(wear[0], { still: true }) : icon('amplop')}</span><div><b class="own">${plain(x.judul)}</b><small>${sejak(x.at)}</small></div>${fresh ? '<i class="new">Baru</i>' : ''}</header>${x.isi ? `<p class="own">${plain(x.isi)}</p>` : ''}${gift ? `<footer>${letterGain(x)}${taken ? `<span class="done">${icon('centang')} Sudah diambil</span>` : `<button class="btn" data-act="suratAmbil" data-id="${x.id}">Ambil</button>`}</footer>` : ''}</article>`;
+    return `<article class="letter${(gift || poll) && !done ? ' ready' : ''}" data-key="${x.id}"><header><span class="art">${wear ? wearPic(wear[0], { still: true }) : icon('amplop')}</span><div><b class="own">${plain(x.judul)}</b><small>${sejak(x.at)}</small></div>${fresh ? '<i class="new">Baru</i>' : ''}</header>${x.isi ? `<p class="own">${plain(x.isi)}</p>` : ''}${poll ? pollHTML(x) : ''}${gift ? `<footer>${letterGain(x)}${taken ? `<span class="done">${icon('centang')} Sudah diambil</span>` : poll ? '<span class="done">Pilih dulu, ya</span>' : `<button class="btn" data-act="suratAmbil" data-id="${x.id}">Ambil</button>`}</footer>` : ''}</article>`;
   }
+  // ---------------------------------------------------------------- Kirim saran
+
+  const SARAN = [
+    ['ide', 'saran', 'Ide', 'Andai di hotelku ada...'],
+    ['rusak', 'rusak', 'Ada yang rusak', 'Di bagian mana? Tadi sedang apa?'],
+    ['suka', 'heart', 'Suka banget', 'Yang paling aku suka...'],
+  ];
+  let saranku = { jenis: 'ide', isi: '', id: '' }; // tetap ada walau lembarnya ditutup
+  /** Jenis HP untuk pengelola game, misalnya "SM-A155F, Android 14, Chrome 130, 360x800, aplikasi". */
+  async function perangkat() {
+    const ua = navigator.userAgent;
+    let hp = '';
+    let os = (/Android [\d.]+/.exec(ua) || /Windows NT [\d.]+/.exec(ua) || [''])[0];
+    const ios = /(iPhone|iPad).*? OS (\d+)_(\d+)/.exec(ua);
+    if (ios) { hp = ios[1]; os = `iOS ${ios[2]}.${ios[3]}`; }
+    try {
+      const x = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']);
+      hp = x.model || hp;
+      if (x.platform && x.platform !== 'Windows') os = `${x.platform} ${parseInt(x.platformVersion, 10) || ''}`.trim();
+    } catch (e) { /* hanya ada di Chrome dan turunannya */ }
+    const app = (/(?:SamsungBrowser|Edg\w*|OPR|Firefox|CriOS|FxiOS)\/\d+/.exec(ua) || /Chrome\/\d+/.exec(ua) || (/Safari/.test(ua) ? ['Safari'] : ['']))[0].replace('/', ' ');
+    return [hp, os, app, `${innerWidth}x${innerHeight}`, matchMedia('(display-mode: standalone)').matches ? 'aplikasi' : 'browser'].filter(Boolean).join(', ').slice(0, 80);
+  }
+
   /** Kartu di Menu, hanya kalau ada suratnya. */
   function mailCard() {
     const all = letters().length;
@@ -1346,9 +1395,10 @@
 
   /** Bagian paling bawah Menu: akun, bahasa, dan versi, dengan bentuk kartu yang sama seperti Koleksi. */
   function menuFoot() {
-    const card = (id, act, pic, name, small, cls = '') => `<button class="find ${cls}" data-key="${id}" ${act}><span class="art">${pic}</span><b>${name}</b><small>${small}</small>${cls === 'wide' ? icon('kanan') : ''}</button>`;
+    const card = (id, act, pic, name, small, cls = '') => `<button class="find ${cls}" data-key="${id}" ${act}><span class="art">${pic}</span><b>${name}</b><small>${small}</small></button>`;
     const me = Akun.ada && Akun.siapa();
-    const akun = Akun.ada ? card('akun', 'data-act="akun"', petSVG({ look: petNow() }, { mood: 'happy', still: true }), me ? `<span class="own">${me.nama}</span>` : 'Buat akun', me ? 'Akunmu' : 'Supaya hotelmu tidak hilang', 'wide') : '';
+    const akun = Akun.ada ? card('akun', 'data-act="akun"', petSVG({ look: petNow() }, { mood: 'happy', still: true }), me ? `<span class="own">${me.nama}</span>` : 'Buat akun', me ? 'Akunmu' : 'Simpan hotelmu')
+      + card('saran', 'data-act="sheet" data-id="saran"', icon('saran'), 'Kirim saran', 'Ide atau keluhan') : '';
     const to = Lang.on ? 'id' : 'en';
     return `<section class="menu-part menu-foot" data-key="kaki"><h3>Lainnya</h3><div class="find-row">${akun}${card('bahasa', `data-act="lang" data-id="${to}"`, icon('bahasa'), `<span lang="${to}">${Lang.on ? 'Indonesia' : 'English'}</span>`, 'Ganti bahasa')}${card('versi', 'data-act="sheet" data-id="versi" data-arg="lain"', '<i class="spark">✦</i>', `Versi ${Kabar[0].versi}`, 'Lihat yang baru', 'ver-link')}</div></section>`;
   }
@@ -1901,7 +1951,7 @@
     if (kind === 'pindah') moveCode = E.toCode(state, Date.now());
     if (kind === 'surat') { // surat tanpa hadiah cukup dibuka
       sheet.fresh = newLetters().map((x) => x.id);
-      newLetters().filter((x) => !hasGift(x)).forEach((x) => E.takeLetter(state, x));
+      newLetters().filter((x) => !hasGift(x) && !x.pilihan).forEach((x) => E.takeLetter(state, x));
       parties = parties.filter((x) => x.kind !== 'surat');
       save();
     }
@@ -2932,6 +2982,31 @@
       toast(result.wear ? `Baju ${E.clothes(result.wear)[1]} ada di Kucingku` : `Hadiahnya sudah masuk ke hotelmu`);
       save();
     },
+    polling(id, el) {
+      const choice = Number(el.dataset.arg);
+      const mine = state;
+      akunTunggu(() => Akun.pilih(id, choice), (r) => {
+        const result = mine === state && E.vote(state, letters().find((x) => x.id === id), r.pilihan);
+        if (!result || !result.ok) return;
+        play(result.coins || result.hearts || result.wear ? 'buy' : 'tap');
+        toast(result.coins || result.hearts || result.wear ? 'Terima kasih! Hadiahnya sudah masuk ke hotelmu' : 'Terima kasih sudah memilih!');
+        Akun.tandai();
+        save();
+      });
+    },
+    saranJenis(id) { play('tap'); saranku.jenis = id; render(); },
+    saranKirim() {
+      const milik = sheet;
+      if (milik.sibuk) return;
+      if (saranku.isi.trim().length < 3) { akunPesan('saranPendek'); $('saran-isi').focus({ preventScroll: true }); return; }
+      if (!saranku.id) saranku.id = Akun.idBaru();
+      const { id, jenis, isi } = saranku;
+      akunTunggu(async () => { const r = await Akun.saran({ id, jenis, isi, hp: await perangkat() }); return r.gagal === 'batas' ? { gagal: 'saranBatas' } : r; }, () => {
+        if (saranku.id === id) saranku = { jenis: 'ide', isi: '', id: '' };
+        play('build');
+        if (sheet === milik) milik.id = 'terkirim'; else toast('Saranmu sudah terkirim');
+      });
+    },
     toAlbum() { hideParty(); openSheet('album'); render(); },
     hiasDari(id) { const want = sheet.want; play('tap'); openSheet('hias', id); sheet.fromMenu = true; if (want) sheet.slot = want.slot; render(); if (want) $('sheet').querySelector(`.choice[data-key="${want.key}"]`).scrollIntoView({ block: 'nearest' }); },
     box(id, el) {
@@ -3071,6 +3146,13 @@
 
   /** Papan di lembar Nama hotel mengikuti ketikan. */
   function onInput(event) {
+    if (event.target.id === 'saran-isi') {
+      saranku.isi = event.target.value;
+      saranku.id = ''; // isinya lain, jadi bukan kiriman ulang
+      if (sheet) sheet.pesan = '';
+      render();
+      return;
+    }
     if (!sheet || event.target.id !== 'hotel-name') return;
     sheet.draft = E.cleanName(event.target.value, E.HOTEL_LETTERS);
     render();
@@ -3096,7 +3178,7 @@
     focusNext = null;
     const room = el.closest('.room');
     ACTIONS[el.dataset.act](el.dataset.id, el);
-    if (!/^(akun|close|lang|news|suratBuka|(sheet|tab|album|book|slot|hias|hiasDari)$)/.test(el.dataset.act)) Akun.tandai(); // membuka menu belum dihitung bermain
+    if (!/^(akun|saran|polling|close|lang|news|suratBuka|(sheet|tab|album|book|slot|hias|hiasDari)$)/.test(el.dataset.act)) Akun.tandai(); // membuka menu belum dihitung bermain
     settleGuide();
     render();
     nextParty();
@@ -3154,10 +3236,11 @@
     nama: 'Nickname 3 sampai 16 huruf atau angka, tanpa spasi.', sandi: 'Password paling sedikit 6 huruf atau angka.', dipakai: 'Nickname itu sudah dipakai. Coba yang lain.',
     salah: 'Nickname atau password salah.', kode: 'Nickname atau kode pemulihan salah.', batas: 'Terlalu banyak percobaan. Coba lagi nanti.', internet: 'Tidak ada internet. Coba lagi nanti.',
     sesi: 'Kamu sudah keluar dari akun ini. Masuk lagi, ya.', sibuk: 'Sedang menyimpan. Coba lagi sebentar.',
+    selesai: 'Pollingnya sudah berakhir.', saranPendek: 'Tulis dulu saranmu, ya.', saranBatas: 'Hari ini sudah 3 saran. Besok kirim lagi, ya.',
   };
   const pesanAkun = (gagal) => AKUN_PESAN[gagal] || 'Server akun sedang bermasalah. Coba lagi nanti.';
   function akunPesan(gagal) {
-    if (!sheet || !sheet.kind.startsWith('akun')) { toast(pesanAkun(gagal)); return; }
+    if (!sheet || !/^(akun|saran)/.test(sheet.kind)) { toast(pesanAkun(gagal)); return; }
     sheet.pesan = pesanAkun(gagal);
     render();
   }

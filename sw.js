@@ -6,9 +6,9 @@
  */
 'use strict';
 
-const VERSION = 'af6d45c9336b';
+const VERSION = 'dd39865da3d1';
 // Sidik jari seluruh berkas di FILES. Kalau unduhannya tidak cocok, versi itu ditolak dan dicoba lagi nanti.
-const SUM = '9628ca6c0e3c';
+const SUM = '709e9a064adf';
 const PREFIX = 'menara-meong-';
 const CACHE = PREFIX + VERSION;
 const FILES = [

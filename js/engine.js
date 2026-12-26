@@ -598,6 +598,7 @@
       cards: {}, // kartu pos yang sudah dikoleksi
       albumGifts: {}, // album penuh yang hadiahnya sudah diambil
       letters: [], // id surat dari pengelola game yang sudah diambil
+      votes: [], // [id surat, pilihan ke berapa] untuk polling yang sudah dijawab
       giftWear: {}, // baju yang didapat dari surat
       tripDay: 0, // hari liburan terakhir
       photos: {}, // foto kenangan menurut momennya
@@ -2356,7 +2357,7 @@
 
   // ---------------------------------------------------------------- Kotak Surat
 
-  const LETTER = { coins: 1e6, hearts: 5000, keep: 150 }; // batas satu surat, dan berapa surat lama yang diingat
+  const LETTER = { coins: 1e6, hearts: 5000, keep: 150, votes: 40 }; // batas satu surat, dan berapa surat lama yang diingat
   const letterId = (x) => typeof x === 'string' && /^[a-z0-9]{8,20}$/.test(x);
   const letterTaken = (s, id) => s.letters.includes(id);
   /** Surat dari pengelola game: hadiahnya masuk sekali. Koinnya tidak dihitung sebagai pendapatan hotel supaya misi tidak melompat. */
@@ -2371,6 +2372,16 @@
     s.hearts += hearts;
     if (wear) s.giftWear[wear] = 1;
     return { ok: true, coins, hearts, wear };
+  }
+
+  /** Pilihan pemain di sebuah polling (0 = yang pertama), atau -1 kalau belum memilih. */
+  const voteOf = (s, id) => { const v = s.votes.find((x) => x[0] === id); return v ? v[1] : -1; };
+  /** Mencatat pilihan, lalu mengambil hadiah suratnya kalau ada. Penghitungan suaranya di server. */
+  function vote(s, letter, choice) {
+    if (!letter || !letterId(letter.id) || !Array.isArray(letter.pilihan) || !(Number.isInteger(choice) && choice >= 0 && choice < letter.pilihan.length)) return fail('Pollingnya tidak terbaca');
+    if (voteOf(s, letter.id) >= 0) return fail('Kamu sudah memilih');
+    s.votes = [[letter.id, choice], ...s.votes].slice(0, LETTER.votes);
+    return letterTaken(s, letter.id) ? { ok: true, coins: 0, hearts: 0, wear: null } : takeLetter(s, letter);
   }
 
   // ---------------------------------------------------------------- Stempel harian
@@ -3053,6 +3064,8 @@
     const gifts = obj(data.albumGifts);
     Object.keys(ALBUMS).forEach((id) => { if (Object.hasOwn(gifts, id) && gifts[id]) s.albumGifts[id] = 1; });
     s.letters = [...new Set((Array.isArray(data.letters) ? data.letters : []).filter(letterId))].slice(0, LETTER.keep);
+    const voted = new Set();
+    s.votes = (Array.isArray(data.votes) ? data.votes : []).filter((x) => Array.isArray(x) && letterId(x[0]) && [0, 1, 2, 3].includes(x[1]) && !voted.has(x[0]) && voted.add(x[0])).map((x) => [x[0], x[1]]).slice(0, LETTER.votes);
     const worn = obj(data.giftWear);
     PET_LOOK.baju.list.slice(1).forEach(([id]) => { if (Object.hasOwn(worn, id) && worn[id]) s.giftWear[id] = 1; });
     // Simpanan sebelum ada level langsung berdiri di level yang pantas, tanpa rentetan kartu.
@@ -3082,7 +3095,7 @@
   return {
     BRANCHES, BRANCH_IDS, PLACE_IDS, ALL_CATS, WAVE, atBranch, hotelAt, owns, nextBranch, grown, floorList, facilityName, branchNeeds, branchOpen, branchReady, visit, emptyJar, jarLimit, jarTotal, findCount, pickWave,
     PET, PET_LOOK, PET_PARTS, HOTEL_LETTERS, KID, TRICKS, cleanName, renameHotel, petOpen, petLook, petType, adoptPet, petReady, patPet, petFloor, playKid,
-    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, LETTER, letterTaken, takeLetter, NEWS, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
+    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, LETTER, letterTaken, takeLetter, voteOf, vote, NEWS, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
     toCode, fromCode,
     VERSION, MAX_FLOORS, MAX_QUEUE, MAX_ROOM_LEVEL, MAX_FACILITY_LEVEL, MAX_STAFF_LEVEL, OFFLINE_CAP, URGENT,
     WAGE_PERIOD, REPAIR_TAPS, RIOT_TAPS, FIRST_EVENT_AT, SULTAN_LEVEL, NEEDS, CATS, TRAITS, TRAIT_IDS, ROOM_LEVELS,

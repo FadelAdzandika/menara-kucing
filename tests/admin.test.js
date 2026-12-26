@@ -16,7 +16,7 @@ async function siap() {
   const { admin } = await p('adminMasuk', { nama: 'admin', sandi: 'rahasia1' });
   return { redis, panggil, p, admin, bos };
 }
-const SEMUA = ['adminRingkas', 'adminDaftar', 'adminKode', 'adminKirim', 'adminSurat', 'adminTarik'];
+const SEMUA = ['adminRingkas', 'adminDaftar', 'adminKode', 'adminKirim', 'adminSurat', 'adminTarik', 'adminSaran', 'adminSaranBeres', 'adminSaranHapus'];
 const surat = (x) => ({ id: 'surat0001', judul: 'Halo', isi: 'Selamat\nmain', koin: 500, hari: 7, ...x });
 
 test('admin: hanya akun berperan admin yang bisa masuk, dan token game saja tidak cukup', async () => {
