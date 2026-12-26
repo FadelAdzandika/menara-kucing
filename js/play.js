@@ -5,15 +5,15 @@
   const HINT = { menara: 'Tap untuk menjatuhkan kucing', ikan: 'Geser mangkuk ke kiri dan kanan', lift: 'Satu mukanya beda. Tap pelakunya!', umpet: 'Ada ekor atau telinga? Tap!', cuci: 'Gosok, bilas, lalu lap sampai kering', seluncur: 'Geser kucingnya, ambil ikannya' };
   /** Tutorial tiga langkah, tampil bersama contoh main saat permainan pertama kali dibuka. */
   const TUTOR = {
-    menara: ['Tap saat kucing pas di atas menara', 'Kalau terlalu miring, menaranya goyang!', 'Meleset tiga kali, permainan selesai'],
+    menara: ['Tap saat kucing pas di atas menara', 'Kalau goyang, seimbangkan sebelum roboh!', 'Meleset atau roboh tiga kali, permainan selesai'],
     ikan: ['Geser mangkuk ke kiri dan kanan', 'Tadah ikannya, yang emas bernilai 3', 'Sandal tidak bernilai, biarkan jatuh'],
     lift: ['Ada yang kentut di dalam lift!', 'Cari satu kucing yang mukanya beda', 'Tap dia sebelum waktunya habis'],
     umpet: ['Kucing bersembunyi di balik benda', 'Cari ekor atau telinga yang kelihatan', 'Tap untuk menemukannya'],
-    seluncur: ['Geser ke kiri dan kanan', 'Ambil ikan, lewati tanjakan untuk terbang', 'Kena gundukan? Cuma terguling, lanjut lagi'],
+    seluncur: ['Geser ke kiri dan kanan', 'Ambil ikan, lewati tanjakan untuk terbang', 'Tiga kali kena gundukan, permainan selesai'],
     cuci: ['Gosok lumpurnya pakai spons', 'Bilas busanya pakai air', 'Lap pakai handuk sampai kinclong'],
   };
-  const SAY = { pas: 'Pas!', luput: 'Meleset!', emas: '+3', ikan: '+1', sandal: 'Sandal Pak Kumis!', kena: 'Ketahuan!', salah: 'Bukan aku!', telat: 'Telat!', ketemu: 'Ketemu!', kosong: 'Kosong!', bersih: 'Kinclong!', air: 'Bilas!', lap: 'Keringkan!', goyang: 'Awas, goyang!', lompat: 'Wuuus!', gubrak: 'Gedubrak!' };
-  const SOUND = { pas: 'buy', hap: 'tap', luput: 'no', ikan: 'tap', emas: 'coin', sandal: 'no', kena: 'coin', salah: 'no', telat: 'no', ketemu: 'coin', kosong: 'tap', busa: 'tap', bilas: 'care', bersih: 'coin', air: 'buy', lap: 'buy', goyang: 'no', lompat: 'buy', gubrak: 'no' };
+  const SAY = { pas: 'Pas!', luput: 'Meleset!', emas: '+3', ikan: '+1', sandal: 'Sandal Pak Kumis!', kena: 'Ketahuan!', salah: 'Bukan aku!', telat: 'Telat!', ketemu: 'Ketemu!', kosong: 'Kosong!', bersih: 'Kinclong!', air: 'Bilas!', lap: 'Keringkan!', goyang: 'Awas, goyang!', roboh: 'Yah, roboh!', lompat: 'Wuuus!', gubrak: 'Gedubrak!', hati: 'Nyawa bertambah!', pagi: 'Lereng Pagi!', senja: 'Hutan Senja!', malam: 'Desa Malam!', gua: 'Gua Es!', permen: 'Negeri Permen!' };
+  const SOUND = { pas: 'buy', hap: 'tap', luput: 'no', ikan: 'tap', emas: 'coin', sandal: 'no', kena: 'coin', salah: 'no', telat: 'no', ketemu: 'coin', kosong: 'tap', busa: 'tap', bilas: 'care', bersih: 'coin', air: 'buy', lap: 'buy', goyang: 'no', roboh: 'no', lompat: 'buy', gubrak: 'no', hati: 'coin', pagi: 'build', senja: 'build', malam: 'build', gua: 'build', permen: 'build' };
   let now = null; // permainan yang sedang tampil
 
   const readyHTML = ({ id, paint, icon }) => `<div class="g-ready"><span class="art" aria-hidden="true">${paint('gamecard', id)}</span><b>${HINT[id]}</b><span class="g-go btn">Tap untuk mulai</span><button class="link" data-g="how">${icon('buku')} Cara main</button></div>`;
@@ -45,11 +45,11 @@
     const rules = RULES[options.id];
     const { box, icon } = options;
     box.innerHTML = `<div class="g-head"><div class="g-title"><b>${options.title}</b><div class="g-say" aria-live="polite"></div></div><span class="g-lives" role="img"></span><span class="g-round" hidden></span><span class="g-points"><span class="g-score" aria-live="polite">0</span>${options.best() ? `<small class="g-best">Rekor ${options.best()}</small>` : ''}</span><button class="icon-btn" data-g="close" aria-label="Keluar dari permainan">${icon('tutup')}</button></div>
-      <div class="g-bar"${options.id === 'menara' ? ' hidden' : ''}><i></i></div><div class="g-area"><div class="g-field" tabindex="0" role="application" aria-label="${HINT[options.id]}"><div class="g-back">${options.paint('scenery', options.id)}</div><div class="g-items"></div></div><div class="g-start"${ready ? ' hidden' : ''}>${ready ? '' : readyHTML(options)}</div><div class="g-end" hidden></div></div><p class="g-hint">${HINT[options.id]}</p>`;
+      <div class="g-bar"${['menara', 'seluncur'].includes(options.id) ? ' hidden' : ''}><i></i></div><div class="g-area"><div class="g-field" tabindex="0" role="application" aria-label="${HINT[options.id]}"><div class="g-back">${options.paint('scenery', options.id)}</div><div class="g-items"></div></div><div class="g-start"${ready ? ' hidden' : ''}>${ready ? '' : readyHTML(options)}</div><div class="g-end" hidden></div></div><p class="g-hint">${HINT[options.id]}</p>`;
     box.hidden = false;
     box.dataset.game = options.id;
     box.classList.toggle('waiting', !ready);
-    now = { ...options, demo: null, done: false, waiting: !ready, rules, s: rules.create({ types: options.types, rider: options.rider, rng: Math.random }), nodes: new Map(), last: 0, scale: 1, keys: 0, keysY: 0, field: box.querySelector('.g-field'), items: box.querySelector('.g-items') };
+    now = { ...options, place: undefined, far: undefined, demo: null, done: false, waiting: !ready, rules, s: rules.create({ types: options.types, rider: options.rider, rng: Math.random }), nodes: new Map(), last: 0, scale: 1, keys: 0, keysY: 0, field: box.querySelector('.g-field'), items: box.querySelector('.g-items') };
     fit();
     if (!ready && options.fresh()) teach();
     if (now.demo) box.querySelector('[data-g="go"]').focus({ preventScroll: true }); else now.field.focus({ preventScroll: true });
@@ -138,6 +138,21 @@
     nodes.forEach((node, id) => { if (!seen.has(id)) { node.remove(); nodes.delete(id); } });
   }
 
+  /** Latar baru memudar di atas yang lama saat tempatnya berganti. */
+  function travel(place) {
+    if (now.place === place) return;
+    const first = now.place === undefined;
+    now.place = place;
+    if (first && place === 'pagi') return;
+    const back = now.box.querySelector('.g-field > .g-back');
+    const next = document.createElement('div');
+    next.className = 'g-back';
+    next.innerHTML = now.paint('scenery', now.id, place);
+    back.after(next);
+    if (first || !next.animate) { back.remove(); return; }
+    next.animate([{ opacity: 0 }, { opacity: 1 }], 900).onfinish = () => back.remove();
+  }
+
   function draw() {
     const { s, rules, nodes, items } = now;
     paintScene(rules.scene(s), nodes, items, 'button');
@@ -150,6 +165,11 @@
       lives.innerHTML = now.icon('heart').repeat(st.left);
       lives.setAttribute('aria-label', `Kesempatan ${st.left}`);
     }
+    if (st.place) {
+      travel(st.place);
+      const far = now.box.querySelector('.g-round');
+      if (now.far !== st.far) { now.far = st.far; far.hidden = false; far.textContent = `${st.far} m`; }
+    }
     if (st.kind === 'round') {
       const round = now.box.querySelector('.g-round');
       const text = `${st.round}/${st.rounds}`;
@@ -160,7 +180,7 @@
 
   function finish() {
     const end = now.box.querySelector('.g-end');
-    end.innerHTML = now.end(now.s.score);
+    end.innerHTML = now.end(now.s.score, now.far);
     end.hidden = false;
     now.done = true;
     now.shownAt = performance.now();

@@ -192,7 +192,7 @@
     { id: 'lift', name: 'Siapa yang Kentut?', how: 'Cari pelakunya sebelum lift terbuka', unit: 'pelaku', target: 8 },
     { id: 'umpet', name: 'Petak Umpet', how: 'Cari kucing dari ekor dan telinganya', unit: 'kucing', target: 22 },
     { id: 'cuci', name: 'Cuci Kucing', how: 'Gosok, bilas, lalu lap sampai kinclong', unit: 'kucing', target: 10 },
-    { id: 'seluncur', name: 'Kucing Seluncur', how: 'Meluncur naik kardus, ambil ikannya', unit: 'poin', target: 70 },
+    { id: 'seluncur', name: 'Kucing Seluncur', how: 'Meluncur sejauh mungkin, ambil ikannya', unit: 'poin', target: 100 },
   ];
 
   // Kucing milik pemain: tinggal di hotel, jalan-jalan antarlantai, dan dielus sekali sehari untuk hati.

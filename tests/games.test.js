@@ -49,7 +49,7 @@ test('ikan: 30 detik, semua yang jatuh bisa ditangkap, sandal tidak mengurangi n
   let greedy = 0;
   let idle = 0;
   for (let seed = 1; seed <= 20; seed++) {
-    const { s, seconds } = run('ikan', seed, (x, r) => { const f = x.items.filter((i) => i.y < G.FISH.bowl).sort((a, b) => b.y - a.y)[0]; if (f) r.move(x, x.x + Math.max(-7, Math.min(7, f.x - x.x))); });
+    const { s, seconds } = run('ikan', seed, (x, r) => { const f = x.items.filter((i) => !i.in && i.y < G.FISH.bowl).sort((a, b) => b.y - a.y)[0]; if (f) r.move(x, x.x + Math.max(-7, Math.min(7, f.x - x.x))); });
     assert.ok(Math.abs(seconds - G.FISH.time) < 0.1);
     greedy += s.score / 20;
     idle += run('ikan', seed, () => {}).s.score / 20;
@@ -61,6 +61,12 @@ test('ikan: 30 detik, semua yang jatuh bisa ditangkap, sandal tidak mengurangi n
   s.items = [{ id: 1, kind: 'sandal', x: s.x, y: G.FISH.bowl - 1, v: 200, spin: 0, r: 0 }];
   G.RULES.ikan.step(s, DT);
   assert.deepEqual([s.score, s.news[0]], [0, 'sandal']);
+  // Ikan di pinggir mangkuk ikut terhitung sekali, lalu hilang di balik badan mangkuk (324 sampai 372), bukan menembusnya.
+  s.news = [];
+  s.items = [{ id: 2, kind: 'ikan', x: s.x + 50, y: G.FISH.bowl - 1, v: 200, spin: 0, r: 0 }];
+  for (let i = 0; i < 30 && s.items.length; i++) { G.RULES.ikan.step(s, DT); s.items.forEach((f) => assert.ok(!f.in || (f.y < G.FISH.deep && Math.abs(f.x - s.x) <= G.FISH.reach))); }
+  assert.deepEqual([s.score, s.news, s.items.length], [1, ['ikan'], 0]);
+  assert.ok(G.RULES.ikan.scene(s).find((x) => x.id === 'mangkuk').front, 'mangkuk di depan ikan');
 });
 
 test('lift: selalu tepat satu pelaku, salah atau telat tidak menghentikan permainan', () => {
@@ -111,13 +117,23 @@ test('menara: tumpukan miring bergoyang, yang lurus tetap diam, dan bisa diseimb
   };
   const straight = build([0, 0, 0, 0, 0, 0, 0]);
   assert.ok(straight.wobble < 0.01 && Math.abs(menara.sway(straight, 6)) < 0.1);
-  const leaning = build([0, 24, 24, 24, 24, 24, 24]);
-  assert.ok(leaning.wobble > 0.9 && leaning.news.includes('goyang'));
+  const leaning = build([0, 15, 15, 15, 15, 15, 15]);
+  assert.ok(leaning.wobble > 0.6 && leaning.news.includes('goyang'));
   assert.equal(menara.sway(leaning, 1), 0, 'penopangnya diam');
   let far = 0;
   for (let i = 0; i < 240; i++) { menara.step(leaning, 1 / 60); far = Math.max(far, Math.abs(menara.topX(leaning) - leaning.cats[6].x)); }
-  assert.ok(far > 15 && far < G.STACK.reach, 'goyangnya terasa tapi tetap bisa dikejar: ' + far);
-  assert.equal(leaning.lives, G.STACK.lives, 'goyang tidak menjatuhkan kucing');
+  assert.ok(far > 12 && far < G.STACK.reach, 'goyangnya terasa tapi tetap bisa dikejar: ' + far);
+  assert.equal(leaning.lives, G.STACK.lives, 'goyang ringan tidak menjatuhkan kucing');
+  // Terlalu miring: ada waktu untuk menyeimbangkan, lalu roboh sekali, dan sisanya tenang kembali.
+  const falling = build([0]);
+  [40, 80, 120, 160].forEach((x, i) => { falling.cats.push({ id: 50 + i, type: TYPES[0], x, h: (i + 1) * G.STACK.layer }); falling.score++; });
+  for (let i = 0; i < 100; i++) menara.step(falling, 1 / 60);
+  assert.equal(falling.cats.length, 5, 'tidak langsung roboh');
+  for (let i = 0; i < 60; i++) menara.step(falling, 1 / 60);
+  assert.deepEqual([falling.lives, falling.score, falling.news.filter((x) => x === 'roboh').length], [G.STACK.lives - 1, 5, 1]);
+  assert.ok(falling.cats.length >= 2 && falling.cats.length < 5 && Math.abs(menara.lean(falling)) <= G.STACK.safe);
+  for (let i = 0; i < 400; i++) menara.step(falling, 1 / 60);
+  assert.ok(falling.lives === G.STACK.lives - 1 && falling.wobble < 0.6 && !falling.slips.length, 'roboh sekali saja');
   assert.ok(build([0, 24, 24, 24, -30, -30, 0]).wobble < 0.5, 'menaruh di sisi sebaliknya menenangkan');
   assert.ok(build([0, 24, 24, 24, 0, 0, 0, 0, 0, 0]).wobble < 0.05, 'tumpukan lurus di atasnya menenangkan');
 });
@@ -158,33 +174,45 @@ test('cuci: digosok, dibilas, lalu dilap; alatnya berganti sendiri, mengangkat s
   assert.equal(run('cuci', 9, () => {}).s.score, 0, 'diam saja tidak dihukum dan tidak dapat nilai');
 });
 
-test('seluncur: jalur ikannya selalu bisa dilewati, menabrak tidak mengurangi nilai, dan selesai tepat waktu', () => {
+test('seluncur: tanpa batas waktu, nyawa habis baru selesai, dan tempatnya berganti', () => {
   const { SLIDE } = G;
   let good = 0;
   let idle = 0;
-  let crash = 0;
   for (let seed = 1; seed <= 30; seed++) {
-    let falls = 0;
     const aim = (s) => s.items.filter((f) => f.kind === 'ikan' && f.y > SLIDE.y).sort((a, b) => a.y - b.y)[0];
-    const play = run('seluncur', seed, (s, r) => { const f = aim(s); if (f) r.move(s, s.goal + Math.max(-6, Math.min(6, f.x - s.goal))); falls += s.fall === SLIDE.fall ? 1 : 0; assert.ok(s.items.length < 40 && s.marks.length < 12); });
-    assert.ok(Math.abs(play.seconds - SLIDE.time) < 0.1);
-    crash += falls / 30;
+    const places = new Set();
+    const play = run('seluncur', seed, (s, r) => {
+      const f = s.score < 60 && aim(s);
+      if (f) r.move(s, s.goal + Math.max(-7, Math.min(7, f.x - s.goal)));
+      places.add(r.status(s).place);
+      assert.ok(s.items.length < 40 && s.marks.length < 12);
+    });
+    assert.equal(play.s.lives, 0);
+    assert.ok(places.size >= Math.min(5, 1 + play.s.stage), 'tempat ' + [...places]);
     good += play.s.score / 30;
     let before = 0;
     idle += run('seluncur', seed, (s) => { assert.ok(s.score >= before); before = s.score; }).s.score / 30;
   }
-  assert.ok(good > 90 && good < 200 && idle < good * 0.6 && idle > 5, `rajin ${good}, diam ${idle}`);
-  assert.ok(crash < 0.5, 'mengikuti ikan hampir tidak pernah menabrak: ' + crash);
-  const s = G.RULES.seluncur.create({ types: TYPES, rng: E.makeRng(1), rider: 'telon' });
+  assert.ok(good > 60 && idle < good * 0.7 && idle > 5, `rajin ${good}, diam ${idle}`);
+  const R = G.RULES.seluncur;
+  const s = R.create({ types: TYPES, rng: E.makeRng(1), rider: 'telon' });
   assert.equal(s.type, 'telon');
-  [NaN, undefined, 1e9, -1e9].forEach((x) => G.RULES.seluncur.move(s, x));
+  [NaN, undefined, 1e9, -1e9].forEach((x) => R.move(s, x));
   assert.ok(s.goal >= 30 && s.goal <= G.FIELD.w - 30);
-  const meet = (kind) => { s.items = [{ id: 9999, kind, x: s.x, y: SLIDE.y + 1, w: 60 }]; s.news = []; G.RULES.seluncur.step(s, DT); return s.news; };
-  assert.deepEqual(meet('gundukan'), ['gubrak']);
-  assert.deepEqual(meet('gundukan'), [], 'tidak terguling dua kali berturut-turut');
+  const meet = (kind) => { s.items = [{ id: 9999, kind, x: s.x, y: SLIDE.y + 1, w: 60 }]; s.news = []; R.step(s, DT); return s.news; };
+  assert.deepEqual([meet('gundukan'), s.lives], [['gubrak'], 2]);
+  assert.deepEqual([meet('gundukan'), s.lives], [[], 2], 'tidak kehilangan dua nyawa berturut-turut');
   s.fall = s.safe = 0;
+  assert.deepEqual([meet('hati'), s.lives], [['hati'], 3]);
+  assert.deepEqual([meet('hati'), s.lives], [['hati'], 3], 'nyawa tidak lebih dari tiga');
   assert.deepEqual(meet('lompatan'), ['lompat']);
-  assert.deepEqual(meet('gundukan'), [], 'melompat melewati gundukan');
+  assert.deepEqual([meet('gundukan'), s.lives], [[], 3], 'melompat melewati gundukan');
+  s.air = 0;
+  for (let i = 0; i < 5; i++) { s.far = SLIDE.place * (i + 1) - 0.01; s.items = []; s.news = []; R.step(s, DT); assert.deepEqual(s.news, [SLIDE.places[(i + 1) % 5][0]]); }
+  s.lives = 1;
+  assert.deepEqual([meet('gundukan'), s.lives, s.over], [['gubrak'], 0, false]);
+  for (let i = 0; i < 70; i++) { s.items = []; R.step(s, DT); }
+  assert.ok(s.over, 'selesai sesudah guling terakhir');
 });
 
 test('tutorial: contoh main tiap permainan berhasil mencetak nilai, jarinya tidak keluar lapangan', () => {

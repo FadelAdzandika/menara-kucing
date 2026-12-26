@@ -1808,6 +1808,41 @@
         path('M22 28L10 49Q11 56 23 50T37 51Q43 56 47 51T60 51L48 28Z','white')+
         path('M31 6Q35-1 39 6L55 35Q35 43 15 35Z','#359780')+
         path('M31 6Q35-1 39 6L51 27Q49 32 42 28T31 30Q26 35 18 30Z','white'),ink,2.5)],
+    cemara:[70,92,flat('M4 85Q32 77 66 85Q57 94 4 88','#efb8a6')+
+      outlined(box(29,64,12,22,3,'#ae6146')+
+        path('M35 5L55 36H49L62 55H54L67 74Q35 84 3 74L16 55H8L21 36H15Z','#774260')+
+        path('M25 23L10 52Q34 65 60 52L45 23Z','#ad5267')+
+        path('M31 7Q35 0 39 7L54 34Q35 44 16 34Z','#de7066')+
+        path('M31 6Q35 0 39 6L50 25Q45 29 40 24T30 26Q26 30 20 26Z','#fff1d6')+
+        line('M17 43Q35 56 53 43M11 63Q35 76 59 63',ink,2),ink,2.5)+
+      outlined(dot(22,47,4,gold)+dot(35,50,4,milk)+dot(48,47,4,gold)+dot(16,66,4,milk)+
+        dot(29,70,4,gold)+dot(42,70,4,milk)+dot(55,66,4,gold),ink,1.7)],
+    lampion:[70,92,flat('M6 85Q35 76 64 85Q56 94 6 88','#999bdc')+
+      dot(35,31,31,'#fff29b',' opacity=".38"')+
+      outlined(box(30,40,10,42,3,'#575482')+box(23,75,24,10,3,'#7879ad')+
+        path('M15 22H55L49 48H21Z',gold)+flat('M19 26H51L45 40H25Z','#fff6aa')+
+        line('M26 24L29 46M44 24L41 46')+box(18,45,34,6,3,'#575482')+
+        dot(35,7,5,gold)+path('M11 23L29 9H41L59 23Z','#a56eaa')+
+        path('M12 18Q17 14 22 14Q35 0 48 14Q61 16 59 22Q57 27 50 23Q44 20 39 25T28 24Q24 20 17 24Q7 26 12 18Z','white')+
+        path('M16 85Q16 78 25 79Q34 69 43 79Q54 76 55 85Z','#edf4ff'),ink,2.5)],
+    kristal:[70,92,flat('M2 84Q35 75 68 84Q55 95 2 87','#7bcadf')+
+      outlined(path('M25 80L18 28L35 3L50 28L44 80Z','#46dbda')+
+        flat('M35 5L32 35L19 28ZM32 35L49 28L43 79L35 79Z','#b3fff6')+
+        line('M19 28L32 35L49 28M32 35L35 79','#288fac')+
+        path('M20 84L4 58L7 39L24 49L35 84Z','#65b8fc')+
+        path('M34 84L46 51L63 35L66 59L51 84Z','#63f1ed')+
+        flat('M8 41L17 60L5 58ZM48 52L62 38L54 60L37 82Z','white')+
+        line('M5 58L17 60L24 50M17 60L28 83M46 51L54 60L65 59M54 60L44 83','#338ac0'),ink,2.5)+
+      line('M29 19l-5 8M24 37l1 6','white',3)+cast(gleam,55,18,.67)],
+    lolipop:[70,92,flat('M5 85Q36 78 65 85Q52 94 5 88','#f0b5ce')+
+      outlined(box(30,42,10,44,4,milk)+dot(35,30,27,'#ff688e')+
+        line('M35 30C29 23 48 21 45 33C42 48 19 43 19 28C19 7 50 5 56 24Q61 44 39 53',milk,6)+
+        path('M35 60Q7 39 13 68Q15 75 35 64Q55 75 57 68Q63 39 35 60Z','#59ddc7')+
+        dot(35,62,6,'#9ff9db'),ink,2.6)+line('M16 18Q20 11 28 10','white',3)],
+    hati:[48,48,outlined(path('M24 12C14-2-3 10 4 25Q8 34 21 43Q24 45 27 43Q40 34 44 25C51 10 34-2 24 12Z','#ff5483'),ink,2.6)+
+      flat('M5 24Q23 44 44 22Q42 31 26 42Q24 44 21 41Q8 31 5 24','#d72e68')+
+      line('M9 17Q10 12 15 12','white',3.5)+dot(16,22,2.4,ink)+dot(32,22,2.4,ink)+
+      line('M21 25q3 5 6 0',ink,2.2)+line('M11 26h3M34 26h3','#ffb2bb',3)+cast(gleam,39,9,.72)],
     jejak:[60,16,path('M3 0V16M57 0V16','none',' stroke="#a3cfe8" stroke-width="4" stroke-linecap="butt"')],
     cipratan:[104,56,outlined(path('M13 50Q-3 40 14 35Q-4 11 25 24Q18 2 40 19Q52-14 62 18Q90-1 79 26Q109 13 93 36Q109 48 82 51Q47 57 13 50Z','white')+
       dot(9,10,4,'white')+dot(91,7,3,'white')+dot(99,28,3,'white'),'#629cca',2.5)+
@@ -1888,7 +1923,65 @@
       outlined(path('M25 305Q16 268 60 268H240Q284 268 275 305Z','#fffdf3')+
         box(36,279,228,28,14,'#69d2ea'),ink,3.6);
   }
-  function snowSlope(){
+  // Jaga bagian tengah lintasan tetap lapang untuk benda yang bergerak.
+  function snowField(base,shade){
+    return path('M-120 61Q-12 65 68 53T235 55Q318 65 420 47V560H-120Z',base)+
+      path('M-120 46Q14 68 49 147Q7 103-120 112ZM420 72Q296 97 251 227Q311 157 420 161ZM-120 187Q8 241 49 364Q-9 285-120 289ZM420 265Q305 308 251 462L420 374Z',shade);
+  }
+  function snowSlope(tempat='pagi'){
+    if(tempat==='senja'){
+      const forest=repeat(30,i=>{
+        const y=[32,20,36,27,15][i%5];
+        return 'M'+(i*19-120)+' 70L'+(i*19-113)+' '+(y+23)+'h-4l7-12h-3l6-11 6 11h-3l7 12h-4L'+(i*19-94)+' 70Z';
+      });
+      return box(-120,-180,540,740,0,'#fa889d')+
+        path('M-120 13Q-10-9 99 9T299 6T420 8V82H-120Z','#ffad78')+
+        dot(185,31,24,'#ffd06e')+dot(185,31,17,'#fff3b1')+
+        line('M34 14h33M60 19h25M218 18h38M147 31h32','#ffdda3',3)+
+        path('M-120 35Q-28 5 70 35T230 31T420 32V78H-120Z','#d87083')+
+        flat(forest,'#a05271')+cast(flat(forest,'#694266'),-7,9,1.04)+snowField('#ffe8ce','#ffcea9');
+    }
+    if(tempat==='malam'){
+      const house=outlined(box(0,10,30,20,2,'#745984')+box(21,0,5,12,1,'#875e82')+
+        path('M-4 14L15-2L34 14Z','#474479')+line('M-4 12L15-4L34 12','#d6eaff',4)+
+        box(4,17,8,9,1,'#ffe373')+box(18,17,8,9,1,'#ffe373'),'#292652',1.8);
+      return box(-120,-180,540,740,0,'#202458')+
+        path('M-120 7Q15 46 104 23T294 20T420 16V80H-120Z','#6656ae')+
+        path('M-120-53Q-21-12 44 12C100 32 117-32 200-5S295 13 420-58V-20C282 86 222-9 157 11S81 59-120-11Z','#257e94')+
+        path('M-120-28Q62 52 108 16T238 8Q308 35 420-37C288 57 242 15 184 6S114 50 41 28Z','#66ecc2')+
+        flat('M-120 29L-15 5L84 45L125 26L191 42L267 23L356 40L420 14V76H-120Z','#474585')+
+        repeat(19,i=>dot(i*27-94,(i*17)%37-4,i%3===0?1.6:1,'#fff8cf'))+
+        line('M63 6v8M59 10h8M223 20v6M220 23h6',milk,1.6)+
+        cast(house,21,24,1.1)+cast(house,61,32,.74)+cast(house,156,29,.74)+cast(house,188,17,1.16)+
+        cast(house,240,32,.83)+snowField('#c6cff9','#a6b4ee');
+    }
+    if(tempat==='gua'){
+      const ice=outlined(path('M0 0L13 49L28 0Z','#59e6df')+
+        flat('M4 2L13 43L16 2','#d1ffff'),'#216886',1.8);
+      return box(-120,-180,540,740,0,'#16486b')+
+        path('M-120 17L5 32L45 6L83 39L143 19L177 36L249 8L307 34L420 3V90H-120Z','#228ea9')+
+        path('M-120 55L3 13L22 58L37 35L54 54L66 22L98 59L190 57L220 30L226 52L274 19L287 43L420 27V83H-120Z','#52d5d9')+
+        repeat(18,i=>cast(ice,i*31-120,-8,[1.15,.62,.88,.45,1.03,.7][i%6]))+
+        flat('M-120-180H420V8L288 4L240 12L186 0L125 7L69 1L14 11L-120 1Z','#237d99')+
+        snowField('#c1effa','#93ddf0')+
+        flat('M-120 560V0L16 9L31 66L6 144L19 218L-10 317L23 438L7 560ZM420 560V0L281 5L271 98L296 187L280 259L307 379L276 485L289 560Z','#54c6d7')+
+        flat('M-120 0L16 9L6 144L-23 77L19 218L-120 427ZM420 0L281 5L296 187L347 82L280 259L420 455Z','#268cac')+
+        flat('M10 63l2 9 7 2-7 2-2 9-2-9-7-2 7-2ZM289 232l2 10 7 2-7 2-2 10-2-10-7-2 7-2Z','#eaffff')+
+        line('M36 77l-18 61M285 211l-12 46M8 343l16 57','#edffff',3);
+    }
+    if(tempat==='permen'){
+      const scoop=outlined(path('M0 55L15 18H61L76 55Z','#eaa475')+
+        line('M17 34l23 19M40 31l20 22M34 32L15 53M56 32L36 53','#ffda93',3)+
+        path('M10 27C9-8 66-8 66 27Q76 39 59 37Q50 32 46 41T32 38Q30 31 19 37Q0 41 10 27Z',milk)+
+        line('M22 19l4 3M46 12l-3 4M53 25l4-2','#ff6694',3)+dot(37,4,6,coral),'#a95578',2);
+      const pop=outlined(line('M0 0V38','#a95578',5)+line('M0 0V38',milk,2)+dot(0,0,12,'#ff739a')+
+        line('M0 0q-3-4 3-3C11 6-9 10-8-2Q-6-11 4-8',milk,3),'#a95578',2);
+      return box(-120,-180,540,740,0,'#ffafcf')+
+        path('M-120 19Q-12-1 73 20T228 17T420 19V82H-120Z','#8de8d1')+
+        path('M-120 43Q-38 1 39 40T162 38T284 41T420 27V78H-120Z','#fff8dc')+
+        cast(scoop,22,5,1.05)+cast(scoop,93,21,.68)+cast(scoop,195,9,.93)+
+        cast(pop,12,27,.85,-12)+cast(pop,168,29,.8,9)+cast(pop,286,18,1,12)+snowField('#ffe5f1','#ffc6dc');
+    }
     const lodge=outlined(box(0,9,34,21,2,'#cb7652')+box(24,0,5,10,1,'#b35b4c')+
       path('M-4 13L17-2L38 13Z',coral)+line('M-4 11L17-4L38 11','white',4)+
       box(13,17,8,13,2,'#74465a')+box(4,16,5,6,1,gold)+box(25,16,5,6,1,gold),'#515578',1.6);
@@ -1899,7 +1992,7 @@
       cast(lodge,109,22,.88)+path('M-120 64Q-14 59 77 47T256 52Q326 63 420 49V560H-120Z','#effaff')+
       path('M-120 43Q20 59 61 119Q19 94-120 96ZM420 88Q299 97 232 203Q324 134 420 159ZM-120 201Q31 243 96 357Q16 284-120 278ZM420 299Q306 318 221 438L420 378Z','#e1f3fc');
   }
-  const scenery=id=>svg('scenery',300,380,({cuci:bathroom,menara:skyline,ikan:kitchen,lift:cabin,umpet:storeroom,seluncur:snowSlope})[id](),'xMidYMid slice');
+  const scenery=(id,tempat)=>svg('scenery',300,380,({cuci:bathroom,menara:skyline,ikan:kitchen,lift:cabin,umpet:storeroom,seluncur:()=>snowSlope(tempat)})[id](),'xMidYMid slice');
 
   function gamecard(id){
     const face=c=>outlined(path('M4 16L6 2L16 7Q25 4 34 7L44 2L46 16Q47 25 36 25H14Q3 25 4 16Z',c)+
