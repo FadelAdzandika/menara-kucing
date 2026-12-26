@@ -1170,7 +1170,7 @@
     return s.hearts < d.hearts ? 'locked' : 'shop';
   }
 
-  const BOX_ONLY = 'Hanya dari kotak kejutan';
+  const BOX_ONLY = 'Hanya dari kado gratis';
 
   /** Memasang dekorasi, sekaligus membelinya kalau belum punya. Barang lama di slot itu tetap dimiliki. */
   function placeDecor(s, roomId, id) {
@@ -1236,7 +1236,7 @@
 
   /** Membuka kotak hari ini. Isinya selalu koin dan hati, kadang ditambah barang baru; kotak pertama pasti berisi barang. */
   function openBox(s, rng) {
-    if (!boxReady(s)) return fail('Besok ada kotak lagi');
+    if (!boxReady(s)) return fail(`Kado berikutnya datang jam 0${OPENING_HOUR}.00`);
     const pool = boxPool(s);
     const lucky = pool.length > 0 && (s.box.n === 0 || s.box.dry + 1 >= BOX.dry || rng() < BOX.chance);
     const item = lucky ? pick(pool, rng) : null;

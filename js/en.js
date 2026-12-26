@@ -2122,6 +2122,13 @@
     "Empat yang sama jadi sekandang. Kalau buntu, 1 hati ditukar kandang tambahan": "Four of a kind fill a crate. If you get stuck, 1 heart buys an extra crate",
     "Buntu! 1 hati jadi kandang tambahan": "Stuck! 1 heart buys an extra crate",
     "Buntu! 1 hati, 1 kandang": "Stuck! 1 heart, 1 crate",
+    "Kado gratis": "Free gift",
+    "Lagi jam 07.00": "Next at 07:00",
+    "Semua isi kado sudah terkumpul!": "You've collected everything from the gifts!",
+    "Datang tiap jam 07.00 di jam hotel, ada di tab Menu. Tidak hangus kalau terlambat dibuka. Isinya koin dan hati, kadang ditambah cat atau hiasan yang tidak dijual.": "Arrives every 07:00 hotel time, in the Menu tab. It never expires if you open it late. Inside are coins and hearts, sometimes with a paint or decoration that isn't for sale.",
+    "Dari kado": "From gifts",
+    "Hanya dari kado gratis": "Only from free gifts",
+    "Kado berikutnya datang jam 07.00": "The next gift arrives at 07:00",
   };
 
   const KEY = 'menara-meong-bahasa';
