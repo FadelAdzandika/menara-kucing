@@ -1127,7 +1127,7 @@
       if (p) {
         const back = { act: 'fotoPilih', id: '', label: 'Kembali ke Dinding foto' };
         if (sheet.turun) return ['Turunkan foto?', `<div class="foto-hasil kecil" data-key="besar">${fotoArt('polaroid', p)}</div><p class="note tengah">Foto ini akan hilang dari dinding.</p><div class="actions"><button class="btn plain" data-act="fotoTurun" data-id="ya">Turunkan</button><button class="btn" data-act="fotoTurun" data-id="batal">Batal</button></div>`, back];
-        return ['Atur foto', `<div class="foto-hasil" data-key="besar">${fotoArt('polaroid', p)}</div>
+        return ['Atur foto', `<div class="foto-hasil b-${photoShape}" data-key="besar${photoShape}">${photoShape === 'polaroid' ? fotoArt('polaroid', p) : photo ? `<img src="${photo.url}" alt="Foto ${fotoWho(p)}">` : `<p>${photoFail ? 'Fotonya gagal dibuat. Coba jepret lagi.' : 'Mencetak foto...'}</p>`}</div>
           <div class="actions">${sheet.pilih === wallTop ? `<p class="favorit">${icon('bintang')} Terpajang di lobi</p>` : `<button class="btn" data-act="fotoStar">${icon('bintang')} Jadikan favorit</button>`}</div>
           ${photoButtons()}
           <button class="btn plain foto-lagi" data-act="fotoTurun">Turunkan foto</button>`, back];
@@ -1143,7 +1143,7 @@
       const f = studioNow();
       const pet = { name: state.pet.name, type: E.petType(state.pet.look) };
       if (sheet.jepret) {
-        return ['Hasil foto', `<div class="foto-hasil" data-key="hasil">${photo ? `<img src="${photo.url}" alt="Foto ${f.mates[f.b] ? `${pet.name} dan ${f.mates[f.b].name}` : pet.name}">` : `<p>${photoFail ? 'Fotonya gagal dibuat. Coba jepret lagi.' : 'Mencetak foto...'}</p>`}</div>
+        return ['Hasil foto', `<div class="foto-hasil b-${photoShape}" data-key="hasil">${photo ? `<img src="${photo.url}" alt="Foto ${f.mates[f.b] ? `${pet.name} dan ${f.mates[f.b].name}` : pet.name}">` : `<p>${photoFail ? 'Fotonya gagal dibuat. Coba jepret lagi.' : 'Mencetak foto...'}</p>`}</div>
           <button class="btn${photo && !sheet.pajang ? '' : ' plain'} foto-pajang" data-act="fotoPajang"${photo ? '' : ' aria-disabled="true"'}>${icon('kamera')} ${sheet.pajang ? 'Lihat dinding foto' : 'Pajang di dinding'}</button>
           ${photoButtons()}
           <button class="btn plain foto-lagi" data-act="fotoLagi">Foto lagi</button>`, TO_MENU];
@@ -1470,14 +1470,26 @@
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
-    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+    const pen = canvas.getContext('2d', { willReadFrequently: true });
+    // Saat HP sibuk, gambar yang baru dimuat kadang belum tercetak: kanvasnya masih kosong, jadi dicetak lagi.
+    const empty = () => !pen.getImageData(w >> 1, h >> 1, 1, 1).data[3];
+    for (let i = 0; i < 6 && empty(); i++) {
+      if (i) await new Promise((next) => { setTimeout(next, 80 * i); });
+      pen.drawImage(img, 0, 0, w, h);
+    }
+    if (empty()) throw new Error('kosong');
     const blob = await new Promise((done) => { canvas.toBlob(done, 'image/png'); });
     if (!blob) throw new Error('kosong');
     return { url: URL.createObjectURL(blob), file: new File([blob], name, { type: 'image/png' }) };
   }
 
+  // Bentuk foto yang disimpan atau dibagikan: polaroid saja, tegak untuk story, atau mendatar.
+  const SHAPES = { polaroid: { name: 'Polaroid', size: [1200, 1080], file: 'foto-meong.png' }, story: { name: 'Story', size: [1080, 1920], file: 'foto-meong-story.png' }, lebar: { name: 'Mendatar', size: [1920, 1080], file: 'foto-meong-mendatar.png' } };
+  let photoShape = 'polaroid';
+  /** Foto yang sedang dibuka: hasil jepretan, atau yang dipilih dari dinding. */
+  const photoOpen = () => (sheet.kind === 'studio' ? sheet.entry : state.wall[sheet.pilih]);
   /** Simpan dan Bagikan untuk foto yang sedang dibuka. Bagikan hanya ada kalau HP-nya mendukung. */
-  const photoButtons = () => `<div class="actions">${canShare(photo) ? `<button class="btn plain" data-act="fotoSimpan">${icon('unduh')} Simpan</button><button class="btn plain" data-act="fotoBagi">${icon('bagi')} Bagikan</button>` : `<button class="btn plain${photo ? '' : ' off'}" data-act="fotoSimpan"${photo ? '' : ' aria-disabled="true"'}>${icon('unduh')} Simpan</button>`}</div>`;
+  const photoButtons = () => `<div class="foto-bentuk" role="group" aria-label="Bentuk foto">${Object.entries(SHAPES).map(([id, x]) => `<button data-act="fotoBentuk" data-id="${id}" aria-pressed="${id === photoShape}"><i class="b-${id}" aria-hidden="true"></i>${x.name}</button>`).join('')}</div><div class="actions">${canShare(photo) ? `<button class="btn plain" data-act="fotoSimpan">${icon('unduh')} Simpan</button><button class="btn plain" data-act="fotoBagi">${icon('bagi')} Bagikan</button>` : `<button class="btn plain${photo ? '' : ' off'}" data-act="fotoSimpan"${photo ? '' : ' aria-disabled="true"'}>${icon('unduh')} Simpan</button>`}</div>`;
   let photoJob = 0; // foto yang terakhir diminta; cetakan sebelumnya yang baru selesai dibuang
   /** Mencetak satu foto (bentuknya sama dengan isi state.wall) jadi PNG, untuk disimpan atau dibagikan. */
   async function drawPhoto(p) {
@@ -1487,8 +1499,12 @@
     const mine = sheet;
     const job = ++photoJob;
     const cat = (x) => x && { name: x.name, type: E.petType(x.look) };
+    const shape = SHAPES[photoShape];
     let pic = null;
-    try { pic = await toPNG(StudioArt.polaroid(p.latar, p.pose, cat(p.a), cat(p.b), fotoDate(p.hari, { day: 'numeric', month: 'long', year: 'numeric' })), 1200, 1080, 'foto-meong.png'); } catch (e) { /* ditandai gagal di bawah */ }
+    try {
+      const plainPic = StudioArt.polaroid(p.latar, p.pose, cat(p.a), cat(p.b), fotoDate(p.hari, { day: 'numeric', month: 'long', year: 'numeric' }));
+      pic = await toPNG(photoShape === 'polaroid' ? plainPic : StudioArt.bagikan(p.latar, plainPic, photoShape, Lang.t('Main bareng kucingku!'), 'menara-kucing.vercel.app'), ...shape.size, shape.file);
+    } catch (e) { /* ditandai gagal di bawah */ }
     if (sheet !== mine || job !== photoJob) { if (pic) URL.revokeObjectURL(pic.url); return; }
     photo = pic;
     photoFail = !pic;
@@ -3238,12 +3254,19 @@
       animate($('sheet').querySelector('.foto-hasil'), [{ filter: 'brightness(3)', opacity: 0.4 }, { filter: 'none', opacity: 1 }], 420);
     },
     fotoLagi() { play('tap'); sheet.jepret = false; render(); $('sheet').querySelector('.sheet-body').scrollTop = 0; },
+    fotoBentuk(id) {
+      if (id === photoShape || !photoOpen()) return;
+      play('tap');
+      photoShape = id;
+      drawPhoto(photoOpen());
+      render();
+    },
     fotoSimpan(id, el) {
       if (!photo) { attempt({ ok: false, reason: 'Fotonya belum siap' }, el); return; }
       play('tap');
       const link = document.createElement('a');
       link.href = photo.url;
-      link.download = 'foto-meong.png';
+      link.download = photo.file.name;
       link.click();
     },
     fotoBagi() {

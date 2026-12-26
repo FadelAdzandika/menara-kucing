@@ -2484,6 +2484,11 @@
     "Pajang sampai {} hasil Studio foto. Foto favorit dibingkai di lobi.": "Hang up to {} studio photos. Your favorite is framed in the lobby.",
     "Terbuka setelah Cabang Pantai dibuka": "Opens after you open the Beach Branch",
     "Terbuka setelah Cabang Gunung dibuka": "Opens after you open the Mountain Branch",
+    "Bentuk foto": "Photo format",
+    "Polaroid": "Polaroid",
+    "Story": "Story",
+    "Mendatar": "Landscape",
+    "Main bareng kucingku!": "Come play with my cat!",
   };
 
   const KEY = 'menara-meong-bahasa';

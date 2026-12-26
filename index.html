@@ -2205,6 +2205,16 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .ke-dinding .ico { width: 18px; height: 18px; }
 .note.tengah { text-align: center; }
 .foto-hasil .fd-polaroid { display: block; width: min(100%, 50vh); transform: rotate(-2deg); filter: drop-shadow(0 6px 0 #9b582c55); }
+.foto-hasil:is(.b-story, .b-lebar) { padding: 14px; }
+.foto-hasil:is(.b-story, .b-lebar) img { transform: none; border-radius: 12px; }
+.foto-hasil.b-story img { max-height: 44vh; }
+.foto-bentuk { display: flex; gap: 8px; margin: 12px 0 10px; }
+.foto-bentuk button { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 7px; border: 2px solid #a2c6bd; border-radius: 13px; background: #fffefa; font-weight: 700; font-size: 14px; }
+.foto-bentuk button[aria-pressed="true"] { border-color: #164e50; background: #dbf3ea; box-shadow: 0 3px #164e50; }
+.foto-bentuk i { flex: none; width: 17px; height: 17px; border: 2px solid currentColor; border-bottom-width: 5px; border-radius: 3px; }
+.foto-bentuk .b-story { width: 12px; height: 20px; border-bottom-width: 2px; }
+.foto-bentuk .b-lebar { width: 22px; height: 13px; border-bottom-width: 2px; }
+@media (max-width: 385px) { .foto-bentuk { gap: 6px; } .foto-bentuk button { gap: 5px; padding: 0 4px; font-size: 12.5px; } .foto-bentuk .b-lebar { width: 18px; height: 11px; } }
 .foto-hasil.kecil { min-height: 0; padding: 18px; }
 .foto-hasil.kecil .fd-polaroid { width: min(70%, 30vh); }
 .favorit { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin: 0; border-radius: 13px; background: #fff0b8; font-weight: 800; }

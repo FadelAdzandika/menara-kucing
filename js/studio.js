@@ -111,7 +111,29 @@ const label=[a,b].filter(Boolean).map(c=>c.name||'Meong').join(' & ')
 const txt=(t,y,size,font)=>`<text x="200" y="${y}" font-size="${size}" text-anchor="middle" font-family="${font},sans-serif" font-weight="${size===16?700:400}" fill="${ink}">${String(t).replaceAll('&','&amp;').replaceAll('<','&lt;')}</text>`
 return svg(r(1,1,398,358,'#fffdf6',7,ink)+g(20,19,latar(id).replace('<svg ','<svg width="360" height="246" ')+pasangan(pose,a,b).replace('<svg ','<svg width="360" height="246" ')+r(0,0,360,246,'none',2,ink))+txt(label,306,Math.min(25,490/label.length),'Bungee')+txt(date,333,16,'Plus Jakarta Sans')+paw(47,320,1)+heart(351,315,1.2,14),400,360)
 }
-globalThis.StudioArt={latar,pasangan,polaroid}
+/** Foto untuk dibagikan. bentuk: 'story' (tegak 9:16) atau 'lebar' (16:9); foto = hasil polaroid(). Isi penting dijauhkan dari tepi atas dan bawah yang tertutup tombol story. */
+const SUASANA={lobi:['#ffd66e','#ff9d5c','#fff3c4'],pantai:['#ffb45e','#f2688b','#ffe9a8'],salju:['#a8e0fb','#6f93e6','#ffffff'],bintang:['#5a4fb0','#28265f','#ffe08a'],sakura:['#ffc9dd','#8fdcc8','#ffffff'],konser:['#8a55d6','#3a2478','#ffcf5c']}
+function bagikan(id,foto,bentuk,slogan,alamat){
+const tegak=bentuk==='story',W=tegak?360:640,H=tegak?640:360,[a,b,c]=SUASANA[id]||SUASANA.lobi
+const cx=tegak?180:236,cy=tegak?318:180,w=tegak?306:338,h=w*.9
+const teks=(t,x,y,size,font,fill,bobot=400)=>`<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" font-family="${font},sans-serif" font-weight="${bobot}" fill="${fill}">${String(t).replaceAll('&','&amp;').replaceAll('<','&lt;')}</text>`
+let s=`<defs><linearGradient id="bg-${id}-${bentuk}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#bg-${id}-${bentuk})"/>`
+for(let i=0;i<18;i++)s+=`<path d="M0 0L-52 -620H52Z" fill="${c}" opacity=".2" transform="translate(${cx} ${cy}) rotate(${i*20+5})"/>`
+const hias=tegak?[[34,92,1.3],[322,70,1],[24,196,.9],[338,170,1.2],[30,476,1.2],[334,496,1.4],[66,590,1],[290,604,.9],[180,34,.9]]:[[26,38,1],[24,316,1.2],[446,44,1.1],[610,60,1.2],[616,300,1.2],[430,322,1],[236,14,.7]]
+hias.forEach(([x,y,z],i)=>{s+=i%3===0?paw(x,y,z*1.25):i%3===1?heart(x,y,z*1.15,i%2?14:-14):spark(x,y,z*1.3)})
+const n=tegak?9:16
+s+=`<path d="M-4 -4Q${W/2} ${tegak?44:34} ${W+4} -4" fill="none" stroke="${ink}" stroke-width="2"/>`
+for(let i=0;i<n;i++){const k=(i+.5)/n,y=(tegak?48:38)*2*k*(1-k)-4;s+=`<path d="M${W*k-11} ${y}h22l-11 20z" fill="${['#e8475c','#ffcb4d','#1aa39b'][i%3]}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>`}
+const sudut=tegak?-3:-3
+s+=`<g transform="translate(${cx} ${cy}) rotate(${sudut})"><rect x="${-w/2+5}" y="${-h/2+9}" width="${w}" height="${h}" rx="7" fill="${ink}" opacity=".28"/>${foto.replace('<svg ',`<svg x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" `)}</g>`
+const papan=(x,y,w)=>`<rect x="${x-w/2}" y="${y+4}" width="${w}" height="46" rx="12" fill="${ink}"/><rect x="${x-w/2}" y="${y}" width="${w}" height="46" rx="12" fill="#c9443f" stroke="${ink}" stroke-width="3"/><rect x="${x-w/2+5}" y="${y+5}" width="${w-10}" height="36" rx="8" fill="none" stroke="#ffd77a" stroke-width="1.6"/>`+teks('MENARA MEONG',x,y+31,w/10.6,'Bungee','#fff3cf')
+const pil=(x,y,w)=>`<rect x="${x-w/2}" y="${y}" width="${w}" height="34" rx="17" fill="#fffdf3" stroke="${ink}" stroke-width="2.5"/>`+teks(alamat,x,y+22,w/16.5,'Plus Jakarta Sans',ink,800)
+const x=tegak?180:530
+s+=tegak?papan(x,106,226)+teks(slogan,x,510,18,'Bungee','#fff')+pil(x,526,212):papan(x,96,184)+pil(x,228,184)
+if(!tegak)String(slogan).split(' ').reduce((l,k)=>{const j=l.length-1;if(l[j]&&(l[j]+' '+k).length<=14)l[j]+=' '+k;else l.push(k);return l},[]).forEach((t,i)=>{s+=teks(t,x,175+i*21,16,'Bungee','#fff')})
+return svg(s,W,H).replace(/fill="#fff">/g,`fill="#fff" stroke="${ink}" stroke-width="4" paint-order="stroke" stroke-linejoin="round">`)
+}
+globalThis.StudioArt={latar,pasangan,polaroid,bagikan}
 })();
 (function(){
 const ink='#25263c',milk='#fff6df'
