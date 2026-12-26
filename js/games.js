@@ -410,14 +410,14 @@
       const up = Math.sin(s.air / SLIDE.air * Math.PI) * SLIDE.high + Math.abs(Math.sin(s.fall / SLIDE.fall * Math.PI * 2)) * 12;
       const y = SLIDE.y + 10 - up;
       const r = s.fall ? (1 - s.fall / SLIDE.fall) * 360 : clamp(-s.tilt, -16, 16);
-      // Yang masih di bawah kucing tampil di depannya; setelah terlewati pindah ke belakang (id-nya ikut berganti).
+      // Yang masih di bawah kucing tampil di depannya; setelah terlewati pindah ke belakang.
       const ahead = (f) => f.y > SLIDE.y + 6;
       // Kucing dan kardusnya berputar bersama, porosnya di tengah badan (sprite sendiri berporos di kakinya).
       const spin = (deep) => ({ x: s.x - Math.sin(r * Math.PI / 180) * deep, y: y - 32 + Math.cos(r * Math.PI / 180) * deep, r, front: true });
       const cat = [{ id: 'k', art: ['cat', s.type, s.fall ? 'sad' : 'happy', 'sit'], w: 60, ...spin(19) }, { id: 'kardus', art: ['toy', 'luncur'], w: 72, ...spin(32) }];
       return s.marks.map((m) => ({ id: 'j' + m.id, art: ['toy', 'jejak'], w: 44, x: m.x, y: m.y + 8 }))
         .concat(cat, s.fall ? { id: 'salju', art: ['toy', 'cipratan'], w: 84, x: s.x, y: SLIDE.y + 18, front: true } : [],
-          s.items.map((f) => ({ id: (ahead(f) ? 'f' : 'b') + f.id, art: ['toy', f.kind], w: f.w, x: f.x, y: f.y + 16, front: ahead(f) })));
+          s.items.map((f) => ({ id: 'f' + f.id, art: ['toy', f.kind], w: f.w, x: f.x, y: f.y + 16, front: ahead(f) })));
     },
   };
 

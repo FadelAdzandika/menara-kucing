@@ -501,6 +501,9 @@ button.kid { pointer-events: auto; }
 .record { font-weight: 700; color: var(--daun); }
 #game { position: absolute; inset: 0; z-index: 29; display: flex; flex-direction: column; background: var(--tosca); color: #fff; padding: max(8px, env(safe-area-inset-top)) 0 env(safe-area-inset-bottom); }
 #game[hidden] { display: none; }
+/* Hotel tertutup penuh oleh permainan: jangan ikut digambar dan dianimasikan. */
+#app.playing > :not(#game, #party) { visibility: hidden; }
+#app.playing > :not(#game, #party) * { animation-play-state: paused !important; }
 #game[data-game="menara"] { --cover: #ffcc63; --paper: #fff0bf; }
 #game[data-game="ikan"] { --cover: #67d5cb; --paper: #d6f8ee; }
 #game[data-game="seluncur"] { --cover: #a9d8ff; --paper: #e6f3ff; }
@@ -514,7 +517,7 @@ button.kid { pointer-events: auto; }
 .g-head .icon-btn { color: #fff; flex: none; }
 .g-head .icon-btn:focus-visible { outline-color: var(--kunyit); outline-offset: -3px; }
 .g-score { font: 400 25px/1 var(--display); color: var(--kunyit); }
-.g-round { font-weight: 800; background: #0d4447; border-radius: 16px; padding: 4px 9px; }
+.g-round { contain: layout paint; font-variant-numeric: tabular-nums; font-weight: 800; background: #0d4447; border-radius: 16px; padding: 4px 9px; }
 .g-lives:empty { display: none; }
 .g-bar { height: 8px; background: #0d4447; }
 .g-bar i { display: block; height: 100%; background: var(--kunyit); transform-origin: left; }
@@ -526,7 +529,7 @@ button.kid { pointer-events: auto; }
 .g-back, .g-items { position: absolute; inset: 0; }
 .g-back svg, .g-item svg { display: block; width: 100%; height: auto; overflow: visible; pointer-events: none; }
 .g-back svg { height: 100%; }
-.g-item { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 100%; }
+.g-item { contain: layout style; position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 100%; }
 .g-front { z-index: 2; pointer-events: none; }
 .g-item .art-zzz { display: none; }
 #game:not([data-game=lift]) .g-items { overflow: hidden; }
