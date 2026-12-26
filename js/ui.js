@@ -612,7 +612,7 @@
     [10, 'ikan', () => art('cover', 'gamecard', 'ikan') + art('cover', 'gamecard', 'kandang'), 'Minigame tanpa batas', () => 'Semua minigame sekarang jalan terus selama nyawamu masih ada, dan makin lama makin seru. Di Tangkap Ikan ada bom, koin, dan hati.'],
     [10, 'studio', () => art('cover foto-cover', 'pasangan', '1', E.petType(petNow()), E.petType(E.petLook({ warna: 'krem', corak: 'topeng', kalung: 'pita' }))), 'Studio foto', () => 'Foto Kucingku bareng kucing temanmu. Pilih latar dan posenya, jepret, lalu simpan atau bagikan. Ada di Menu.'],
     [10, 'boneka', () => art('cover', 'peluk', 'oren', 'onigiri'), 'Boneka di kamar', () => 'Boneka dari Mesin Capit sekarang bisa dipajang. Tap sebuah kamar, lalu pilih bonekanya. Tamu suka memeluknya.'],
-    [10, 'jaga', () => guardPic() + art('capper', 'jar', 1), 'Penjaga cabang', () => `Bayar sekali, dan celengan hotel yang kamu tinggal terisi ${E.GUARD.rate} kali lebih cepat. Ada di Menu, bagian Cabang.`],
+    [10, 'jaga', () => art('cover', 'jar', 1) + guardPic(), 'Penjaga cabang', () => `Bayar sekali, dan celengan hotel yang kamu tinggal terisi ${E.GUARD.rate} kali lebih cepat. Ada di Menu, bagian Cabang.`],
     [9, 'komik', () => art('foto-besar', 'foton', '1'), 'Komik hotel', () => 'Siapa N, kucing bersyal merah di foto sobek itu? Ceritanya terbuka bab demi bab di Menu, seiring hotelmu bertambah lantai dan cabang.'],
     [9, 'capit', () => art('cover', 'gamecard', 'capit'), 'Minigame Mesin Capit', () => 'Geser capitnya, lalu lepas untuk menjepit boneka. Ada 12 boneka untuk dikumpulkan di Album.'],
     [9, 'mampir', () => duoCat(), 'Kucing teman mampir', () => 'Kalau punya teman, kucingnya mampir ke depan hotelmu sekali sehari. Tap untuk tos, kalian berdua dapat hati.'],
