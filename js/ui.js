@@ -534,7 +534,7 @@
     // Amplop muncul hanya saat ada kartu pos, di antara menara dan lobi.
     const mail = state.mail && selected === null && !state.guide ? `<button class="mail" data-key="mail" data-act="mail" aria-label="Buka kartu pos dari ${state.mail.name}">${icon('amplop')}<span>Kartu pos</span></button>` : '';
     const news = state.drama && state.drama.ready && !mail && selected === null && !state.guide ? `<button class="mail" data-key="drama" data-act="drama" aria-label="Baca kabar ${state.drama.a.name} dan ${state.drama.b.name}">${icon('gosip')}<span>Kabar baru</span></button>` : '';
-    const box = E.boxReady(state) && !mail && !news && selected === null ? `<button class="mail" data-key="box" data-act="box">${art('gift', 'gift')}<span>Kotak kejutan</span></button>` : '';
+    const box = E.boxReady(state) && !mail && !news && selected === null ? `<button class="mail" data-key="box" data-act="box">${art('gift', 'gift')}<span>Kado gratis</span></button>` : '';
     patch($('careall'), mail + news + box + (show ? `<button class="btn careall${c.ready ? '' : ' off'}" data-act="careAll"${c.ready ? '' : ' aria-disabled="true"'}><span>Rawat semua</span><small>${c.wait > 0 ? `${c.wait} detik` : `${c.count} kucing`}</small></button>` : ''));
   }
 
@@ -672,7 +672,7 @@
       const thing = item === 'paint' ? E.getPaint(id) : item === 'decor' ? E.getDecor(id) : null;
       const text = !thing ? 'Isinya koin, dan seekor kucing yang tidak mau keluar.' : item === 'paint' ? 'Cat dinding baru, bisa dipakai di semua kamar.' : 'Hiasan yang tidak dijual di toko, bisa dipasang di semua kamar.';
       return cardHTML(`box${item}${id || ''}`, art('unbox', 'unbox', item, id, cat), thing ? `${thing.name}!` : 'Koin!',
-        `<p>${text}</p><p class="gain">${icon('coin')} +${fmt(coins)} ${icon('heart')} +${hearts}</p>${thing && !left ? '<p>Semua isi kotak sudah terkumpul!</p>' : ''}`,
+        `<p>${text}</p><p class="gain">${icon('coin')} +${fmt(coins)} ${icon('heart')} +${hearts}</p>${thing && !left ? '<p>Semua isi kado sudah terkumpul!</p>' : ''}`,
         (thing ? `<button class="btn" data-act="tryGift" data-id="${item === 'paint' ? 'cat' : thing.slot}">Pasang di kamar</button><button class="link" data-act="closeParty">Nanti saja</button>` : '<button class="btn" data-act="closeParty">Asyik</button>'));
     },
     pet: () => cardHTML('mypet', petSVG(state.pet, { mood: 'happy' }), `${state.pet.name} sudah di rumah!`,
@@ -1155,7 +1155,7 @@
     const albums = Object.keys(ALBUM).filter((id) => !ALBUM[id].open || ALBUM[id].open()).map((id) => E.albumPrize(state, id)).filter(Boolean);
     const tiles = [
       E.stampOpen(state) && tile('stempel', art('cap', 'stamp', stamp ? card.filled + 1 : card.filled, stamp ? 'siap' : 'sudah'), 'Stempel', stamp ? 'Cap hari ini!' : `${card.filled} dari ${card.size}`, stamp, 'data-act="stampCard"'),
-      E.decorOpen(state) && tile('box', art('gift', 'gift', box ? '' : 1), 'Kotak', box ? 'Buka sekarang!' : 'Lagi besok', box, `data-act="box"${box ? '' : ' aria-disabled="true"'}`),
+      E.decorOpen(state) && tile('box', art('gift', 'gift', box ? '' : 1), 'Kado gratis', box ? 'Buka sekarang!' : 'Lagi jam 07.00', box, `data-act="box"${box ? '' : ' aria-disabled="true"'}`),
       tile('albumku', icon('album'), 'Album', gifts ? 'Ambil hadiah!' : `${albums.filter((p) => p.taken || p.have >= p.all).length} dari ${albums.length} penuh`, gifts > 0, 'data-act="album"'),
       E.petOpen(state) && tile('kucingku', petSVG(state.pet || { look: E.petLook({}) }, { mood: 'happy', still: true }), state.pet ? `<span class="own">${state.pet.name}</span>` : 'Kucingku', state.pet ? 'Kucingku' : 'Bawa pulang'),
       E.decorOpen(state) && tile('kamarhias', miniRoom(roomPic(first), first.level, null, false, look(first)), 'Hias kamar', 'Ganti suasana'),
@@ -1690,11 +1690,11 @@
         + bookRow(icon('happy'), `Dekorasi biasa: mood +${E.DECOR_MOOD}`, 'Untuk tamu mana pun di kamar itu.')
         + bookRow(icon('heart'), `Kesukaan tamu: mood +${E.LIKE_MOOD}`, 'Tiap jenis kucing punya satu. Tanda hati muncul sebentar saat dia masuk.')
         + points('Beli sekali, lalu pasang di semua kamar.', 'Tiap kamar muat 3: lantai, dinding, dan pojok.', 'Cat dinding bisa diganti kapan saja. Semua warna sama bagusnya, tidak mengubah mood atau bayaran.')
-        + bookRow(art('gift', 'gift'), 'Kotak kejutan', 'Satu paket tiap hari, ada di tab Menu. Tidak hangus kalau terlambat dibuka. Isinya koin dan hati, kadang ditambah cat atau hiasan yang tidak dijual.')
+        + bookRow(art('gift', 'gift'), 'Kado gratis', 'Datang tiap jam 07.00 di jam hotel, ada di tab Menu. Tidak hangus kalau terlambat dibuka. Isinya koin dan hati, kadang ditambah cat atau hiasan yang tidak dijual.')
         + '<h3>Dekorasi dan yang menyukainya</h3>'
         + E.DECOR.map((d) => {
           const fan = E.CATS.concat(E.SECRETS, branchCats()).find((c) => c.like === d.id && !E.isHidden(state, c.id));
-          return bookRow(`<span class="photo">${decorThumb(d.id)}</span>`, d.name, fan ? `Kesukaan ${fan.name}` : 'Cocok untuk siapa saja', `${d.box ? 'Dari kotak' : price(d.cost)}${d.hearts ? `<br>${icon('heart')} ${fmt(d.hearts)}` : ''}`);
+          return bookRow(`<span class="photo">${decorThumb(d.id)}</span>`, d.name, fan ? `Kesukaan ${fan.name}` : 'Cocok untuk siapa saja', `${d.box ? 'Dari kado' : price(d.cost)}${d.hearts ? `<br>${icon('heart')} ${fmt(d.hearts)}` : ''}`);
         }).join(''),
     },
     kejadian: {
