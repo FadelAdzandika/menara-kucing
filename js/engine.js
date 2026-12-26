@@ -143,7 +143,7 @@
     { id: 'kecil', name: 'Hotel Mungil' },
   ];
 
-  const NEWS = 7; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
+  const NEWS = 8; // naikkan satu setiap ada isi "Yang baru" di ui.js; pemain lama melihatnya sekali setelah pembaruan
 
   // Pelangi: muncul saat hujan reda, sekali tiap Hari Hujan. Di gunung yang turun salju, jadi tidak ada pelangi.
   const RAINBOW = { from: 14, to: 18.5, hearts: 2, coins: 1 }; // jam, dan coins = kali bayaran rata-rata
@@ -205,7 +205,9 @@
     kalung: { name: 'Kalung', list: [['merah', 'Merah'], ['kuning', 'Kuning'], ['hijau', 'Hijau'], ['pita', 'Pita'], ['syal', 'Syal']] },
     baju: { name: 'Baju', list: [['polos', 'Tanpa baju'], ['pita', 'Pita besar', '', 2], ['topi', 'Topi jerami', '', 3], ['kacamata', 'Kacamata', '', 4], ['jashujan', 'Jas hujan', '', 6], ['koki', 'Topi koki', '', 8],
       ['sweter', 'Sweter', '', 10], ['bajak', 'Bajak laut', '', 12], ['sayap', 'Sayap', '', 15], ['jas', 'Jas pesta', '', 18], ['helm', 'Astronot', '', 22], ['jubah', 'Jubah', '', 26], ['mahkota', 'Raja', '', 30],
-      ['piyama', 'Piyama', '', 0, 1], ['lebah', 'Lebah', '', 0, 2], ['dino', 'Dino', '', 0, 3], ['hiu', 'Hiu', '', 0, 4]] },
+      ['piyama', 'Piyama', '', 0, 1], ['lebah', 'Lebah', '', 0, 2], ['dino', 'Dino', '', 0, 3], ['hiu', 'Hiu', '', 0, 4],
+      ['fotografer', 'Fotografer', '', 0, 0, 'foto'], ['turis', 'Turis', '', 0, 0, 'pos'], ['bebek', 'Bebek', '', 0, 0, 'pantai'], ['detektif', 'Detektif', '', 0, 0, 'misterius'],
+      ['awan', 'Awan', '', 0, 0, 'mimpi'], ['penyihir', 'Penyihir', '', 0, 0, 'rasi']] },
   };
   const PET_PARTS = Object.keys(PET_LOOK);
   const HOTEL_LETTERS = 16;
@@ -594,6 +596,7 @@
       trip: null, // langganan yang sedang liburan: { name, type, day }
       mail: null, // kartu pos yang belum dibuka: { id, name, type }
       cards: {}, // kartu pos yang sudah dikoleksi
+      albumGifts: {}, // album penuh yang hadiahnya sudah diambil
       tripDay: 0, // hari liburan terakhir
       photos: {}, // foto kenangan menurut momennya
       snap: null, // kamera yang sedang muncul
@@ -2308,6 +2311,47 @@
     return { ok: true, id, coins, hearts, rasi, count: Object.keys(s.rasi).length };
   }
 
+  // ---------------------------------------------------------------- Hadiah album
+
+  const found = (list, owned) => [list.filter((x) => owned[x.id]).length, list.length];
+  const branchFound = (id) => (s) => found(BRANCHES[id].cats, s.album).map((n, i) => n + found(BRANCHES[id].finds, s.finds)[i]);
+  /** Album yang bisa penuh: tally = [terkumpul, seluruhnya]. coins = kali bayaran rata-rata. Baju hadiahnya ditandai id album di PET_LOOK.baju. */
+  const ALBUMS = {
+    jenis: { coins: 15, hearts: 10, tally: (s) => found(CATS, s.album) },
+    pantai: { coins: 10, hearts: 8, tally: branchFound('pantai') },
+    gunung: { coins: 25, hearts: 15, tally: branchFound('gunung') },
+    mimpi: { coins: 10, hearts: 8, tally: (s) => found(DREAMS, s.dreams) },
+    berdua: { coins: 15, hearts: 10, tally: (s) => found(ANTICS, s.antics) },
+    rasi: { coins: 10, hearts: 8, tally: (s) => found(RASI, s.rasi) },
+    // Anak tamu cabang baru dihitung setelah cabangnya terbuka. Hadiah yang sudah diambil tetap diambil walau isinya bertambah.
+    cilik: { coins: 20, hearts: 12, tally: (s) => found(CATS.concat(...BRANCH_IDS.filter((id) => owns(s, id)).map((id) => BRANCHES[id].cats)), s.kids) },
+    langganan: { coins: 15, hearts: 10, tally: (s) => [s.regulars.length, MAX_REGULARS] },
+    misterius: { coins: 10, hearts: 8, tally: (s) => [secretFriends(s).length, SECRETS.length] },
+    stiker: { coins: 30, hearts: 20, tally: (s) => found(STICKERS, s.stickers) },
+    pos: { coins: 10, hearts: 8, tally: (s) => found(POSTCARDS, s.cards) },
+    foto: { coins: 10, hearts: 8, tally: (s) => found(MOMENTS, s.photos) },
+    drama: { coins: 20, hearts: 12, tally: (s) => found(DRAMAS, s.dramas) },
+    tidur: { coins: 15, hearts: 10, tally: (s) => found(NAPS, s.naps) },
+  };
+  /** Hadiah satu album, atau null kalau album itu tidak punya akhir (tetangga, buku tamu). */
+  function albumPrize(s, id) {
+    if (!Object.hasOwn(ALBUMS, id)) return null;
+    const [have, all] = ALBUMS[id].tally(s);
+    const taken = Boolean(s.albumGifts[id]);
+    return { have, all, taken, ready: !taken && have >= all, coins: Math.max(1, Math.round(eventUnit(s) * ALBUMS[id].coins)), hearts: ALBUMS[id].hearts, wear: (PET_LOOK.baju.list.find((x) => x[5] === id) || [null])[0] };
+  }
+  const albumsReady = (s) => (s.guide ? [] : Object.keys(ALBUMS).filter((id) => { if (s.albumGifts[id]) return false; const [have, all] = ALBUMS[id].tally(s); return have >= all; }));
+  function takeAlbum(s, id) {
+    const prize = albumPrize(s, id);
+    if (!prize) return fail('Album ini tidak punya hadiah');
+    if (prize.taken) return fail('Hadiahnya sudah diambil');
+    if (!prize.ready) return fail(`Kurang ${prize.all - prize.have} lagi`);
+    s.albumGifts[id] = 1;
+    addCoins(s, prize.coins);
+    s.hearts += prize.hearts;
+    return { ok: true, id, coins: prize.coins, hearts: prize.hearts, wear: prize.wear };
+  }
+
   // ---------------------------------------------------------------- Stempel harian
 
   const stampOpen = (s) => !s.guide && grown(s) >= STAMP.floor;
@@ -2447,7 +2491,7 @@
   /** Jenis untuk digambar, misalnya 'milik-bulat-oranye-loreng-merah', ditambah bajunya kalau dipakai. */
   const petType = (look) => ['milik', ...PET_PARTS.filter((part) => part !== 'baju' || (look.baju && look.baju !== 'polos')).map((part) => look[part])].join('-');
   const clothes = (id) => PET_LOOK.baju.list.find((x) => x[0] === id);
-  const clothesOpen = (s, id) => { const [, , , level, card] = clothes(id); return card ? s.stamp.n >= card * STAMP.coins.length : s.level >= (level || 1); };
+  const clothesOpen = (s, id) => { const [, , , level, card, album] = clothes(id); return album ? Boolean(s.albumGifts[album]) : card ? s.stamp.n >= card * STAMP.coins.length : s.level >= (level || 1); };
   /** Tampilan yang boleh dipakai: baju yang levelnya belum tercapai dilepas. */
   const wearable = (s, raw) => { const look = petLook(raw); return clothesOpen(s, look.baju) ? look : { ...look, baju: 'polos' }; };
 
@@ -2985,6 +3029,8 @@
     const jars = data.jars === undefined ? { [atBranch(s) ? 'kota' : 'pantai']: data.jar } : obj(data.jars);
     Object.keys(s.others).forEach((place) => { s.others[place].jar = num(Object.hasOwn(jars, place) ? jars[place] : 0, 0, jarLimit(s, place), 0); });
     s.news = int(data.news, 0, NEWS, 0);
+    const gifts = obj(data.albumGifts);
+    Object.keys(ALBUMS).forEach((id) => { if (Object.hasOwn(gifts, id) && gifts[id]) s.albumGifts[id] = 1; });
     // Simpanan sebelum ada level langsung berdiri di level yang pantas, tanpa rentetan kartu.
     const earned = levelFor(xpOf(s));
     s.level = data.level === undefined ? earned : int(data.level, 1, LEVEL.max, earned);
@@ -3012,7 +3058,7 @@
   return {
     BRANCHES, BRANCH_IDS, PLACE_IDS, ALL_CATS, WAVE, atBranch, hotelAt, owns, nextBranch, grown, floorList, facilityName, branchNeeds, branchOpen, branchReady, visit, emptyJar, jarLimit, jarTotal, findCount, pickWave,
     PET, PET_LOOK, PET_PARTS, HOTEL_LETTERS, KID, TRICKS, cleanName, renameHotel, petOpen, petLook, petType, adoptPet, petReady, patPet, petFloor, playKid,
-    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, NEWS, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
+    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, NEWS, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
     toCode, fromCode,
     VERSION, MAX_FLOORS, MAX_QUEUE, MAX_ROOM_LEVEL, MAX_FACILITY_LEVEL, MAX_STAFF_LEVEL, OFFLINE_CAP, URGENT,
     WAGE_PERIOD, REPAIR_TAPS, RIOT_TAPS, FIRST_EVENT_AT, SULTAN_LEVEL, NEEDS, CATS, TRAITS, TRAIT_IDS, ROOM_LEVELS,

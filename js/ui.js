@@ -511,11 +511,20 @@
   const MENU_PAGES = ['mini', 'kamarhias', 'cabang', 'kucingku', 'pamer']; // halaman yang dibuka dari tab Menu, jadi tabnya tetap menyala
   const activeTab = () => sheet && (MENU_PAGES.includes(sheet.kind) ? 'lain' : sheet.kind);
 
+  /** Kabar sekali saat sebuah album baru saja penuh. Yang sudah penuh sejak game dibuka cukup ditandai titik di tab. */
+  let fullAlbums = null;
+  function tellAlbums() {
+    const now = E.albumsReady(state);
+    const fresh = fullAlbums && now.find((id) => !fullAlbums.includes(id));
+    fullAlbums = now;
+    if (fresh) toast(`Album ${ALBUM[fresh].title} penuh! Hadiahnya ada di Album`, 'kabar');
+  }
+
   function renderTabs() {
     const news = E.tabNews(state);
     patch($('tabs'), TABS.map(([id, label]) => {
       const lock = E.tabLock(state, id === 'lain' ? 'main' : id);
-      return `<button data-key="${id}" class="tab${lock ? ' locked' : ''}" data-act="tab" data-id="${id}" aria-expanded="${activeTab() === id}"${lock ? ` aria-disabled="true" aria-label="${label}, terkunci. ${lock}"` : ''}>${icon(id)}${label}${id === 'lain' && (E.boxReady(state) || branchNew() || stampNow()) ? `<i class="dot"></i><span class="sr">, ada ${branchNew() ? 'cabang baru' : 'hadiah'}</span>` : ''}${news.includes(id) ? `<i class="dot${isSpot('tab') && spot.tab === id ? ' top' : ''}"></i><span class="sr">, ada yang bisa dibeli</span>` : ''}</button>`;
+      return `<button data-key="${id}" class="tab${lock ? ' locked' : ''}" data-act="tab" data-id="${id}" aria-expanded="${activeTab() === id}"${lock ? ` aria-disabled="true" aria-label="${label}, terkunci. ${lock}"` : ''}>${icon(id)}${label}${id === 'lain' && (E.boxReady(state) || branchNew() || stampNow()) ? `<i class="dot"></i><span class="sr">, ada ${branchNew() ? 'cabang baru' : 'hadiah'}</span>` : ''}${id === 'album' && E.albumsReady(state).length ? '<i class="dot"></i><span class="sr">, ada hadiah</span>' : ''}${news.includes(id) ? `<i class="dot${isSpot('tab') && spot.tab === id ? ' top' : ''}"></i><span class="sr">, ada yang bisa dibeli</span>` : ''}</button>`;
     }).join(''));
   }
 
@@ -579,6 +588,7 @@
    * Tambahkan di atas dan naikkan NEWS di engine.js. Pemain yang melewatkan satu versi melihat semua yang belum dikenalnya.
    */
   const WHATS_NEW = [
+    [8, 'album', () => ['bebek', 'penyihir', 'awan'].map((baju) => wearPic(baju)).join(''), 'Hadiah album', () => 'Tiap album yang penuh sekarang ada hadiahnya, dan enam di antaranya baju baru untuk Kucingku. Hadiahnya tertulis di kartu albumnya.'],
     [7, 'akun', () => catSVG('oren', { mood: 'happy' }) + badge('heart'), 'Akun', () => 'Simpan hotelmu dengan nickname dan password, lalu buka di HP lain. Tanpa email. Buat di Pengaturan. Tanpa akun pun tetap bisa main.'],
     [6, 'kandang', () => art('cover', 'gamecard', 'kandang'), 'Minigame Kucing Sekandang', () => 'Kumpulkan empat kucing yang sama dalam satu kandang. Tap satu kandang, lalu tap tujuannya. Tidak ada batas waktu, jadi santai saja.'],
     [5, 'inggris', () => catSVG('turis', { mood: 'happy' }), 'Bahasa Inggris', () => 'Game ini sekarang bisa dimainkan dalam bahasa Inggris. Ganti bahasanya kapan saja di Pengaturan, atau di bagian bawah Menu.'],
@@ -679,6 +689,9 @@
     level: ({ level, coins, wear, title }) => cardHTML('level' + level, `<span class="lv-big">${art('lv', 'badge', E.levelInfo(state).tier)}<b>${level}</b></span>${wear ? catSVG(E.petType({ ...petNow(), baju: wear }), { mood: 'happy' }) : ''}`, `Naik ke Level ${level}!`,
       `${title ? `<p>Sekarang kamu <b>${title}</b>.</p>` : ''}${wear ? `<p>Baju baru untuk kucingmu: <b>${E.clothes(wear)[1]}</b>.</p>` : ''}<p class="gain">${icon('coin')} +${fmt(coins)}</p>`,
       '<button class="btn" data-act="closeParty">Lanjut</button>' + (wear && E.petOpen(state) ? '<button class="btn plain" data-act="tryWear">Pakaikan</button>' : '')),
+    album: ({ id, coins, hearts, wear }) => cardHTML('album' + id, wear ? wearPic(wear) : art('unbox', 'unbox', 'coins', '', 'oren'), `Album ${ALBUM[id].title} penuh!`,
+      `${wear ? `<p>Baju baru untuk kucingmu: <b>${E.clothes(wear)[1]}</b>.</p>` : '<p>Koleksinya lengkap. Ini hadiahmu.</p>'}<p class="gain">${icon('coin')} +${fmt(coins)} ${icon('heart')} +${hearts}</p>`,
+      wear && E.petOpen(state) ? '<button class="btn" data-act="tryWear">Pakaikan</button><button class="btn plain" data-act="toAlbum">Kembali ke Album</button>' : '<button class="btn" data-act="toAlbum">Asyik</button>'),
     /** Perkenalan isi baru, satu halaman sekali tap. Bisa dilewati, dan bisa dibuka lagi dari Pengaturan. */
     news({ step = 0 }) {
       const pages = newsPages();
@@ -876,7 +889,7 @@
       return ['Staf', html];
     },
 
-    album: (id) => (ALBUM[id] ? [ALBUM[id].title, ALBUM[id].body(), sheet.fromMenu ? TO_MENU : { act: 'album', label: 'Kembali ke isi album' }] : albumIndex()),
+    album: (id) => (ALBUM[id] ? [ALBUM[id].title, prizeBanner(id) + ALBUM[id].body(), sheet.fromMenu ? TO_MENU : { act: 'album', label: 'Kembali ke isi album' }] : albumIndex()),
 
     friend: (name) => friendSheet(name),
 
@@ -920,11 +933,11 @@
       const mine = pal ? state.pal : state.pet;
       const hint = pal ? (mine ? `Teman ${state.pet.name}` : `Elusan harian jadi +${E.PET.hearts + E.PAL.hearts} hati`) : mine ? `Sudah dielus ${fmt(mine.pats)} hari` : `Dielus sekali sehari, +${E.PET.hearts} hati`;
       const part = sheet.slot || E.PET_PARTS[0];
-      const options = E.PET_LOOK[part].list.map(([id, name, color, at, card]) => {
+      const options = E.PET_LOOK[part].list.map(([id, name, color, at, card, album]) => {
         const lock = part === 'baju' && !E.clothesOpen(state, id);
         const on = draft.look[part] === id;
         const pic = color ? `<i class="swatch" style="background:${color}"></i>` : catSVG(E.petType({ ...draft.look, [part]: id }), { still: true });
-        return `<button class="tile${on ? ' on' : ''}${lock ? ' locked' : ''}" data-key="${part}${id}" data-act="petLook" data-id="${id}" aria-pressed="${on}"${lock ? ' aria-disabled="true"' : ''}>${pic}<b>${lock ? `${icon('kunci')} ${card ? `Kartu ${card}` : `Lv ${at}`}` : name}</b></button>`;
+        return `<button class="tile${on ? ' on' : ''}${lock ? ' locked' : ''}" data-key="${part}${id}" data-act="petLook" data-id="${id}" aria-pressed="${on}"${lock ? ' aria-disabled="true"' : ''}>${pic}<b>${lock ? `${icon('kunci')} ${album ? 'Album' : card ? `Kartu ${card}` : `Lv ${at}`}` : name}</b></button>`;
       });
       return ['Kucingku', `${state.pet ? segment('petWho', [['pet', state.pet.name], ['pal', state.pal ? state.pal.name : E.palOpen(state) ? 'Tambah teman' : `Teman, Level ${E.PAL.level}`]], pal ? 'pal' : 'pet') : ''}<div class="pet-head"><div class="pet-pic">${catSVG(E.petType(draft.look), { mood: 'happy' })}</div><div class="pet-name"><label for="pet-name">Namanya</label><div class="field"><input id="pet-name" type="text" maxlength="${E.PET.letters}" value="${draft.name}" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="btn plain" data-act="petName" aria-label="Acak nama">Acak</button></div><small>${hint}</small></div></div>`
         + segment('petPart', E.PET_PARTS.map((id) => [id, E.PET_LOOK[id].name]), part)
@@ -1279,14 +1292,28 @@
     },
   };
 
+  /** Hadiah album dalam satu baris: baju lebih dulu karena tidak bisa didapat dari tempat lain. */
+  const prizeText = (p) => (p.wear ? `Baju ${E.clothes(p.wear)[1]}` : `${icon('coin')}${fmt(p.coins)} ${icon('heart')}${p.hearts}`);
+  const wearPic = (baju, more = {}) => catSVG(E.petType({ ...petNow(), baju }), { mood: 'happy', ...more });
+  function prizeBanner(id) {
+    const p = E.albumPrize(state, id);
+    if (!p) return '';
+    const pic = p.wear ? wearPic(p.wear, { still: true }) : art('gift', 'gift', p.taken ? 1 : '');
+    const gain = `${p.wear ? `<b>Baju ${E.clothes(p.wear)[1]}</b>` : ''}<span class="gain">${icon('coin')} ${fmt(p.coins)} ${icon('heart')} ${p.hearts}</span>`;
+    const text = p.taken ? `<small>Hadiah album</small><b>Sudah diambil</b>${p.wear ? `<span>Baju ${E.clothes(p.wear)[1]} ada di Kucingku</span>` : ''}` : `<small>${p.ready ? 'Album penuh!' : 'Hadiah kalau penuh'}</small>${gain}`;
+    return `<div class="prize${p.ready ? ' ready' : ''}" data-key="prize"><span class="art">${pic}</span><div>${text}</div>${p.ready ? `<button class="btn" data-act="albumGift" data-id="${id}">Ambil</button>` : p.taken ? icon('centang') : ''}</div>`;
+  }
+
   function albumIndex() {
     const cards = Object.entries(ALBUM).filter(([, item]) => !item.open || item.open()).map(([id, item]) => {
       const count = item.count();
       const ratio = count.match(/^(\d+(?:,\d+)?) dari (\d+)/);
       const bar = ratio ? `<span class="bar"><i style="width:${percent(Number(ratio[1].replace(',', '.')) / Number(ratio[2]))}"></i></span>` : '';
-      return `<button class="chapter" data-key="${id}" data-act="album" data-id="${id}"><span class="art">${item.art()}</span><b>${item.title}<small>${count}</small></b>${bar}</button>`;
+      const p = E.albumPrize(state, id);
+      const prize = !p ? '' : p.ready ? '<span class="loot-line">Ambil hadiah!</span>' : p.taken ? `<span class="loot-line done">${icon('centang')} Hadiah diambil</span>` : `<span class="loot-line"><span class="sr">Hadiah: </span>${prizeText(p)}</span>`;
+      return `<button class="chapter${p && p.ready ? ' ready' : ''}" data-key="${id}" data-act="${p && p.ready ? 'albumGift' : 'album'}" data-id="${id}"><span class="art">${item.art()}</span><b>${item.title}<small>${count}</small></b>${bar}${prize}</button>`;
     });
-    return ['Album', `<div class="pair album-grid">${cards.join('')}</div>`];
+    return ['Album', `<p class="note">Tiap album yang penuh ada hadiahnya.</p><div class="pair album-grid">${cards.join('')}</div>`];
   }
 
   const branchPage = (id) => `<h3>${PLACES[id].guests}</h3><div class="stamps">${E.BRANCHES[id].cats.map(stampHTML).join('')}</div>
@@ -1862,6 +1889,7 @@
     renderLobby();
     renderTower();
     renderBanner();
+    tellAlbums();
     renderTabs();
     renderCareAll();
     renderSheet();
@@ -2648,7 +2676,7 @@
     petPart(id) { play('tap'); keepName(); sheet.slot = id; focusSegment('petPart'); },
     petLook(id, el) {
       const slot = sheet.slot || E.PET_PARTS[0];
-      if (slot === 'baju' && !E.clothesOpen(state, id)) { attempt({ ok: false, reason: `Baju ${E.clothes(id)[1]} ${E.clothes(id)[4] ? `dari kartu stempel ke-${E.clothes(id)[4]}` : `terbuka di Level ${E.clothes(id)[3]}`}` }, el); return; }
+      if (slot === 'baju' && !E.clothesOpen(state, id)) { attempt({ ok: false, reason: `Baju ${E.clothes(id)[1]} ${E.clothes(id)[5] ? `hadiah album ${ALBUM[E.clothes(id)[5]].title}` : E.clothes(id)[4] ? `dari kartu stempel ke-${E.clothes(id)[4]}` : `terbuka di Level ${E.clothes(id)[3]}`}` }, el); return; }
       play('tap'); keepName(); petDraft().look[slot] = id; render(); pop($('sheet').querySelector('.pet-pic'));
     },
     petName() { play('tap'); petDraft().name = other(PET_NAMES, $('pet-name').value); $('pet-name').value = petDraft().name; },
@@ -2830,6 +2858,17 @@
     album(id) { play('tap'); openSheet('album', id || undefined); },
     slot(id) { play('tap'); sheet.slot = id; focusSegment(); },
     hias(id) { play('tap'); openSheet('hias', id); },
+    /** Hadiah album yang penuh, sekali untuk selamanya. */
+    albumGift(id, el) {
+      const result = E.takeAlbum(state, id);
+      if (!attempt(result, el)) return;
+      play('buy');
+      celebrate({ kind: 'album', ...result });
+      selected = null;
+      if (sheet) closeSheet(); // kartunya baru tampil setelah lembarnya tertutup
+      save();
+    },
+    toAlbum() { hideParty(); openSheet('album'); render(); },
     koleksi(id) { play('tap'); openSheet('album', id); sheet.fromMenu = true; render(); },
     hiasDari(id) { const want = sheet.want; play('tap'); openSheet('hias', id); sheet.fromMenu = true; if (want) sheet.slot = want.slot; render(); if (want) $('sheet').querySelector(`.choice[data-key="${want.key}"]`).scrollIntoView({ block: 'nearest' }); },
     box(id, el) {
