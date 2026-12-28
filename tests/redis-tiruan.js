@@ -18,6 +18,7 @@ module.exports = function tiruan() {
     if (cmd === 'DEL') return a.filter((x) => isi.delete(x)).length;
     if (cmd === 'HGETALL') return h(k) ? Object.entries(h(k)).flat() : [];
     if (cmd === 'HVALS') return Object.values(h(k) || {});
+    if (cmd === 'HLEN') return Object.keys(h(k) || {}).length;
     if (cmd === 'HGET') return (h(k) || {})[v[0]] ?? null;
     if (cmd === 'HMGET') return v.map((x) => (h(k) || {})[x] ?? null);
     if (cmd === 'HSET') { const o = punya(k, {}); for (let i = 0; i < v.length; i += 2) o[v[i]] = v[i + 1]; return v.length / 2; }
@@ -29,6 +30,7 @@ module.exports = function tiruan() {
     if (cmd === 'ZREM') { v.forEach((x) => delete (h(k) || {})[x]); return v.length; }
     if (cmd === 'ZCARD') return Object.keys(h(k) || {}).length;
     if (cmd === 'ZCOUNT') return Object.values(h(k) || {}).filter((x) => x >= Number(v[0])).length;
+    if (cmd === 'ZRANGEBYSCORE') return Object.entries(h(k) || {}).filter((x) => x[1] >= Number(v[0])).sort((x, y) => x[1] - y[1]).flatMap((x) => [x[0], String(x[1])]);
     if (cmd === 'ZREVRANGE') return potong(urut(k), ...v);
     if (cmd === 'SCAN') { const awal = v[1].slice(0, -1); return ['0', [...isi.keys()].filter((x) => x.startsWith(awal))]; }
     if (cmd === 'EVAL') {
@@ -47,6 +49,7 @@ module.exports = function tiruan() {
       if (teks === skrip.GANTI) { if (!x || x.gen !== g[0]) return 0; Object.assign(x, { gen: String(Number(x.gen) + 1), garam: g[1], kunci: g[2], kode: g[3] }); return Number(x.gen); }
       if (teks === skrip.TITIP) { if (!x) return -1; if ((x.surat || '') !== g[0]) return 0; x.surat = g[1]; return 1; }
       if (teks === skrip.PILIH) { const o = punya(kunci[0], {}); if (g[0] in o) return Number(o[g[0]]); o[g[0]] = g[1]; o['n:' + g[1]] = String(Number(o['n:' + g[1]] || 0) + 1); return Number(g[1]); }
+      if (teks === skrip.TAMBAH) { const o = punya(kunci[0], {}); for (let i = 1; i < g.length; i += 2) o[g[i]] = String(Number(o[g[i]] || 0) + Number(g[i + 1])); return 1; }
       if (teks === skrip.KODE) { if (!x) return 0; x.kode = g[0]; return 1; }
     }
     throw new Error('perintah tidak dikenal ' + cmd);

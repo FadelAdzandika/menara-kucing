@@ -13,13 +13,18 @@ const DATA = 200000; // huruf; simpanan hotel penuh jauh di bawah ini
 const SESI = 180 * 86400; // detik, diperpanjang tiap kali dipakai
 const HURUF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // tanpa I, O, 0, 1 supaya kode tidak salah baca
 // [paling banyak, dalam berapa detik]. Batas per alamat dibuat longgar karena satu operator seluler bisa berbagi alamat.
-const BATAS = { daftar: [40, 3600], masukNama: [10, 900], masukAlamat: [60, 900], pulihNama: [6, 3600], pulihAlamat: [30, 3600], admin: [8, 900], saran: [3, 86400], pilih: [60, 3600], ajak: [30, 86400], kunjung: [120, 3600] };
+const BATAS = { daftar: [40, 3600], masukNama: [10, 900], masukAlamat: [60, 900], pulihNama: [6, 3600], pulihAlamat: [30, 3600], admin: [8, 900], saran: [3, 86400], pilih: [60, 3600], ajak: [30, 86400], kunjung: [120, 3600], catat: [600, 3600], masalah: [40, 3600] };
 const ADMIN = 2 * 3600; // detik; panel admin minta password lagi sesudahnya
 const SURAT = { banyak: 20, judul: 40, isi: 300, koin: 1e6, hati: 5000, hari: 30 };
 const SARAN = { jenis: ['ide', 'rusak', 'suka'], isi: 300, dari: 3, hp: 80, simpan: 300 }; // simpan = paling banyak per keadaan (belum dan sudah selesai)
 const POLLING = { teks: 30, simpan: 20, hari: 60 }; // hasilnya masih bisa dilihat admin selama ini sesudah berakhir
 const TEMAN = { banyak: 20, ajakan: 30, ingat: 200 }; // paling banyak teman, ajakan yang menunggu, dan nama yang diingat satu akun
 const HALAMAN = 25;
+// Hitungan pemakaian per hari (js/catat.js). g = minigame, h = halaman. Nama lain ditolak supaya tidak bisa diisi sembarang.
+const FITUR = ['g-menara', 'g-ikan', 'g-lift', 'g-umpet', 'g-cuci', 'g-seluncur', 'g-kandang', 'g-capit', 'g-pulang', 'g-trampolin',
+  'h-album', 'h-misi', 'h-kucingku', 'h-bab', 'h-studio', 'h-dinding', 'h-teman', 'h-kunjung', 'h-surat', 'h-cabang', 'h-pamer', 'h-hias', 'h-level', 'h-rekor'];
+const HARIAN = { tampil: 30, simpan: 100 * 86400, kali: 200 }; // hari di panel, detik disimpan, dan paling banyak satu fitur dalam satu kiriman
+const MASALAH = { simpan: 60, pesan: 160, hp: 3 };
 
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 const acak = (n) => crypto.randomBytes(n).toString('base64url');
@@ -38,6 +43,8 @@ const TITIP = "if redis.call('EXISTS',KEYS[1])==0 then return -1 end local s=red
 const KODE = "if redis.call('EXISTS',KEYS[1])==0 then return 0 end redis.call('HSET',KEYS[1],'kode',ARGV[1]) return 1";
 // Satu suara per pemilih; yang sudah memilih mendapat pilihannya yang dulu.
 const PILIH = "local v=redis.call('HGET',KEYS[1],ARGV[1]) if v then return tonumber(v) end redis.call('HSET',KEYS[1],ARGV[1],ARGV[2]) redis.call('HINCRBY',KEYS[1],'n:'..ARGV[2],1) redis.call('EXPIRE',KEYS[1],ARGV[3]) return tonumber(ARGV[2])";
+// Beberapa hitungan sekaligus dalam satu perintah.
+const TAMBAH = "for i=2,#ARGV,2 do redis.call('HINCRBY',KEYS[1],ARGV[i],ARGV[i+1]) end redis.call('EXPIRE',KEYS[1],ARGV[1]) return 1";
 const GANTI = "local a=redis.call('HGET',KEYS[1],'gen') if not a or a~=ARGV[1] then return 0 end redis.call('HSET',KEYS[1],'gen',tostring(tonumber(a)+1),'garam',ARGV[2],'kunci',ARGV[3],'kode',ARGV[4]) return tonumber(a)+1";
 
 class Tolak extends Error {
@@ -73,6 +80,8 @@ function buat(redis, awalan = 'mm:') {
   const kPolling = awalan + 'polling'; // pertanyaan polling, tetap ada sesudah suratnya berakhir
   const kSuara = (id) => awalan + 'polling:' + id;
   const kCatatan = awalan + 'catatan'; // yang pernah dilakukan admin
+  const kHari = (hari) => awalan + 'hari:' + hari; // hitungan pemakaian satu hari
+  const kMasalah = awalan + 'masalah'; // error dari perangkat pemain
 
   const angka = (x, besar = 1e12) => Math.min(besar, Math.max(0, Math.floor(Number(x)) || 0));
   /** Ringkasan kecil untuk panel admin, supaya simpanan penuh pemain tidak perlu dibaca lagi. */
@@ -184,6 +193,19 @@ function buat(redis, awalan = 'mm:') {
     if (basi.length) await redis.banyak([['HDEL', kSaran, ...basi], ['ZREM', ke, ...basi]]);
   }
 
+  /** Hitungan tiap hari, dari yang terlama. akun = akun yang dibuat hari itu; hitungan lainnya baru ada sejak game mencatatnya. */
+  async function harian() {
+    const akhir = hariIni();
+    const awal = akhir - HARIAN.tampil + 1;
+    const hari = Array.from({ length: HARIAN.tampil }, (_, i) => awal + i);
+    const [lahir, ...isi] = await redis.banyak([['ZRANGEBYSCORE', kLahir, awal * 864e5 - 7 * 36e5, '+inf', 'WITHSCORES'], ...hari.map((h) => ['HGETALL', kHari(h)])]);
+    const akun = {};
+    pasangan(lahir || []).forEach(([, at]) => { const h = Math.floor((Number(at) + 7 * 36e5) / 864e5); akun[h] = (akun[h] || 0) + 1; });
+    return hari.map((h, i) => ({ hari: h, akun: akun[h] || 0, ...Object.fromEntries(pasangan(isi[i] || []).map(([k, n]) => [k, angka(n)])) }));
+  }
+  const semuaMasalah = async () => (await semuaDi(kMasalah)).filter((x) => !x.beres).sort((x, y) => y.at - x.at);
+  const nomor = (versi) => { const [a, b] = String(versi || '0.0').split('.').map(Number); return a * 1000 + b; };
+
   /** Akun yang dibuat sebelum ada panel didaftarkan sekali. */
   async function lengkapi() {
     if (await redis('GET', awalan + 'aktif:siap')) return;
@@ -226,10 +248,10 @@ function buat(redis, awalan = 'mm:') {
       await lengkapi();
       const kini = Date.now();
       const [semua, baru, sehari, seminggu, akhir, saran] = await redis.banyak([['ZCARD', kAktif], ['ZCOUNT', kLahir, kini - 864e5, '+inf'], ['ZCOUNT', kAktif, kini - 864e5, '+inf'], ['ZCOUNT', kAktif, kini - 7 * 864e5, '+inf'], ['ZREVRANGE', kAktif, 0, 99], ['ZCARD', kSaranBaru]]);
-      const orang = await pemain(akhir);
+      const [orang, perHari, masalah] = await Promise.all([pemain(akhir), harian(), semuaMasalah()]);
       const versi = {};
       orang.forEach((x) => { const v = x.versi || 'lama'; versi[v] = (versi[v] || 0) + 1; });
-      return { semua, baru, sehari, seminggu, saran, versi, dilihat: orang.length, terbaru: orang.slice(0, 5) };
+      return { semua, baru, sehari, seminggu, saran, harian: perHari, masalah: masalah.length, versi, dilihat: orang.length, terbaru: orang.slice(0, 5) };
     },
     async adminDaftar(isi) {
       await izin(isi);
@@ -324,6 +346,19 @@ function buat(redis, awalan = 'mm:') {
       await izin(isi);
       const x = await bacaSaran(isi.id);
       if (x) await pindahSaran(x, Boolean(isi.beres));
+      return {};
+    },
+    async adminMasalah(isi) {
+      await izin(isi);
+      return { masalah: await semuaMasalah() };
+    },
+    /** Yang sudah dibetulkan hanya muncul lagi kalau terjadi di versi yang lebih baru. */
+    async adminMasalahBeres(isi) {
+      const siapa = await izin(isi);
+      const x = typeof isi.id === 'string' && daftarSurat(`[${await redis('HGET', kMasalah, isi.id) || ''}]`)[0];
+      if (!x) return {};
+      await redis('HSET', kMasalah, x.id, JSON.stringify({ ...x, beres: true }));
+      await catat(siapa, `Menandai error "${x.pesan.slice(0, 60)}" sudah dibetulkan`);
       return {};
     },
     async adminSaranHapus(isi) {
@@ -475,6 +510,39 @@ function buat(redis, awalan = 'mm:') {
       await pindahSaran({ id, nama: a.nama, jenis, isi: tulisan, versi: /^\d{1,3}\.\d{1,3}$/.test(versi) ? versi : '', hp: teks(hp, SARAN.hp).replace(/\n/g, ' '), at: Date.now() }, false);
       return {};
     },
+    /** Hitungan pemakaian dari satu perangkat, tanpa nama. */
+    async catat({ hari, aktif, baru, balik, n, p }, alamat) {
+      const kini = hariIni();
+      if (!Number.isInteger(hari) || hari > kini + 1 || hari < kini - 3) throw new Tolak('data');
+      const isi = [['aktif', aktif], ['baru', baru], ['balik', balik]].filter((x) => x[1] === 1);
+      const kali = n && typeof n === 'object' ? n : {};
+      const orang = Array.isArray(p) ? p : [];
+      FITUR.forEach((f) => { const x = angka(kali[f], HARIAN.kali); if (x) isi.push([f, x]); if (x && orang.includes(f)) isi.push(['o' + f, 1]); });
+      if (!isi.length) return {};
+      await batasi('catat', alamat);
+      await redis('EVAL', TAMBAH, 1, kHari(Math.min(hari, kini)), HARIAN.simpan, ...isi.flat());
+      return {};
+    },
+    /** Error dari perangkat pemain. Pesan yang sama di berkas yang sama digabung jadi satu. */
+    async masalah({ pesan, tempat, versi, hp }, alamat) {
+      const p = teks(pesan, MASALAH.pesan).replace(/\n/g, ' ');
+      if (!p || typeof tempat !== 'string' || !/^[\w.-]{1,40}:\d{1,7}:\d{1,7}$/.test(tempat)) throw new Tolak('data');
+      await batasi('masalah', alamat);
+      const v = /^\d{1,3}\.\d{1,3}$/.test(versi) ? versi : '';
+      const id = sha(p + '|' + tempat.split(':')[0]).slice(0, 16);
+      const lama = daftarSurat(`[${await redis('HGET', kMasalah, id) || ''}]`)[0];
+      const lebihBaru = !lama || nomor(v) > nomor(lama.versi);
+      if (lama && lama.beres && !lebihBaru) return {};
+      const dulu = lama && !lama.beres ? lama : { jumlah: 0, hp: [], pertama: Date.now() };
+      const alat = teks(hp, SARAN.hp).replace(/\n/g, ' ');
+      const x = { id, pesan: p, tempat: lebihBaru ? tempat : lama.tempat, versi: lebihBaru ? v : lama.versi, jumlah: dulu.jumlah + 1, hp: [...new Set([alat, ...dulu.hp])].filter(Boolean).slice(0, MASALAH.hp), pertama: dulu.pertama, at: Date.now() };
+      await redis('HSET', kMasalah, id, JSON.stringify(x));
+      if (!lama && await redis('HLEN', kMasalah) > MASALAH.simpan) {
+        const basi = (await semuaDi(kMasalah)).sort((a, b) => (b.beres ? 0 : 1) - (a.beres ? 0 : 1) || b.at - a.at).slice(MASALAH.simpan).map((y) => y.id);
+        if (basi.length) await redis('HDEL', kMasalah, ...basi);
+      }
+      return {};
+    },
     /** Memilih di polling. Tanpa akun pun boleh; perangkatnya dikenali dari kode acak buatan game. */
     async pilih({ id, pilihan, pemilih, token }, alamat) {
       if (typeof id !== 'string' || !/^[a-z0-9]{8,20}$/.test(id) || !Number.isInteger(pilihan)) throw new Tolak('data');
@@ -538,4 +606,5 @@ module.exports = async (req, res) => {
   }
 };
 module.exports.buat = buat;
-module.exports.skrip = { DAFTAR, SIMPAN, GANTI, TITIP, KODE, PILIH };
+module.exports.skrip = { DAFTAR, SIMPAN, GANTI, TITIP, KODE, PILIH, TAMBAH };
+module.exports.FITUR = FITUR;

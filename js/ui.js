@@ -1477,7 +1477,7 @@
       if (i) await new Promise((next) => { setTimeout(next, 80 * i); });
       pen.drawImage(img, 0, 0, w, h);
     }
-    if (empty()) throw new Error('kosong');
+    if (empty()) throw new Error('Foto tercetak kosong');
     const blob = await new Promise((done) => { canvas.toBlob(done, 'image/png'); });
     if (!blob) throw new Error('kosong');
     return { url: URL.createObjectURL(blob), file: new File([blob], name, { type: 'image/png' }) };
@@ -1504,7 +1504,7 @@
     try {
       const plainPic = StudioArt.polaroid(p.latar, p.pose, cat(p.a), cat(p.b), fotoDate(p.hari, { day: 'numeric', month: 'long', year: 'numeric' }));
       pic = await toPNG(photoShape === 'polaroid' ? plainPic : StudioArt.bagikan(p.latar, plainPic, photoShape, Lang.t('Main bareng kucingku!'), 'menara-kucing.vercel.app'), ...shape.size, shape.file);
-    } catch (e) { /* ditandai gagal di bawah */ }
+    } catch (e) { Catat.salah(e); /* ditandai gagal di bawah */ }
     if (sheet !== mine || job !== photoJob) { if (pic) URL.revokeObjectURL(pic.url); return; }
     photo = pic;
     photoFail = !pic;
@@ -1523,7 +1523,7 @@
     const fav = state.pet ? { type: E.petType(state.pet.look), name: state.pet.name } : best || { type: 'oren', name: 'Oren' };
     try {
       shareCard = await toPNG(Lang.svg(Art.showcard({ place, name: hotelTitle(place), floors: state.floors, day: E.clock(state).day, happy: state.stats.happy, cats: [...new Set(guests.concat(known))].slice(0, 4), fav: fav.type, favName: fav.name })), 1080, 1350, 'menara-meong.png');
-    } catch (e) { shareFail = true; }
+    } catch (e) { shareFail = true; Catat.salah(e); }
     if (sheet && sheet.kind === 'pamer') render();
   }
 
@@ -1744,21 +1744,6 @@
     ['suka', 'heart', 'Suka banget', 'Yang paling aku suka...'],
   ];
   let saranku = { jenis: 'ide', isi: '', id: '' }; // tetap ada walau lembarnya ditutup
-  /** Jenis HP untuk pengelola game, misalnya "SM-A155F, Android 14, Chrome 130, 360x800, aplikasi". */
-  async function perangkat() {
-    const ua = navigator.userAgent;
-    let hp = '';
-    let os = (/Android [\d.]+/.exec(ua) || /Windows NT [\d.]+/.exec(ua) || [''])[0];
-    const ios = /(iPhone|iPad).*? OS (\d+)_(\d+)/.exec(ua);
-    if (ios) { hp = ios[1]; os = `iOS ${ios[2]}.${ios[3]}`; }
-    try {
-      const x = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']);
-      hp = x.model || hp;
-      if (x.platform && x.platform !== 'Windows') os = `${x.platform} ${parseInt(x.platformVersion, 10) || ''}`.trim();
-    } catch (e) { /* hanya ada di Chrome dan turunannya */ }
-    const app = (/(?:SamsungBrowser|Edg\w*|OPR|Firefox|CriOS|FxiOS)\/\d+/.exec(ua) || /Chrome\/\d+/.exec(ua) || (/Safari/.test(ua) ? ['Safari'] : ['']))[0].replace('/', ' ');
-    return [hp, os, app, `${innerWidth}x${innerHeight}`, matchMedia('(display-mode: standalone)').matches ? 'aplikasi' : 'browser'].filter(Boolean).join(', ').slice(0, 80);
-  }
 
   const branchPage = (id) => `<h3>${PLACES[id].guests}</h3><div class="stamps">${E.BRANCHES[id].cats.map(stampHTML).join('')}</div>
     <h3>${PLACES[id].finds}</h3><p class="note">${PLACES[id].note}</p><div class="photos loots">${collectedFirst(E.BRANCHES[id].finds, (x) => state.finds[x]).map((x) => (state.finds[x.id]
@@ -2315,6 +2300,7 @@
     const wasOpen = Boolean(sheet);
     if (!wasOpen) sheetOpener = document.activeElement;
     sheet = { kind, id };
+    Catat.buka(kind);
     if (kind === 'pindah') moveCode = E.toCode(state, Date.now());
     if (kind === 'surat') { // surat tanpa hadiah cukup dibuka
       sheet.fresh = newLetters().map((x) => x.id);
@@ -3084,6 +3070,7 @@
       const game = E.GAMES.find((g) => g.id === id);
       if (E.tabLock(state, 'main')) return;
       play('tap');
+      Catat.main(id);
       lastGame = id;
       toasts = []; // pesan dari hotel tidak menutupi permainan
       showToast();
@@ -3565,7 +3552,7 @@
       if (saranku.isi.trim().length < 3) { akunPesan('saranPendek'); $('saran-isi').focus({ preventScroll: true }); return; }
       if (!saranku.id) saranku.id = Akun.idBaru();
       const { id, jenis, isi } = saranku;
-      akunTunggu(async () => { const r = await Akun.saran({ id, jenis, isi, hp: await perangkat() }); return r.gagal === 'batas' ? { gagal: 'saranBatas' } : r; }, () => {
+      akunTunggu(async () => { const r = await Akun.saran({ id, jenis, isi, hp: await Catat.perangkat() }); return r.gagal === 'batas' ? { gagal: 'saranBatas' } : r; }, () => {
         if (saranku.id === id) saranku = { jenis: 'ide', isi: '', id: '' };
         play('build');
         if (sheet === milik) milik.id = 'terkirim'; else toast('Saranmu sudah terkirim');

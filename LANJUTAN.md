@@ -46,6 +46,9 @@ Diperbarui 23 Desember 2026.
      - Surat untuk semua ada di `mm:surat` dan dibaca lewat `GET /api/akun` (disimpan 60 detik di Vercel); surat pribadi ada di akunnya. Hadiah yang sudah diambil dicatat di `s.letters`, baju dari surat di `s.giftWear`
      - Kirim saran (`SHEETS.saran`): butuh akun, tiga sehari. Server menyimpan isinya di `mm:saran`, urutannya di `mm:saran:baru` dan `mm:saran:beres` (masing-masing paling banyak 300). Membalas dari panel menandainya selesai
      - Polling adalah surat umum yang punya `pilihan`. Suaranya di `mm:polling:<id>` (satu per akun atau perangkat), pertanyaannya di `mm:polling`; pilihan pemain dicatat di `s.votes`
+     - Pencatatan (`js/catat.js`, dimuat paling dulu): hitungan per hari (WIB) di `mm:hari:<hari>`, disimpan 100 hari. `aktif`/`baru`/`balik` per perangkat, `g-<id>` minigame dan `h-<id>` halaman (berapa kali dibuka), berawalan `o` = berapa perangkat. Tanpa nickname dan tanpa kode perangkat. Minigame atau halaman baru: tambah di `FITUR` api/akun.js, `HALAMAN` catat.js, dan `NAMA` admin.js; tes memastikan daftarnya sama
+     - Laporan error (`masalah`) ada di `mm:masalah`, paling banyak 60. Hanya error yang jejaknya dari berkas game. Error yang ditangkap sendiri dilaporkan lewat `Catat.salah(e)`
+     - Skrip uji ke situs live harus memblokir `catat` dan `masalah` supaya angka pemain tidak tercampur
      - Panel tidak bisa mengubah simpanan atau menghapus akun pemain; jangan ditambah tanpa diminta. `admin.html` tidak masuk `FILES` sw.js
      - Kalau versi teratas di `kabar.js` tidak berubah, pembaruan terpasang diam-diam tanpa kartu
    - Taman atap pernah dibuat lalu dibatalkan atas permintaan pemilik; jangan ditambahkan lagi tanpa diminta
