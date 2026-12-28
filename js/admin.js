@@ -169,7 +169,7 @@
 
   // ---------------------------------------------------------------- Grafik pemakaian
 
-  const NAMA = { ...Object.fromEntries(Engine.GAMES.map((g) => ['g-' + g.id, g.name])), 'h-album': 'Album', 'h-misi': 'Misi', 'h-kucingku': 'Kucingku', 'h-bab': 'Komik', 'h-studio': 'Studio foto', 'h-dinding': 'Dinding foto', 'h-teman': 'Teman', 'h-kunjung': 'Kunjungi hotel teman', 'h-surat': 'Kotak surat', 'h-cabang': 'Cabang', 'h-pamer': 'Kartu pamer', 'h-hias': 'Hias kamar', 'h-level': 'Level hotel', 'h-rekor': 'Adu rekor' };
+  const NAMA = { ...Object.fromEntries(Engine.GAMES.map((g) => ['g-' + g.id, g.name])), 'h-album': 'Album', 'h-misi': 'Misi', 'h-kucingku': 'Kucingku', 'h-bab': 'Komik', 'h-studio': 'Studio foto', 'h-dinding': 'Dinding foto', 'h-teman': 'Teman', 'h-kunjung': 'Kunjungi hotel teman', 'h-surat': 'Kotak surat', 'h-cabang': 'Cabang', 'h-pamer': 'Kartu pamer', 'h-hias': 'Hias kamar', 'h-level': 'Level hotel', 'h-rekor': 'Adu rekor', 'h-tahunbaru': 'Tahun Baru' };
   const tanggal = (hari, gaya) => new Date(hari * 864e5).toLocaleDateString('id-ID', { timeZone: 'UTC', ...gaya });
   const NOTIF = { kangen: 'Kucing kangen', teman: 'Kabar teman', ultah: 'Ulang tahun langganan', surat: 'Surat' };
   const jumlah = (daftar, k) => daftar.reduce((n, x) => n + (x[k] || 0), 0);

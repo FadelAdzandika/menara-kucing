@@ -219,7 +219,7 @@
       ['sweter', 'Sweter', '', 10], ['bajak', 'Bajak laut', '', 12], ['sayap', 'Sayap', '', 15], ['jas', 'Jas pesta', '', 18], ['helm', 'Astronot', '', 22], ['jubah', 'Jubah', '', 26], ['mahkota', 'Raja', '', 30],
       ['piyama', 'Piyama', '', 0, 1], ['lebah', 'Lebah', '', 0, 2], ['dino', 'Dino', '', 0, 3], ['hiu', 'Hiu', '', 0, 4],
       ['fotografer', 'Fotografer', '', 0, 0, 'foto'], ['turis', 'Turis', '', 0, 0, 'pos'], ['bebek', 'Bebek', '', 0, 0, 'pantai'], ['detektif', 'Detektif', '', 0, 0, 'misterius'],
-      ['awan', 'Awan', '', 0, 0, 'mimpi'], ['penyihir', 'Penyihir', '', 0, 0, 'rasi']] },
+      ['awan', 'Awan', '', 0, 0, 'mimpi'], ['penyihir', 'Penyihir', '', 0, 0, 'rasi'], ['kembang', 'Kembang Api', '', 0, 0, '', 'Tahun Baru']] }, // isian ketujuh: nama acara yang memberikannya
   };
   const PET_PARTS = Object.keys(PET_LOOK);
   const HOTEL_LETTERS = 16;
@@ -620,7 +620,8 @@
       dolls: {}, // boneka Mesin Capit yang sudah didapat
       guards: {}, // hotel yang sudah punya penjaga cabang
       comics: {}, // bab komik yang sudah dibaca
-      giftWear: {}, // baju yang didapat dari surat
+      giftWear: {}, // baju yang didapat dari surat dan acara
+      newYear: 0, // tahun terakhir yang hadiah Tahun Barunya sudah diambil
       tripDay: 0, // hari liburan terakhir
       photos: {}, // foto kenangan menurut momennya
       snap: null, // kamera yang sedang muncul
@@ -2483,6 +2484,32 @@
 
   // ---------------------------------------------------------------- Kotak Surat
 
+  // Malam Tahun Baru, menurut tanggal di perangkat dan berulang tiap tahun. from = tanggal di Desember saat hitung mundurnya mulai.
+  const NEW_YEAR = { from: 28, hearts: 27, wear: 'kembang' };
+  /** { year: tahun yang dituju, phase: 'tunggu' (sebelum 31), 'malam' (31 Desember), atau 'baru' (1 Januari), left: milidetik lagi }, atau null di luar acaranya. */
+  function newYear(now) {
+    const d = new Date(now);
+    const month = d.getMonth();
+    const day = d.getDate();
+    if (month === 0 && day === 1) return { year: d.getFullYear(), phase: 'baru', left: 0 };
+    if (month !== 11 || day < NEW_YEAR.from) return null;
+    const year = d.getFullYear() + 1;
+    return { year, phase: day === 31 ? 'malam' : 'tunggu', left: Math.max(0, new Date(year, 0, 1).getTime() - now) };
+  }
+  const newYearGift = (s, now) => { const x = newYear(now); return Boolean(x && !s.guide && x.phase !== 'tunggu' && s.newYear !== x.year); }; // bukan <, supaya jam HP yang pernah salah tidak mengunci hadiah
+  /** Hadiahnya sekali tiap tahun: koin sebanyak tahunnya, hati, dan baju. */
+  function takeNewYear(s, now) {
+    const x = newYear(now);
+    if (!x || x.phase === 'tunggu') return fail('Hadiahnya dibuka 31 Desember');
+    if (!newYearGift(s, now)) return fail('Hadiah tahun ini sudah diambil');
+    s.newYear = x.year;
+    s.coins = clamp(s.coins + x.year, 0, MAX_COINS);
+    s.hearts += NEW_YEAR.hearts;
+    const wear = s.giftWear[NEW_YEAR.wear] ? null : NEW_YEAR.wear;
+    s.giftWear[NEW_YEAR.wear] = 1;
+    return { ok: true, year: x.year, coins: x.year, hearts: NEW_YEAR.hearts, wear };
+  }
+
   const LETTER = { coins: 1e6, hearts: 5000, keep: 150, votes: 40 }; // batas satu surat, dan berapa surat lama yang diingat
   const letterId = (x) => typeof x === 'string' && /^[a-z0-9]{8,20}$/.test(x);
   const letterTaken = (s, id) => s.letters.includes(id);
@@ -2700,7 +2727,7 @@
   /** Jenis untuk digambar, misalnya 'milik-bulat-oranye-loreng-merah', ditambah bajunya kalau dipakai. */
   const petType = (look) => ['milik', ...PET_PARTS.filter((part) => part !== 'baju' || (look.baju && look.baju !== 'polos')).map((part) => look[part])].join('-');
   const clothes = (id) => PET_LOOK.baju.list.find((x) => x[0] === id);
-  const clothesOpen = (s, id) => { const [, , , level, card, album] = clothes(id); if (s.giftWear[id]) return true; return album ? Boolean(s.albumGifts[album]) : card ? s.stamp.n >= card * STAMP.coins.length : s.level >= (level || 1); };
+  const clothesOpen = (s, id) => { const [, , , level, card, album, event] = clothes(id); if (s.giftWear[id]) return true; if (event) return false; return album ? Boolean(s.albumGifts[album]) : card ? s.stamp.n >= card * STAMP.coins.length : s.level >= (level || 1); };
   /** Tampilan yang boleh dipakai: baju yang levelnya belum tercapai dilepas. */
   const wearable = (s, raw) => { const look = petLook(raw); return clothesOpen(s, look.baju) ? look : { ...look, baju: 'polos' }; };
 
@@ -3266,6 +3293,7 @@
     ['fish', 'tos'].forEach((key) => { s[key] = (Array.isArray(data[key]) ? data[key] : []).filter((x, i, all) => Array.isArray(x) && fishFrom(x[0]) && Number.isInteger(x[1]) && x[1] > 0 && x[1] < 1e6 && all.findIndex((y) => Array.isArray(y) && y[0] === x[0]) === i).map((x) => [x[0], x[1]]).slice(0, FISH.keep); });
     s.tosDay = int(data.tosDay, 0, 1e6, 0);
     [['dolls', DOLLS], ['comics', COMICS]].forEach(([key, list]) => { const had = obj(data[key]); list.forEach((x) => { if (Object.hasOwn(had, x.id) && had[x.id]) s[key][x.id] = 1; }); });
+    s.newYear = int(data.newYear, 0, 9999, 0);
     const worn = obj(data.giftWear);
     PET_LOOK.baju.list.slice(1).forEach(([id]) => { if (Object.hasOwn(worn, id) && worn[id]) s.giftWear[id] = 1; });
     // Simpanan sebelum ada level langsung berdiri di level yang pantas, tanpa rentetan kartu.
@@ -3295,7 +3323,7 @@
   return {
     BRANCHES, BRANCH_IDS, PLACE_IDS, ALL_CATS, WAVE, atBranch, hotelAt, owns, nextBranch, grown, floorList, facilityName, branchNeeds, branchOpen, branchReady, visit, emptyJar, jarLimit, jarTotal, findCount, pickWave,
     PET, PET_LOOK, PET_PARTS, HOTEL_LETTERS, KID, TRICKS, cleanName, renameHotel, petOpen, petLook, petType, adoptPet, petReady, patPet, petFloor, playKid,
-    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, LETTER, letterTaken, takeLetter, voteOf, vote, FISH, fishReady, takeFish, greetVisitor, COMICS, COMIC, comicOpen, newComics, photoParts, readComic, DOLLS, peekHotel, NEWS, BDAY, blowCake, startBirthday, WALL, hangPhoto, starPhoto, dropPhoto, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
+    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, LETTER, letterTaken, takeLetter, NEW_YEAR, newYear, newYearGift, takeNewYear, voteOf, vote, FISH, fishReady, takeFish, greetVisitor, COMICS, COMIC, comicOpen, newComics, photoParts, readComic, DOLLS, peekHotel, NEWS, BDAY, blowCake, startBirthday, WALL, hangPhoto, starPhoto, dropPhoto, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
     toCode, fromCode,
     VERSION, MAX_FLOORS, MAX_QUEUE, MAX_ROOM_LEVEL, MAX_FACILITY_LEVEL, MAX_STAFF_LEVEL, OFFLINE_CAP, URGENT,
     WAGE_PERIOD, REPAIR_TAPS, RIOT_TAPS, FIRST_EVENT_AT, SULTAN_LEVEL, NEEDS, CATS, TRAITS, TRAIT_IDS, ROOM_LEVELS,

@@ -23,7 +23,7 @@ const TEMAN = { banyak: 20, ajakan: 30, ingat: 200 }; // paling banyak teman, aj
 const HALAMAN = 25;
 // Hitungan pemakaian per hari (js/catat.js). g = minigame, h = halaman. Nama lain ditolak supaya tidak bisa diisi sembarang.
 const FITUR = ['g-menara', 'g-ikan', 'g-lift', 'g-umpet', 'g-cuci', 'g-seluncur', 'g-kandang', 'g-capit', 'g-pulang', 'g-trampolin',
-  'h-album', 'h-misi', 'h-kucingku', 'h-bab', 'h-studio', 'h-dinding', 'h-teman', 'h-kunjung', 'h-surat', 'h-cabang', 'h-pamer', 'h-hias', 'h-level', 'h-rekor'];
+  'h-album', 'h-misi', 'h-kucingku', 'h-bab', 'h-studio', 'h-dinding', 'h-teman', 'h-kunjung', 'h-surat', 'h-cabang', 'h-pamer', 'h-hias', 'h-level', 'h-rekor', 'h-tahunbaru'];
 const HARIAN = { tampil: 30, simpan: 100 * 86400, kali: 200 }; // hari di panel, detik disimpan, dan paling banyak satu fitur dalam satu kiriman
 const MASALAH = { simpan: 60, pesan: 160, hp: 3 };
 

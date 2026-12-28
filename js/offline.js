@@ -8,7 +8,7 @@
   // Hanya di alamat web sendiri: berkas lokal sudah offline, dan game yang ditanam di halaman lain ikut halamannya.
   if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol) || window.top !== window) return;
 
-  /** Versi baru langsung menggantikan yang lama di belakang layar, lalu halaman menawarkan untuk dibuka ulang. */
+  /** Versi baru langsung menggantikan yang lama di belakang layar, lalu halaman memuat ulang dirinya saat pemain sedang diam (perbaruiSendiri di ui.js). */
   const swap = (worker) => {
     if (!worker) return;
     const done = () => { if (worker.state === 'activated') offline.fresh = true; };
