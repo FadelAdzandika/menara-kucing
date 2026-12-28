@@ -31,7 +31,7 @@ svg { display: block; }
   mask: linear-gradient(#000 0 0) top / 100% 10px no-repeat, radial-gradient(circle at 12px 8px, #000 11.5px, transparent 12px) 0 0 / 24px 20px repeat-x; }
 main { padding-top: 14px; }
 h2 { font: 400 21px/1.15 var(--display); margin-bottom: 12px; }
-h3 { font-size: 15px; font-weight: 800; margin: 24px 0 8px; }
+h3 { font-size: 17px; line-height: 1.3; font-weight: 800; margin: 30px 0 10px; }
 .halus { color: var(--lembut); font-size: 14px; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 6px 18px 10px; border-radius: 11px; font-weight: 800; background: var(--kunyit); box-shadow: inset 0 -5px 0 var(--kunyit-tua); text-align: center; }
@@ -43,24 +43,38 @@ h3 { font-size: 15px; font-weight: 800; margin: 24px 0 8px; }
 .pesan { min-height: 1.45em; margin-top: 12px; font-weight: 700; color: #b3203a; }
 
 .kotak { background: var(--kertas); border-radius: 16px; box-shadow: inset 0 0 0 1.5px var(--garis); }
+.kepala { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -10px 0 2px; }
+.kepala h2 { margin: 0; }
+.kepala button { min-height: 44px; padding: 0 4px; font-size: 14px; font-weight: 700; color: var(--tosca); text-decoration: underline; text-underline-offset: 3px; }
 .angka { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .angka > div { padding: 12px 14px; }
 .angka b { display: block; font: 400 30px/1.15 var(--display); font-variant-numeric: tabular-nums; }
 .angka span { font-size: 14px; font-weight: 700; color: var(--lembut); }
-.angka > div:first-child { background: var(--tosca); box-shadow: none; color: #fff; }
+.angka small { display: block; margin-top: 1px; font-size: 13px; color: var(--lembut); }
+.angka > div:first-child { grid-column: 1 / -1; background: var(--tosca); box-shadow: none; color: #fff; }
+.angka > div:first-child b { font-size: 46px; }
+.angka > div:first-child small { color: #cdeee8; }
 .angka > div:first-child span { color: #cdeee8; }
-@media (min-width: 620px) { .angka { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 620px) { .angka { grid-template-columns: 1.4fr 1fr 1fr; } .angka > div:first-child { grid-column: auto; } .angka > div:first-child b { font-size: 30px; } }
+.perlu { display: grid; gap: 8px; margin-top: 10px; }
+.perlu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 14px; border-radius: 14px; text-align: left; font-weight: 700; background: #fff7de; box-shadow: inset 0 0 0 1.5px #dda139; }
+.perlu button.merah { background: #ffeceb; box-shadow: inset 0 0 0 1.5px #e2a09f; }
+.perlu svg { flex: none; width: 24px; height: 24px; color: #7a5410; }
+.perlu .merah svg { color: var(--sirup-tua); }
+.perlu span { flex: 1; }
+.perlu em { font-style: normal; font-size: 14px; color: var(--lembut); }
 
 .versi { padding: 6px 14px; }
 .versi > div { display: grid; grid-template-columns: 92px 1fr 40px; align-items: center; gap: 10px; min-height: 38px; font-weight: 700; font-size: 14px; }
 .versi i { display: block; height: 12px; border-radius: 0 4px 4px 0; background: var(--tosca); min-width: 3px; }
 .versi span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 
-.saring { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 26px 0 10px; }
+.saring { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 30px 0 10px; }
 .saring h3 { margin: 0; }
 .saring .pilih { flex: none; gap: 6px; }
 .grafik { padding: 14px; }
-.grafik + .grafik { margin-top: 10px; }
+.sejajar { display: grid; gap: 10px; }
+@media (min-width: 620px) { .sejajar { grid-template-columns: 1fr 1fr; } }
 .grafik h4 { font-size: 15px; font-weight: 800; }
 .grafik .baca { display: flex; align-items: baseline; gap: 8px; min-height: 40px; }
 .grafik .baca b { font-size: 30px; line-height: 1.25; }
@@ -87,7 +101,8 @@ details.angka-tabel summary { min-height: 44px; display: flex; align-items: cent
 .angka-tabel th, .angka-tabel td { padding: 7px 14px; text-align: right; font-variant-numeric: tabular-nums; border-top: 1.5px solid #dcece4; }
 .angka-tabel tr:first-child th { border-top: 0; }
 .angka-tabel th:first-child, .angka-tabel td:first-child { text-align: left; }
-.fitur { padding: 8px 14px; margin-top: 10px; }
+.fitur { padding: 8px 14px; }
+.fitur .semua { width: 100%; min-height: 44px; font-weight: 700; font-size: 14px; color: var(--tosca); text-decoration: underline; text-underline-offset: 3px; }
 .fitur > div { padding: 7px 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14px; }
 .fitur b { font-variant-numeric: tabular-nums; }
 .fitur b small { font-size: 13px; font-weight: 500; color: var(--lembut); }
@@ -96,6 +111,7 @@ details.angka-tabel summary { min-height: 44px; display: flex; align-items: cent
 .masalah { padding: 13px; }
 .masalah header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .masalah header b { font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; min-width: 0; }
+.masalah .kapan { margin-top: 4px; font-size: 14px; color: var(--lembut); }
 .masalah dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin-top: 10px; font-size: 14px; }
 .masalah dt { color: var(--lembut); }
 .masalah dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }

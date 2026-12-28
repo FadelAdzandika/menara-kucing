@@ -110,7 +110,7 @@
     tampil(h('h2', null, BAGIAN[id]), h('p.halus', null, 'Memuat...'));
     try {
       const r = await minta(aksi);
-      if (kini === id) tampil(h('h2', null, BAGIAN[id]), ...susun(r));
+      if (kini === id) tampil(h('div.kepala', null, h('h2', null, BAGIAN[id]), h('button', { onclick: () => buka(id) }, 'Muat ulang')), ...susun(r));
     } catch (e) {
       if (kini === id && izin) tampil(h('h2', null, BAGIAN[id]), h('p.pesan', { role: 'alert' }, teksGagal(e)), h('button.btn.sepi', { onclick: () => buka(id) }, 'Coba lagi'));
     }
@@ -174,6 +174,7 @@
   const jumlah = (daftar, k) => daftar.reduce((n, x) => n + (x[k] || 0), 0);
   let rentang = 30;
   let jenisFitur = 'g';
+  let semuaFitur = false; // awalnya lima teratas saja
 
   /** Angka teratas sumbu: bulat dan sedikit di atas nilai terbesar. */
   function puncak(n) {
@@ -193,7 +194,8 @@
       if (di >= 0) batang[di].classList.remove('pilihan');
       di = i;
       if (i < 0) {
-        angka.textContent = fmt(lengkap.length ? Math.round(jumlah(lengkap, k) / lengkap.length) : hari[hari.length - 1][k] || 0);
+        const rata = lengkap.length ? jumlah(lengkap, k) / lengkap.length : hari[hari.length - 1][k] || 0;
+        angka.textContent = fmt(rata < 10 ? Math.round(rata * 10) / 10 : Math.round(rata));
         teks.textContent = lengkap.length ? 'rata-rata per hari' : 'hari ini';
         return;
       }
@@ -236,18 +238,19 @@
       const aktif = jumlah(hari, 'aktif');
       const urut = Object.keys(NAMA).filter((k) => k[0] === jenisFitur).map((k) => [NAMA[k], jumlah(hari, 'o' + k), jumlah(hari, k)]).sort((a, b) => b[1] - a[1] || b[2] - a[2]);
       const persen = (n) => (aktif ? Math.min(100, (n / aktif) * 100) : 0);
-      daftar.replaceChildren(...(aktif ? urut.map(([nama, orang, kali]) => h('div', null, h('span', null, nama), h('b', null, `${Math.round(persen(orang))}% `, h('small', null, `${fmt(kali)} kali`)), h('i', { style: `--p:${persen(orang)}%` }))) : [h('p.kosong', null, 'Belum ada catatan.')]));
+      daftar.replaceChildren(...(aktif ? (semuaFitur ? urut : urut.slice(0, 5)).map(([nama, orang, kali]) => h('div', null, h('span', null, nama), h('b', null, `${Math.round(persen(orang))}% `, h('small', null, `${fmt(kali)} kali`)), h('i', { style: `--p:${persen(orang)}%` }))) : [h('p.kosong', null, 'Belum ada catatan.')]));
+      if (aktif) daftar.append(h('button.semua', { onclick: () => { semuaFitur = !semuaFitur; fitur(); } }, semuaFitur ? 'Tampilkan lima teratas' : `Lihat semua (${urut.length})`));
     };
     const susun = () => {
       const hari = semua.slice(-rentang);
-      isi.replaceChildren(grafik('Pemain per hari', 'aktif', hari, mulai), grafik('Akun baru per hari', 'akun', hari, 0), balikMain(hari),
+      isi.replaceChildren(h('div.sejajar', null, grafik('Pemain per hari', 'aktif', hari, mulai), grafik('Akun baru per hari', 'akun', hari, 0)), balikMain(hari),
         h('details.angka-tabel', null, h('summary', null, 'Lihat dalam tabel'), h('div.kotak', null, h('table', null, h('tr', null, ['Tanggal', 'Pemain', 'Akun baru'].map((x) => h('th', { scope: 'col' }, x))), hari.slice().reverse().map((x) => h('tr', null, h('td', null, tanggal(x.hari, { day: 'numeric', month: 'short' })), h('td', null, x.hari < mulai ? '-' : fmt(x.aktif || 0)), h('td', null, fmt(x.akun))))))));
       fitur();
     };
     susun();
     return [h('div.saring', null, h('h3', null, 'Perkembangan'), pilihan('Rentang', [[7, '7 hari'], [30, '30 hari']], rentang, (x) => { rentang = x; susun(); })), isi,
       h('p.halus', { style: 'margin-top:4px' }, `Pemain dihitung per perangkat, termasuk yang tanpa akun. Dicatat sejak ${tanggal(mulai, { day: 'numeric', month: 'long' })}.`),
-      h('div.saring', null, h('h3', null, 'Paling sering dibuka')), pilihan('Fitur', [['g', 'Minigame'], ['h', 'Halaman lain']], jenisFitur, (x) => { jenisFitur = x; fitur(); }), daftar,
+      h('div.saring', null, h('h3', null, 'Paling sering dibuka'), pilihan('Fitur', [['g', 'Minigame'], ['h', 'Halaman']], jenisFitur, (x) => { jenisFitur = x; fitur(); })), daftar,
       h('p.halus', { style: 'margin-top:8px' }, 'Persen = bagian dari pemain harian yang membukanya.')];
   }
 
@@ -256,9 +259,11 @@
       tandai('saran', r.saran);
       tandai('masalah', r.masalah);
       const versi = Object.entries(r.versi).sort((a, b) => b[1] - a[1]);
-      const kotak = (n, nama) => h('div.kotak', null, h('b', null, fmt(n)), h('span', null, nama));
-      return [h('div.angka', null, kotak(r.semua, 'Punya akun'), kotak(r.baru, 'Akun baru 24 jam'), kotak(r.sehari, 'Main 24 jam ini'), kotak(r.seminggu, 'Main 7 hari ini')),
-        h('p.halus', { style: 'margin-top:10px' }, 'Pemain tanpa akun tidak terhitung.'),
+      const kotak = (n, nama, kecil) => h('div.kotak', null, h('b', null, fmt(n)), h('span', null, nama), h('small', null, kecil));
+      const [kemarin, sekarang] = r.harian.slice(-2);
+      const perlu = [[r.masalah, 'masalah', 'error di HP pemain', '.merah'], [r.saran, 'saran', 'saran belum selesai', '']].filter((x) => x[0]);
+      return [h('div.angka', null, kotak(sekarang.aktif || 0, 'Main hari ini', kemarin.aktif ? `Kemarin ${fmt(kemarin.aktif)}` : 'Kemarin belum dicatat'), kotak(sekarang.akun, 'Akun baru hari ini', `Kemarin ${fmt(kemarin.akun)}`), kotak(r.semua, 'Semua akun', `${fmt(r.seminggu)} main minggu ini`)),
+        perlu.length > 0 && h('div.perlu', null, perlu.map(([n, id, teks, warna]) => h(`button${warna}`, { onclick: () => buka(id) }, ikon(id), h('span', null, `${fmt(n)} ${teks}`), h('em', null, 'Lihat')))),
         ...pemakaian(r.harian),
         h('h3', null, 'Terakhir main'), h('div.kotak.daftar', null, r.terbaru.map(barisOrang)),
         h('h3', null, `Versi game (${fmt(r.dilihat)} pemain terakhir)`), h('div.kotak.versi', null, versi.map(([v, n]) => h('div', null, h('span', null, v === 'lama' ? 'Belum tahu' : `Versi ${v}`), h('i', { style: `width:${(n / versi[0][1]) * 100}%` }), h('span', null, fmt(n)))))];
@@ -345,7 +350,8 @@
         beres.onclick = kerja(beres, gagal, async () => { gagal.hidden = false; await minta('adminMasalahBeres', { id: x.id }); buka('masalah'); });
         const butir = (nama, isi) => isi && [h('dt', null, nama), h('dd', null, isi)];
         return h('article.kotak.masalah', null, h('header', null, h('b', null, x.pesan), h('span.jenis.merah', null, `${fmt(x.jumlah)} kali`)),
-          h('dl', null, butir('Terakhir', sejak(x.at)), butir('Pertama', sejak(x.pertama)), butir('Versi', x.versi), butir('Tempat', x.tempat), butir('HP', x.hp.join('\n') && x.hp.map((y) => h('div', null, y)))), gagal, h('div.tombol.jajar', null, salin, beres));
+          h('p.kapan', null, `Terakhir ${sejak(x.at)}, pertama ${sejak(x.pertama)}`),
+          h('dl', null, butir('Versi', x.versi), butir('Tempat', x.tempat), butir('HP', x.hp.join('\n') && x.hp.map((y) => h('div', null, y)))), gagal, h('div.tombol.jajar', null, salin, beres));
       };
       return [h('p.halus', { style: 'margin-bottom:12px' }, 'Terkirim otomatis saat game bermasalah di HP pemain. Tekan Salin, lalu tempel ke Claude untuk dibetulkan.'),
         r.masalah.length ? h('div.tumpuk', null, r.masalah.map(kartu)) : h('p.kotak.kosong', null, 'Tidak ada error. Aman!')];
