@@ -3013,3 +3013,28 @@ test('ulang tahun: hanya langganan yang menginap, sekali tap, dan tidak berulang
   assert.equal(s.birthday, null, 'baru saja berulang tahun');
   assert.equal(E.restore(JSON.stringify(E.toSave(s, 0)), 0).regulars[0].cake, s.regulars[0].cake);
 });
+
+test('ulang tahun yang sudah dikabarkan: langganan datang ke lobi, lalu pestanya mulai di kamarnya', () => {
+  const s = E.newState(0);
+  Object.assign(s, { floors: 3, guide: null, event: null });
+  s.regulars = [{ name: 'Oyen', type: 'oren', trait: 'mager', visits: 3 }];
+  assert.equal(E.startBirthday(s, 'Siapa'), 'tunggu');
+  s.trip = { name: 'Oyen', type: 'oren', day: 1 };
+  assert.equal(E.startBirthday(s, 'Oyen'), 'datang');
+  assert.equal(s.trip, null);
+  assert.equal(E.startBirthday(s, 'Oyen'), 'tunggu', 'tidak datang dua kali');
+  assert.equal(s.queue.filter((g) => g.name === 'Oyen').length, 1);
+  const room = s.rooms[0];
+  assert.ok(E.accept(s, s.queue.find((g) => g.name === 'Oyen').id, room.id).ok);
+  room.cat.left = 3;
+  assert.equal(E.startBirthday(s, 'Oyen'), 'pesta');
+  assert.ok(room.cat.left > 30, 'sempat dirayakan');
+  assert.equal(E.blowCake(s).name, 'Oyen');
+  room.cat = null;
+  s.queue = [1, 2, 3].map((id) => ({ id, type: 'belang', trait: 'mager', name: 'x' + id }));
+  assert.equal(E.startBirthday(s, 'Oyen'), 'datang', 'lobi penuh pun kebagian tempat');
+  assert.deepEqual(s.queue.map((g) => g.name), ['x1', 'x2', 'Oyen']);
+  s.regulars.push(...[1, 2, 3].map((id) => ({ name: 'x' + id, type: 'belang', trait: 'mager', visits: 1 })));
+  s.queue = [1, 2, 3].map((id) => ({ id, type: 'belang', trait: 'mager', name: 'x' + id }));
+  assert.equal(E.startBirthday(s, 'Oyen'), 'tunggu', 'langganan lain tidak diusir');
+});

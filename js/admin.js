@@ -154,7 +154,7 @@
   }
 
   let draf = null; // surat yang sedang ditulis, supaya tidak hilang kalau pindah bagian
-  const drafBaru = () => ({ id: Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join(''), semua: true, kepada: '', poll: false, pilihan: ['', '', '', ''], judul: '', isi: '', koin: 0, hati: 0, baju: '', hari: 7 });
+  const drafBaru = () => ({ id: Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join(''), semua: true, kepada: '', poll: false, pilihan: ['', '', '', ''], judul: '', isi: '', koin: 0, hati: 0, baju: '', hari: 7, notif: false });
   const isiPilihan = (d) => d.pilihan.map((x) => x.trim()).filter(Boolean);
   /** Pilihan polling: dengan batang kalau sudah ada hitungannya. */
   function hasilPolling(x) {
@@ -171,6 +171,7 @@
 
   const NAMA = { ...Object.fromEntries(Engine.GAMES.map((g) => ['g-' + g.id, g.name])), 'h-album': 'Album', 'h-misi': 'Misi', 'h-kucingku': 'Kucingku', 'h-bab': 'Komik', 'h-studio': 'Studio foto', 'h-dinding': 'Dinding foto', 'h-teman': 'Teman', 'h-kunjung': 'Kunjungi hotel teman', 'h-surat': 'Kotak surat', 'h-cabang': 'Cabang', 'h-pamer': 'Kartu pamer', 'h-hias': 'Hias kamar', 'h-level': 'Level hotel', 'h-rekor': 'Adu rekor' };
   const tanggal = (hari, gaya) => new Date(hari * 864e5).toLocaleDateString('id-ID', { timeZone: 'UTC', ...gaya });
+  const NOTIF = { kangen: 'Kucing kangen', teman: 'Kabar teman', ultah: 'Ulang tahun langganan', surat: 'Surat' };
   const jumlah = (daftar, k) => daftar.reduce((n, x) => n + (x[k] || 0), 0);
   let rentang = 30;
   let jenisFitur = 'g';
@@ -228,8 +229,16 @@
     return h('div.pilih', { role: 'radiogroup', 'aria-label': nama }, daftar.map(([x, teks]) => h('label', null, h('input', { type: 'radio', name: nama, checked: x === nilai, onchange: () => ganti(x) }), h('span', null, teks))));
   }
 
-  function pemakaian(semua) {
+  /** Berapa notif yang terkirim dan berapa yang ditekan, menurut rentang yang dipilih. */
+  function pemberitahuan(hari, menyala) {
+    const baris = Object.entries(NOTIF).map(([id, nama]) => [nama, jumlah(hari, 'nk-' + id), jumlah(hari, 'nt-' + id)]);
+    return [h('h3', null, 'Notifikasi'), h('div.kotak.balik', null, h('b', null, fmt(menyala)), h('div', null, h('strong', null, 'HP menyalakan notif'), h('span', null, 'Yang memblokir atau menghapus game keluar sendiri'))),
+      baris.some((x) => x[1]) ? h('div.kotak.fitur', { style: 'margin-top:10px' }, baris.map(([nama, kirim, tekan]) => { const p = kirim ? Math.min(100, (tekan / kirim) * 100) : 0; return h('div', null, h('span', null, nama), h('b', null, kirim ? `${Math.round(p)}% ditekan ` : '- ', h('small', null, `${fmt(tekan)} dari ${fmt(kirim)}`)), h('i', { style: `--p:${p}%` })); })) : h('p.halus', { style: 'margin-top:8px' }, 'Belum ada notif yang terkirim. Yang otomatis dikirim sekitar jam 12 siang dan 5 sore.')];
+  }
+
+  function pemakaian(semua, menyala) {
     const isi = h('div');
+    const kabar = h('div');
     const daftar = h('div.kotak.fitur');
     const pertama = semua.find((x) => x.aktif);
     const mulai = pertama ? pertama.hari : semua[semua.length - 1].hari;
@@ -245,13 +254,14 @@
       const hari = semua.slice(-rentang);
       isi.replaceChildren(h('div.sejajar', null, grafik('Pemain per hari', 'aktif', hari, mulai), grafik('Akun baru per hari', 'akun', hari, 0)), balikMain(hari),
         h('details.angka-tabel', null, h('summary', null, 'Lihat dalam tabel'), h('div.kotak', null, h('table', null, h('tr', null, ['Tanggal', 'Pemain', 'Akun baru'].map((x) => h('th', { scope: 'col' }, x))), hari.slice().reverse().map((x) => h('tr', null, h('td', null, tanggal(x.hari, { day: 'numeric', month: 'short' })), h('td', null, x.hari < mulai ? '-' : fmt(x.aktif || 0)), h('td', null, fmt(x.akun))))))));
+      kabar.replaceChildren(...pemberitahuan(hari, menyala).flat());
       fitur();
     };
     susun();
     return [h('div.saring', null, h('h3', null, 'Perkembangan'), pilihan('Rentang', [[7, '7 hari'], [30, '30 hari']], rentang, (x) => { rentang = x; susun(); })), isi,
       h('p.halus', { style: 'margin-top:4px' }, `Pemain dihitung per perangkat, termasuk yang tanpa akun. Dicatat sejak ${tanggal(mulai, { day: 'numeric', month: 'long' })}.`),
       h('div.saring', null, h('h3', null, 'Paling sering dibuka'), pilihan('Fitur', [['g', 'Minigame'], ['h', 'Halaman']], jenisFitur, (x) => { jenisFitur = x; fitur(); })), daftar,
-      h('p.halus', { style: 'margin-top:8px' }, 'Persen = bagian dari pemain harian yang membukanya.')];
+      h('p.halus', { style: 'margin-top:8px' }, 'Persen = bagian dari pemain harian yang membukanya.'), kabar];
   }
 
   const HALAMAN = {
@@ -264,7 +274,7 @@
       const perlu = [[r.masalah, 'masalah', 'error di HP pemain', '.merah'], [r.saran, 'saran', 'saran belum selesai', '']].filter((x) => x[0]);
       return [h('div.angka', null, kotak(sekarang.aktif || 0, 'Main hari ini', kemarin.aktif ? `Kemarin ${fmt(kemarin.aktif)}` : 'Kemarin belum dicatat'), kotak(sekarang.akun, 'Akun baru hari ini', `Kemarin ${fmt(kemarin.akun)}`), kotak(r.semua, 'Semua akun', `${fmt(r.seminggu)} main minggu ini`)),
         perlu.length > 0 && h('div.perlu', null, perlu.map(([n, id, teks, warna]) => h(`button${warna}`, { onclick: () => buka(id) }, ikon(id), h('span', null, `${fmt(n)} ${teks}`), h('em', null, 'Lihat')))),
-        ...pemakaian(r.harian),
+        ...pemakaian(r.harian, r.notif),
         h('h3', null, 'Terakhir main'), h('div.kotak.daftar', null, r.terbaru.map(barisOrang)),
         h('h3', null, `Versi game (${fmt(r.dilihat)} pemain terakhir)`), h('div.kotak.versi', null, versi.map(([v, n]) => h('div', null, h('span', null, v === 'lama' ? 'Belum tahu' : `Versi ${v}`), h('i', { style: `width:${(n / versi[0][1]) * 100}%` }), h('span', null, fmt(n)))))];
     }),
@@ -386,13 +396,13 @@
         const gagal = h('p.pesan', { role: 'alert' });
         const ya = h('button.btn', null, 'Kirim sekarang');
         ya.onclick = kerja(ya, gagal, async () => {
-          await minta('adminKirim', { ...x, kepada: x.semua ? null : d.kepada, saran: d.saran && d.saran.id });
+          const hasil = await minta('adminKirim', { ...x, kepada: x.semua ? null : d.kepada, saran: d.saran && d.saran.id });
           const ke = x.semua ? 'semua pemain' : d.kepada;
           if (d.saran) balasan = null; else draf = null;
           untuk = '';
-          kotak.replaceChildren(h('h2', null, 'Terkirim!'), h('p', null, `${d.poll ? 'Polling' : 'Surat'} untuk ${ke} muncul saat gamenya dibuka lagi, paling lama sekitar 10 menit.`), h('div.tombol', null, h('button.btn', { onclick: () => { kotak.close(); buka(d.saran ? 'saran' : 'kirim'); } }, 'Selesai')));
+          kotak.replaceChildren(h('h2', null, 'Terkirim!'), h('p', null, `${d.poll ? 'Polling' : 'Surat'} untuk ${ke} muncul saat gamenya dibuka lagi, paling lama sekitar 10 menit.`), x.notif && h('p', null, hasil.notif ? `Notif terkirim ke ${fmt(hasil.notif)} HP.` : 'Notif tidak terkirim: belum ada HP penerima yang menyalakannya.'), h('div.tombol', null, h('button.btn', { onclick: () => { kotak.close(); buka(d.saran ? 'saran' : 'kirim'); } }, 'Selesai')));
         });
-        kotak.replaceChildren(h('h2', null, x.semua ? 'Kirim ke semua pemain?' : `Kirim ke ${d.kepada}?`), h('p.halus', { style: 'margin-bottom:12px' }, x.semua ? 'Termasuk yang main tanpa akun. Hadiah yang sudah diambil tidak bisa ditarik.' : 'Hadiah yang sudah diambil tidak bisa ditarik.'), kartuSurat(x), gagal, h('div.tombol.jajar', null, h('button.btn.sepi', { onclick: () => kotak.close() }, 'Belum'), ya));
+        kotak.replaceChildren(h('h2', null, x.semua ? 'Kirim ke semua pemain?' : `Kirim ke ${d.kepada}?`), h('p.halus', { style: 'margin-bottom:12px' }, x.semua ? 'Termasuk yang main tanpa akun. Hadiah yang sudah diambil tidak bisa ditarik.' : 'Hadiah yang sudah diambil tidak bisa ditarik.', x.notif && ' Notifnya langsung terkirim ke HP.'), kartuSurat(x), gagal, h('div.tombol.jajar', null, h('button.btn.sepi', { onclick: () => kotak.close() }, 'Belum'), ya));
         kotak.showModal();
       };
       tampil(h('h2', null, d.saran ? `Balas ${d.saran.nama}` : 'Kirim surat'), d.saran && h('article.kotak.saran', null, h('p', null, d.saran.isi)), h('form', { onsubmit: periksa },
@@ -403,6 +413,7 @@
         pilih('Hati', 'hati', [[0, 'Tanpa'], [10, '10'], [50, '50'], [100, '100'], [300, '300']], '.lima'),
         h('fieldset.isian', null, h('legend', null, 'Baju Kucingku'), h('div.pilih.baju', null, BAJU.map(([id, nama]) => h('label', null, h('input', { type: 'radio', name: 'baju', checked: (d.baju || 'polos') === id, onchange: () => { d.baju = id === 'polos' ? '' : id; segar(); } }), h('span', null, kucing(id), nama))))),
         pilih('Berlaku', 'hari', [[3, '3 hari'], [7, '7 hari'], [14, '14 hari'], [30, '30 hari']]),
+        h('label.isian.centang', null, h('input', { type: 'checkbox', checked: d.notif, onchange: (e) => { d.notif = e.target.checked; } }), h('span', null, h('b', null, 'Kirim notif juga'), h('small', null, 'Langsung muncul di HP yang menyalakan notif. Judul suratnya ikut terbaca.'))),
         h('h3', null, 'Yang dilihat pemain'), lihat, pesan, h('div.kirim', null, kirim)));
       segar();
     },

@@ -18,8 +18,8 @@
       baca() { try { return localStorage.getItem('menara-meong-alat'); } catch (e) { return null; } },
       tulis(id) { try { localStorage.setItem('menara-meong-alat', id); } catch (e) { /* berlaku sampai halaman ditutup */ } },
     },
-    async umum() {
-      try { const r = await fetch('api/akun', { cache: 'no-store' }); return r.ok ? (await r.json()).surat : null; } catch (e) { return null; }
+    async umum(baru) {
+      try { const r = await fetch('api/akun' + (baru ? '?baru=' + Date.now() : ''), { cache: 'no-store' }); return r.ok ? (await r.json()).surat : null; } catch (e) { return null; }
     },
     async kirim(isi) {
       const body = JSON.stringify(isi);
@@ -166,7 +166,8 @@
         return isi.kotor ? { gagal: 'bentrok' } : { muat: true };
       }),
       /** Mengambil surat untuk semua pemain. Gagal = yang lama tetap dipakai. */
-      async tengok() { if (!ada) return; const r = await umum(); if (r) suratUmum = rapi(r); },
+      /** baru = lewati simpanan sementara di Vercel, supaya surat yang barusan dikirim langsung terlihat. */
+      async tengok(baru = false) { if (!ada) return; const r = await umum(baru); if (r) suratUmum = rapi(r); },
       surat: () => [...suratku, ...suratUmum].filter((x) => x.sampai > jam()).sort((a, b) => b.at - a.at),
       teman: () => teman,
       temanBasi: () => !teman || jam() - temanSaat > 3 * 60e3,

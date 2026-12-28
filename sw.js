@@ -6,9 +6,9 @@
  */
 'use strict';
 
-const VERSION = '80b4f35fb0b5';
+const VERSION = 'bf1ac5a72102';
 // Sidik jari seluruh berkas di FILES. Kalau unduhannya tidak cocok, versi itu ditolak dan dicoba lagi nanti.
-const SUM = '0d53cd2da1f1';
+const SUM = '531b6c610ab6';
 const PREFIX = 'menara-meong-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
@@ -29,6 +29,7 @@ const FILES = [
   'js/games.js',
   'js/play.js',
   'js/akun.js',
+  'js/notif.js',
   'js/ui.js',
   'js/offline.js',
   'fonts/bungee.woff2',
@@ -38,6 +39,7 @@ const FILES = [
   'icons/192.png',
   'icons/512.png',
   'icons/maskable-512.png',
+  'icons/lencana.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -70,6 +72,26 @@ self.addEventListener('activate', (event) => {
 
 // Dikirim halaman setelah semua berkasnya termuat, jadi pergantian versi aman. Versi baru tampil saat dibuka lagi.
 self.addEventListener('message', (event) => { if (event.data === 'ganti') self.skipWaiting(); });
+
+// Notifikasi dari api/_notif.js: { jenis, judul, isi }. Yang sejenis menggantikan yang lama supaya tidak menumpuk.
+self.addEventListener('push', (event) => {
+  let x = {};
+  try { x = event.data.json() || {}; } catch (e) { /* tetap harus menampilkan sesuatu */ }
+  const jenis = /^[a-z]{2,10}$/.test(x.jenis) ? x.jenis : 'surat';
+  event.waitUntil(self.registration.showNotification(String(x.judul || 'Menara Meong'), { body: String(x.isi || ''), icon: 'icons/192.png', badge: 'icons/lencana.png', tag: 'meong-' + jenis, data: { jenis } }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const jenis = (event.notification.data || {}).jenis || 'surat';
+  const hitung = fetch('api/akun', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aksi: 'notifTekan', jenis }) }).catch(() => {});
+  const buka = self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((semua) => {
+    const game = semua.find((c) => c.url.startsWith(self.registration.scope) && !/\/admin(\.html)?$/.test(new URL(c.url).pathname));
+    if (!game) return self.clients.openWindow('./?notif=' + jenis);
+    game.postMessage({ notif: jenis });
+    return game.focus();
+  });
+  event.waitUntil(Promise.all([buka, hitung]));
+});
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;

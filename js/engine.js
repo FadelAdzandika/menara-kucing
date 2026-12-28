@@ -2299,6 +2299,28 @@
     s.nextBirthday = between(...BDAY.every, rng);
     out.push({ type: 'birthday', roomId: room.id, name: room.cat.name });
   }
+  /** Pesta untuk langganan yang ulang tahunnya sudah dijadwalkan. Hasilnya 'pesta', 'datang' (baru sampai di lobi), atau 'tunggu'. */
+  function startBirthday(s, name) {
+    const friend = s.regulars.find((r) => r.name === name);
+    if (!friend || s.guide || (s.event && !isViral(s))) return 'tunggu';
+    const at = whereIs(s, name);
+    if (at.place === 'trip') s.trip = null; // pulang khusus untuk pestanya
+    if (at.place === 'trip' || at.place === 'away') {
+      if (s.queue.length >= MAX_QUEUE) { // lobi penuh: tamu biasa yang paling akhir datang memberi tempat
+        const at2 = s.queue.map((g) => !regularOf(s, g) && !secretType(g.type)).lastIndexOf(true);
+        if (at2 < 0) return 'tunggu';
+        s.queue.splice(at2, 1);
+      }
+      s.queue.push(makeGuest(s, friend.type, friend.trait, name, PATIENCE[1]));
+      return 'datang';
+    }
+    const room = at.place === 'room' && getRoom(s, at.roomId);
+    if (!room || !isHome(room) || room.broken || (s.snap && s.snap.roomId === room.id) || (s.dream && s.dream.roomId === room.id)) return 'tunggu';
+    room.cat.left = Math.max(room.cat.left, BDAY.stay * 3);
+    room.cat.mood = Math.max(room.cat.mood, 75);
+    s.birthday = { roomId: room.id, catId: room.cat.id };
+    return 'pesta';
+  }
   function blowCake(s) {
     const room = s.birthday && getRoom(s, s.birthday.roomId);
     if (!room || !isHome(room) || room.cat.id !== s.birthday.catId) return fail('Pestanya sudah selesai');
@@ -3273,7 +3295,7 @@
   return {
     BRANCHES, BRANCH_IDS, PLACE_IDS, ALL_CATS, WAVE, atBranch, hotelAt, owns, nextBranch, grown, floorList, facilityName, branchNeeds, branchOpen, branchReady, visit, emptyJar, jarLimit, jarTotal, findCount, pickWave,
     PET, PET_LOOK, PET_PARTS, HOTEL_LETTERS, KID, TRICKS, cleanName, renameHotel, petOpen, petLook, petType, adoptPet, petReady, patPet, petFloor, playKid,
-    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, LETTER, letterTaken, takeLetter, voteOf, vote, FISH, fishReady, takeFish, greetVisitor, COMICS, COMIC, comicOpen, newComics, photoParts, readComic, DOLLS, peekHotel, NEWS, BDAY, blowCake, WALL, hangPhoto, starPhoto, dropPhoto, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
+    PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, LETTER, letterTaken, takeLetter, voteOf, vote, FISH, fishReady, takeFish, greetVisitor, COMICS, COMIC, comicOpen, newComics, photoParts, readComic, DOLLS, peekHotel, NEWS, BDAY, blowCake, startBirthday, WALL, hangPhoto, starPhoto, dropPhoto, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
     toCode, fromCode,
     VERSION, MAX_FLOORS, MAX_QUEUE, MAX_ROOM_LEVEL, MAX_FACILITY_LEVEL, MAX_STAFF_LEVEL, OFFLINE_CAP, URGENT,
     WAGE_PERIOD, REPAIR_TAPS, RIOT_TAPS, FIRST_EVENT_AT, SULTAN_LEVEL, NEEDS, CATS, TRAITS, TRAIT_IDS, ROOM_LEVELS,

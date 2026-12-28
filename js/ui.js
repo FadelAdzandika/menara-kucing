@@ -660,6 +660,9 @@
     undang: ({ nama }) => cardHTML('undang', `${duoCat()}`, 'Ada yang mengajak!',
       `<p><b class="own">${nama}</b> mau berteman denganmu. Kalian bisa saling main ke hotel dan titip ikan.</p>${Akun.siapa() ? '' : '<p>Buat akun dulu, cukup nickname dan password.</p>'}`,
       (Akun.siapa() ? `<button class="btn" data-act="undangTerima" data-id="${nama}">Berteman</button>` : '<button class="btn" data-act="akun" data-id="daftar">Buat akun</button>') + '<button class="btn plain" data-act="undangLewat">Nanti saja</button>'),
+    notif: ({ ios }) => cardHTML('notif', Notif.GAMBAR.kabar, 'Mau dikabari?',
+      `<p>Kalau ada ikan dari teman, langganan ulang tahun, atau kucingmu kangen, kami kirim notifikasi. Tidak akan sering, dan bisa dimatikan kapan saja.</p>`,
+      `<button class="btn" data-act="${ios ? 'notifBuka' : 'notifMau'}">${ios ? 'Lihat caranya' : 'Mau'}</button><button class="btn plain" data-act="closeParty">Nanti saja</button>`),
     surat: ({ letter, more }) => cardHTML('surat' + letter.id, `<span class="letter-pic">${icon('amplop')}</span>`, letter.pilihan ? 'Ikut polling, yuk!' : 'Ada surat!',
       `<p class="ver own">${plain(letter.judul)}</p>${letterGain(letter)}${more ? `<p>Dan ${more} surat lagi di Kotak Surat.</p>` : ''}`,
       '<button class="btn" data-act="suratBuka">Buka Kotak Surat</button><button class="btn plain" data-act="closeParty">Nanti saja</button>'),
@@ -1234,10 +1237,28 @@
         <div class="row"><div class="body"><b>Buku Panduan</b><span>Semua penjelasan, dari dasar sampai fitur lanjutan</span></div><button class="btn" data-act="book">Buka buku</button></div>
         <div class="row"><div class="body"><b>Musik</b><span>${state.music ? 'Lagunya ikut waktu dan tempat' : 'Sedang mati'}</span></div><button class="btn plain" data-act="music">${state.music ? 'Matikan musik' : 'Nyalakan musik'}</button></div>
         <div class="row"><div class="body"><b>Efek suara</b><span>${state.mute ? 'Sedang mati' : 'Sedang menyala'}</span></div><button class="btn plain" data-act="mute">${state.mute ? 'Nyalakan efek' : 'Matikan efek'}</button></div>
-        <div class="row"><div class="body"><b>Tips saat main</b><span>${state.tips ? 'Kartu singkat saat ada hal baru' : 'Sedang mati'}</span></div><button class="btn plain" data-act="tips">${state.tips ? 'Matikan tips' : 'Nyalakan tips'}</button></div>
+        ${notifRow()}<div class="row"><div class="body"><b>Tips saat main</b><span>${state.tips ? 'Kartu singkat saat ada hal baru' : 'Sedang mati'}</span></div><button class="btn plain" data-act="tips">${state.tips ? 'Matikan tips' : 'Nyalakan tips'}</button></div>
         <div class="row"><div class="body"><b>Panduan awal</b><span>Mulai dari nol, semua tips juga muncul lagi. Hotelmu tetap aman.</span></div><button class="btn plain" data-act="replay">Ulangi panduan</button></div>
         <h3>Simpanan</h3>${akunRow()}<div class="row"><div class="body"><b>${saveOk ? 'Tersimpan otomatis' : 'Tidak bisa menyimpan'}</b><span>${saveOk ? 'Di browser perangkat ini' : 'Browser memblokir penyimpanan. Salin kodenya sebelum keluar.'}</span></div><button class="btn plain" data-act="sheet" data-id="pindah">Pindahkan</button></div>${offlineRow()}<div class="row"><div class="body"><b>Versi ${Kabar[0].versi}</b><span>${Kabar[0].nama}</span></div><button class="btn plain" data-act="sheet" data-id="versi">Riwayat versi</button></div>
         <div class="actions"><button class="btn plain" data-act="sheet" data-id="reset">Mulai dari awal</button></div>`];
+    },
+
+    notif() {
+      const status = Notif.status();
+      const pesan = `<p class="akun-pesan" role="alert">${sheet.pesan || ''}</p>`;
+      const pic = `<div class="notif-pic">${Notif.GAMBAR.kabar}</div>`;
+      const off = Notif.sibuk() ? ' off' : '';
+      let isi;
+      if (status === 'nyala') {
+        const list = Notif.JENIS.map((id) => { const on = Notif.mau(id); const [name, text] = NOTIF_TEXT[id]; return `<button class="saklar" role="switch" aria-checked="${on}" data-key="${id}" data-act="notifJenis" data-id="${id}"><span><b>${name}</b><small>${text}</small></span><i></i></button>`; }).join('');
+        isi = `<p class="note">Notifikasi menyala. Kabar otomatis paling banyak satu sehari, siang atau sore.</p><div class="saklar-list">${list}</div>${pesan}<div class="actions"><button class="btn plain${off}" data-act="notifMati">Matikan semua</button></div>`;
+      } else if (status === 'pasang') {
+        isi = `<p class="note">Di iPhone, game perlu dipasang dulu ke Layar Utama.</p><ol class="langkah">${NOTIF_IOS.map((text, i) => `<li>${Notif.GAMBAR['langkah' + (i + 1)]}<span>${text}</span></li>`).join('')}</ol><p class="note">Hotelmu tidak ikut pindah sendiri. ${Akun.siapa() ? 'Di game yang baru dipasang, masuk ke akunmu lagi.' : 'Buat akun dulu di sini, lalu masuk di game yang baru dipasang.'}</p>${Akun.siapa() ? '' : '<div class="actions"><button class="btn" data-act="akun" data-id="daftar">Buat akun</button></div>'}`;
+      } else if (status === 'luar') isi = '<p>Browser di dalam aplikasi lain tidak bisa mengirim notifikasi. Buka menu di pojok layar, lalu pilih <b>Buka di browser</b>.</p>';
+      else if (status === 'blokir') isi = '<p>Notifikasi game ini diblokir di browser. Buka <b>Setelan situs</b> di browser, pilih <b>Notifikasi</b>, lalu <b>Izinkan</b>. Sesudah itu buka gamenya lagi.</p>';
+      else if (status === 'tidak') isi = '<p>Browser ini belum bisa menerima notifikasi. Coba buka gamenya di Chrome.</p>';
+      else isi = `<p>Kamu dikabari kalau ada ikan dari teman, langganan ulang tahun, kucingmu kangen, atau surat baru. Tidak akan sering, dan bisa dimatikan kapan saja.</p>${pesan}<div class="actions"><button class="btn${off}" data-act="notifMau">${Notif.sibuk() ? 'Sebentar...' : 'Nyalakan notifikasi'}</button></div>`;
+      return ['Notifikasi', pic + isi, { act: 'sheet', id: 'menu', label: 'Kembali ke Pengaturan' }];
     },
 
     /** Jejak semua versi. Dibuka dari Menu (from = 'lain') atau Pengaturan. */
@@ -1330,6 +1351,88 @@
   const sejak = (at) => { const s = Math.max(0, (Date.now() - at) / 1000); return s < 90 ? 'baru saja' : `${duration(s)} lalu`; };
   const namaRow = () => '<label class="akun-isian" data-key="nama"><span>Nickname</span><input id="akun-nama" type="text" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false"></label>';
   const sandiRow = (label, auto) => `<label class="akun-isian" data-key="sandi"><span>${label}</span><span class="field"><input id="akun-sandi" type="${sheet.lihat ? 'text' : 'password'}" maxlength="72" autocomplete="${auto}" autocapitalize="none" spellcheck="false"><button class="btn plain" type="button" data-act="akunLihat">${sheet.lihat ? 'Sembunyikan' : 'Lihat'}</button></span></label>`;
+  const NOTIF_TEXT = {
+    kangen: ['Kucingmu kangen', 'Kalau kamu lama tidak mampir'],
+    teman: ['Kabar teman', 'Ajakan, titipan ikan, dan tos'],
+    ultah: ['Ulang tahun langganan', 'Supaya pestanya tidak terlewat'],
+    surat: ['Surat baru', 'Hadiah dan kabar dari kami'],
+  };
+  const NOTIF_IOS = ['Di Safari, tap tombol <b>Bagikan</b>.', 'Geser ke bawah, lalu pilih <b>Tambah ke Layar Utama</b>.', 'Buka gamenya dari ikon baru, lalu nyalakan notifikasi di Pengaturan.'];
+  const NOTIF_GAGAL = { izin: 'Izinnya belum diberikan, jadi notifikasi tetap mati.', internet: 'Tidak ada internet. Coba lagi.', browser: 'Browser menolak menyalakan notifikasi. Coba lagi nanti.', sibuk: 'Sebentar, masih diproses.' };
+  /** Yang perlu diketahui server supaya kabarnya pas. */
+  const notifIsi = () => ({ token: Akun.siapa() ? Akun.siapa().token : undefined, bhs: Lang.on ? 'en' : 'id', kucing: (state.pet || state.regulars[0] || {}).name || '' });
+  /** Baris notifikasi di Pengaturan. */
+  function notifRow() {
+    const status = Notif.status();
+    if (status === 'tidak') return '';
+    return `<div class="row"><div class="body"><b>Notifikasi</b><span>${status === 'nyala' ? 'Menyala' : 'Dikabari saat kamu sedang tidak main'}</span></div><button class="btn${status === 'nyala' ? ' plain' : ''}" data-act="notifBuka">${status === 'nyala' ? 'Atur' : 'Nyalakan'}</button></div>`;
+  }
+  /** Mengerjakan sesuatu dengan server notifikasi, lalu menggambar ulang lembarnya. */
+  function notifKerja(janji, beres) {
+    const milik = sheet;
+    if (milik) milik.pesan = '';
+    janji.then((r) => {
+      if (r.ok) beres();
+      else if (sheet && sheet === milik && sheet.kind === 'notif') sheet.pesan = NOTIF_GAGAL[r.gagal] || pesanAkun('server');
+      else toast(NOTIF_GAGAL[r.gagal] || pesanAkun('server'));
+      render();
+    });
+  }
+  // Kartu tawaran: sesudah sepuluh menit main dan paling cepat di kunjungan kedua, lalu makin jarang, paling banyak tiga kali.
+  const TAWAR = { key: 'menara-meong-notif-tawar', detik: 600, hari: [5, 14] };
+  let tawar = null;
+  function hitungTawaran(dt) {
+    const status = Notif.status();
+    if ((status !== 'mati' && status !== 'pasang') || Notif.pernah()) return;
+    const catat = () => { try { localStorage.setItem(TAWAR.key, JSON.stringify(tawar)); } catch (e) { /* ditawarkan lagi lain kali */ } };
+    if (!tawar) {
+      try { tawar = JSON.parse(localStorage.getItem(TAWAR.key)); } catch (e) { /* mulai dari nol */ }
+      if (!tawar || !(tawar.detik >= 0) || !(tawar.kali >= 0) || !(tawar.lagi >= 0) || !(tawar.buka >= 0)) tawar = { detik: 0, kali: 0, lagi: 0, buka: 0 };
+      tawar.buka++;
+      catat();
+    }
+    const lama = tawar.detik;
+    tawar.detik += dt;
+    if (Math.floor(lama / 15) !== Math.floor(tawar.detik / 15)) catat();
+    if (tawar.detik < TAWAR.detik || tawar.buka < 2 || tawar.kali > TAWAR.hari.length || Date.now() < tawar.lagi || navigator.onLine === false) return;
+    if (state.guide || party || sheet || selected !== null || state.event || parties.length || Play.active() || clock() < 60e3) return;
+    if (ajak && ajak.lagi > Date.now() && ajak.lagi - Date.now() > (AJAK.hari[ajak.kali - 1] || 0) * 864e5 - 36e5) return; // baru saja ditawari membuat akun
+    tawar.lagi = Date.now() + (TAWAR.hari[tawar.kali] || 0) * 864e5;
+    tawar.kali++;
+    catat();
+    celebrate({ kind: 'notif', ios: status === 'pasang' });
+  }
+  // Pesta yang harinya sudah diberitahukan lewat notifikasi, juga kalau game dibuka tanpa menekan notifnya.
+  let pestaSaat = 0;
+  function urusPesta() {
+    if (clock() < pestaSaat || state.guide || party || selected !== null || Play.active() || state.birthday) return;
+    pestaSaat = clock() + 3e3;
+    const { siapa, baru } = Notif.ultah(state.regulars.map((r) => r.name));
+    if (baru) Notif.segar(notifIsi(), true);
+    if (!siapa) return;
+    const hasil = E.startBirthday(state, siapa);
+    if (hasil === 'datang') toast(`${siapa} datang merayakan ulang tahun! Beri dia kamar.`, 'kabar');
+    if (hasil !== 'pesta') return;
+    Notif.ultahSelesai();
+    toast(`${siapa} di kamar ${state.birthday.roomId} ulang tahun! Tap kuenya.`, 'kabar');
+  }
+  // Game dibuka dari notifikasi: langsung ke halamannya begitu tidak ada kartu atau lembar lain.
+  let dariNotif = null;
+  function bukaDariNotif(jenis) {
+    if (jenis !== 'teman' && jenis !== 'surat') return;
+    dariNotif = { jenis, sampai: clock() + 8e3 };
+    if (jenis === 'surat') { suratTerakhir = clock(); Akun.tengok(true).then(kabariSurat); }
+  }
+  function menujuNotif() {
+    if (!dariNotif || state.guide || party || sheet || Play.active()) return false;
+    const { jenis, sampai } = dariNotif;
+    if (jenis === 'surat' && !newLetters().length && clock() < sampai) return true; // suratnya masih di jalan
+    dariNotif = null;
+    if (jenis === 'surat') { parties = parties.filter((x) => x.kind !== 'surat'); if (!letters().length) return false; }
+    openSheet(jenis);
+    render();
+    return true;
+  }
   /** Baris akun di Pengaturan. */
   const akunRow = () => {
     if (!Akun.ada) return '';
@@ -2208,7 +2311,7 @@
   }
 
   function nextParty() {
-    if (party || sheet || Play.active()) return;
+    if (party || sheet || Play.active() || menujuNotif()) return;
     const card = E.guideCard(state);
     // Perayaan tidak memotong pemain yang sedang memilih kamar.
     const next = card ? { kind: card } : (selected === null && parties.length && !(parties[0].at > clock()) && parties.shift()) || nextUndangan() || nextStamp() || nextMorning() || nextLesson();
@@ -3452,6 +3555,16 @@
       if (sheet) closeSheet(); // kartunya baru tampil setelah lembarnya tertutup
       save();
     },
+    notifBuka() { play('tap'); if (party) hideParty(); openSheet('notif'); },
+    notifMau() {
+      if (Notif.sibuk()) return;
+      const kerja = Notif.nyalakan(notifIsi()); // izinnya harus diminta langsung dari tap ini
+      play('tap');
+      if (party) hideParty();
+      notifKerja(kerja, () => { play('build'); toast('Notifikasi menyala. Sampai ketemu nanti!'); });
+    },
+    notifMati() { if (Notif.sibuk()) return; play('tap'); notifKerja(Notif.matikan(), () => toast('Notifikasi dimatikan')); },
+    notifJenis(id) { if (Notif.sibuk()) return; play('tap'); notifKerja(Notif.ganti(id, notifIsi()), () => {}); },
     suratBuka() { hideParty(); openSheet('surat'); render(); },
     suratAmbil(id, el) {
       const result = E.takeLetter(state, letters().find((x) => x.id === id));
@@ -3642,7 +3755,7 @@
       akunTunggu(() => Akun.simpan(simpananTeks()), () => { play('coin'); awanTerakhir = clock(); toast('Hotelmu tersimpan di akun'); });
     },
     akunKeluar() {
-      const lepas = () => { play('tap'); Akun.keluar(); closeSheet(); toast('Sudah keluar. Hotelnya tetap ada di perangkat ini.'); };
+      const lepas = () => { play('tap'); Akun.keluar(); Notif.segar(notifIsi(), true); closeSheet(); toast('Sudah keluar. Hotelnya tetap ada di perangkat ini.'); };
       const isi = Akun.siapa();
       if (!isi || !isi.kotor || sheet.paksa || Akun.pilihan()) { lepas(); return; }
       akunTunggu(() => Akun.simpan(simpananTeks()), lepas, () => { sheet.paksa = true; }); // gagal menyimpan: tekan sekali lagi untuk tetap keluar
@@ -3729,7 +3842,7 @@
     focusNext = null;
     const room = el.closest('.room');
     ACTIONS[el.dataset.act](el.dataset.id, el);
-    if (!/^(akun|saran|polling|teman|kunjung|rekor|undang|close|lang|news|suratBuka|(sheet|tab|album|book|slot|hias|hiasDari)$)/.test(el.dataset.act)) Akun.tandai(); // membuka menu belum dihitung bermain
+    if (!/^(akun|notif|saran|polling|teman|kunjung|rekor|undang|close|lang|news|suratBuka|(sheet|tab|album|book|slot|hias|hiasDari)$)/.test(el.dataset.act)) Akun.tandai(); // membuka menu belum dihitung bermain
     settleGuide();
     render();
     nextParty();
@@ -3892,6 +4005,9 @@
       Akun.muatTeman().catch(() => {});
     }
     hitungAjakan(dt);
+    hitungTawaran(dt);
+    urusPesta();
+    Notif.segar(notifIsi());
     if (!Akun.siapa()) { urusan = ''; return; }
     if (urusan && !party && !sheet && !Play.active()) {
       const muat = urusan === 'muat' && !Akun.siapa().kotor;
@@ -4063,10 +4179,13 @@
     $('app').addEventListener('click', onClick);
     // Tap di gambar komik: semua panel langsung tampil.
     $('sheet').addEventListener('click', (e) => { if (e.target.closest('.k-comic')) $('sheet').classList.add('langsung'); });
+    const notif = new URLSearchParams(location.search).get('notif');
+    if (notif !== null) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* alamatnya dibiarkan */ } bukaDariNotif(notif); }
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && typeof e.data.notif === 'string') bukaDariNotif(e.data.notif); });
     bacaUndangan();
     $('sheet').addEventListener('input', onInput);
     document.addEventListener('keydown', onKey);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); if (Akun.siapa() && (Akun.siapa().kotor || clock() - awanTerakhir > 60e3)) kirimAkun(); sleepAudio(); } else if (asleep || takenOver()) { asleep = true; location.reload(); } else { if (audio) wakeAudio(); comeBack(); lihatAkun(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); Notif.segar(notifIsi()); if (Akun.siapa() && (Akun.siapa().kotor || clock() - awanTerakhir > 60e3)) kirimAkun(); sleepAudio(); } else if (asleep || takenOver()) { asleep = true; location.reload(); } else { if (audio) wakeAudio(); comeBack(); lihatAkun(); } });
     window.addEventListener('storage', (event) => { if (event.key === SAVE_KEY && !document.hidden && !asleep && takenOver()) fallAsleep(); });
     window.addEventListener('pagehide', save);
     window.addEventListener('resize', () => { pointerKey = ''; }); // sasaran yang terdorong keluar layar digulir lagi
