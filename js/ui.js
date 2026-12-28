@@ -927,7 +927,7 @@
   function offlineRow() {
     const o = window.Offline;
     if (!o || !o.ready) return '';
-    if (o.fresh) return '<div class="row"><div class="body"><b>Ada versi baru</b><span>Progresmu tetap aman</span></div><button class="btn" data-act="updateGame">Perbarui</button></div>';
+    if (o.fresh) return '<div class="row"><div class="body"><b>Versi baru sudah siap</b><span>Terpasang sendiri setelah menu ini ditutup</span></div></div>';
     return `<div class="row"><div class="body"><b>Siap tanpa internet</b><span>${o.installed ? 'Game tersimpan di perangkat ini' : 'Supaya mudah dibuka, pasang dari menu browser: Instal aplikasi atau Tambah ke Layar Utama. Di iPhone, bawa progresmu dengan Pindahkan.'}</span></div></div>`;
   }
 
@@ -3476,7 +3476,6 @@
     },
     /** Dari kartu naik level langsung ke lemari baju. */
     tryWear() { hideParty(); openSheet('kucingku'); sheet.slot = 'baju'; render(); },
-    updateGame() { save(); location.reload(); },
     /** Bahasa dipasang saat halaman dimuat, jadi gantinya lewat muat ulang. Hotelnya disimpan dulu. */
     lang(id) {
       if (id === (Lang.on ? 'en' : 'id')) return;
@@ -4187,15 +4186,17 @@
     return true;
   }
   /** Layar muat memudar setelah hotelnya siap, paling cepat sesudah sempat terbaca. */
+  let menahan = Boolean($('loading')); // hotel belum berjalan selama layar muat mencari versi baru
   function hideLoading() {
     const cover = $('loading');
-    if (!cover) return;
+    if (!cover) { menahan = false; return; }
     cover.style.setProperty('--p', 1);
-    setTimeout(() => { cover.classList.add('done'); setTimeout(() => cover.remove(), 300); }, Math.max(150, 1100 - performance.now()));
+    const cek = (window.Offline && window.Offline.cek) || Promise.resolve();
+    cek.then(() => setTimeout(() => { menahan = false; lastFrame = Date.now(); cover.classList.add('done'); setTimeout(() => cover.remove(), 300); }, Math.max(150, 1100 - performance.now())));
   }
 
   function loop() {
-    if (document.hidden) return;
+    if (document.hidden || menahan) return;
     if (asleep) { showAsleep(); return; }
     playMusic();
     urusTahun();

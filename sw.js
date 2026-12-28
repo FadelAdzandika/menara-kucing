@@ -6,9 +6,9 @@
  */
 'use strict';
 
-const VERSION = 'bc9f93d5ac9a';
+const VERSION = '07337c662dc4';
 // Sidik jari seluruh berkas di FILES. Kalau unduhannya tidak cocok, versi itu ditolak dan dicoba lagi nanti.
-const SUM = 'cdf5805ccc3e';
+const SUM = '0d688233ee0a';
 const PREFIX = 'menara-meong-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
@@ -68,8 +68,20 @@ async function fingerprint(got) {
 self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys()
     .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
-    .then(() => self.clients.claim()));
+    .then(() => self.clients.claim())
+    .then(() => { segarkanLama(); })); // tidak ditunggu: halaman baru dimuat hanya setelah aktivasi ini selesai
 });
+
+/** Halaman dari versi yang belum bisa memperbarui dirinya tidak menjawab, jadi dimuat ulang dari sini. Progresnya disimpan saat halaman ditutup. */
+async function segarkanLama() {
+  const semua = await self.clients.matchAll({ type: 'window' });
+  semua.filter((c) => !/\/admin(\.html)?$/.test(new URL(c.url).pathname)).forEach((c) => {
+    const jalur = new MessageChannel();
+    const lama = setTimeout(() => c.navigate(c.url).catch(() => {}), 1500);
+    jalur.port1.onmessage = () => clearTimeout(lama);
+    c.postMessage({ tanya: 'versi' }, [jalur.port2]);
+  });
+}
 
 // Dikirim halaman setelah semua berkasnya termuat, jadi pergantian versi aman. Versi baru tampil saat dibuka lagi.
 self.addEventListener('message', (event) => { if (event.data === 'ganti') self.skipWaiting(); });

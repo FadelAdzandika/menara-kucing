@@ -2563,6 +2563,8 @@
     "Hadiah tahun ini sudah diambil": "You already took this year's gift",
     "Hadiahnya sudah masuk ke hotelmu": "The gift is now in your hotel",
     "Baju {} hadiah acara {}": "The {} outfit is a gift from {}",
+    "Versi baru sudah siap": "The new version is ready",
+    "Terpasang sendiri setelah menu ini ditutup": "It installs itself after you close this menu",
   };
 
   const KEY = 'menara-meong-bahasa';
