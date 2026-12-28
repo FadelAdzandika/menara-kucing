@@ -3822,6 +3822,7 @@
     useCode() {
       if (!incoming) return;
       swapState(incoming);
+      Akun.gantiHotel();
       incoming = null;
       toast('Hotelmu sudah pindah ke sini');
     },
@@ -3943,7 +3944,7 @@
   const AKUN_PESAN = {
     nama: 'Nickname 3 sampai 16 huruf atau angka, tanpa spasi.', sandi: 'Password paling sedikit 6 huruf atau angka.', dipakai: 'Nickname itu sudah dipakai. Coba yang lain.',
     salah: 'Nickname atau password salah.', kode: 'Nickname atau kode pemulihan salah.', batas: 'Terlalu banyak percobaan. Coba lagi nanti.', internet: 'Tidak ada internet. Coba lagi nanti.',
-    sesi: 'Kamu sudah keluar dari akun ini. Masuk lagi, ya.', blokir: 'Akun ini sedang diblokir.', sibuk: 'Sedang menyimpan. Coba lagi sebentar.',
+    sesi: 'Kamu sudah keluar dari akun ini. Masuk lagi, ya.', blokir: 'Akun ini sedang diblokir.', hpblokir: 'Perangkat ini sedang diblokir.', akunbanyak: 'Di perangkat ini sudah dibuat 2 akun hari ini. Besok bisa lagi.', cepat: 'Koin atau hatimu naik terlalu cepat, jadi belum bisa disimpan. Coba lagi nanti.', segel: 'Simpanan ini diubah dari luar game, jadi tidak bisa disimpan.', sibuk: 'Sedang menyimpan. Coba lagi sebentar.',
     sendiri: 'Itu nicknamemu sendiri.', takada: 'Nickname itu tidak ditemukan.', penuhteman: `Temanmu sudah penuh. Paling banyak 20.`, bukanteman: 'Kalian belum berteman.',
     selesai: 'Pollingnya sudah berakhir.', saranPendek: 'Tulis dulu saranmu, ya.', saranBatas: 'Hari ini sudah 3 saran. Besok kirim lagi, ya.',
   };
@@ -3964,6 +3965,7 @@
     milik.pesan = '';
     kerja().catch(() => ({ gagal: 'server' })).then((r) => {
       milik.sibuk = false;
+      urusKunci();
       if (r.gagal === 'bentrok') { openSheet('akunPilih'); return; }
       if (r.gagal) { play('no'); if (gagal) gagal(r); akunPesan(r.gagal); return; }
       beres(r);
@@ -3989,6 +3991,7 @@
   }
 
   function hasilAkun(r) {
+    urusKunci();
     if (r.gagal === 'bentrok') urusan = 'pilih';
     else if (r.muat) urusan = 'muat';
     else if (r.gagal === 'sesi') toast(pesanAkun('sesi'));
@@ -4007,6 +4010,51 @@
     if (!Akun.ada || clock() - suratTerakhir < SURAT.jeda) return;
     suratTerakhir = clock();
     Akun.tengok().then(() => { cocokkanJam(); kabariSurat(); });
+    Akun.periksaHp().then((r) => { if (r.ok) urusKunci(true); });
+  }
+
+  // Perangkat yang diblokir admin: layarnya tertutup sampai blokirnya dibuka. Diingat, jadi tetap tertutup tanpa internet.
+  const KUNCI = 'menara-meong-kunci';
+  let terkunci = false;
+  function tampilKunci(x) {
+    if (!terkunci) {
+      save();
+      terkunci = true;
+      if (Play.active()) Play.stop();
+      sleepAudio();
+      $('app').inert = true;
+    }
+    const el = $('kunci');
+    el.innerHTML = `<div class="kunci-kartu" tabindex="-1"><div class="kunci-gambar">${Art.cat(state.pet ? E.petType(state.pet.look) : 'oren', { mood: 'sad', still: true })}<svg class="gembok" viewBox="0 0 40 44" aria-hidden="true"><path d="M10 20v-6a10 10 0 0 1 20 0v6" fill="none" stroke="#25263c" stroke-width="9"/><path d="M10 20v-6a10 10 0 0 1 20 0v6" fill="none" stroke="#cfd8e2" stroke-width="4"/><rect x="4" y="18" width="32" height="23" rx="6" fill="#ffca47" stroke="#25263c" stroke-width="3"/><path d="M20 26v7" stroke="#25263c" stroke-width="4" stroke-linecap="round"/></svg></div>
+      <h2 id="kunci-judul">Perangkat ini diblokir</h2>${x.nama ? `<b class="own">${x.nama}</b>` : ''}<p class="kunci-sebab">${sebabBlokir(x.sebab)}</p><p>Hotelmu tidak dihapus. Kalau menurutmu ini keliru, beri tahu pengelola game dan sebutkan nickname di atas.</p><p class="kunci-pesan" role="status"></p><button class="btn" id="kunci-cek">Periksa lagi</button></div>`;
+    el.hidden = false;
+    const tombol = $('kunci-cek');
+    tombol.onclick = () => {
+      if (tombol.disabled) return;
+      tombol.disabled = true;
+      Akun.periksaHp().then((r) => {
+        if (r.ok && !Akun.kunci()) { urusKunci(true); return; }
+        tombol.disabled = false;
+        el.querySelector('.kunci-pesan').textContent = r.ok ? 'Masih diblokir.' : 'Tidak ada internet. Coba lagi nanti.';
+      });
+    };
+    el.firstElementChild.focus({ preventScroll: true });
+  }
+  /** pasti = server baru saja menjawab, jadi kunci yang sudah dibuka boleh dilepas. */
+  function urusKunci(pasti = false) {
+    const x = Akun.kunci();
+    if (x) {
+      try { localStorage.setItem(KUNCI, JSON.stringify(x)); } catch (e) { /* ditanyakan lagi waktu dibuka */ }
+      if (!terkunci) tampilKunci(x);
+    } else if (pasti) {
+      try { localStorage.removeItem(KUNCI); } catch (e) { /* tidak ada */ }
+      if (terkunci) location.reload();
+    }
+  }
+  function kunciLama() {
+    let x = null;
+    try { x = JSON.parse(localStorage.getItem(KUNCI)); } catch (e) { /* tidak ada */ }
+    if (x && typeof x === 'object') tampilKunci({ sebab: x.sebab, nama: /^[A-Za-z0-9_]{3,16}$/.test(x.nama) ? x.nama : '' });
   }
   /** Begitu jam server diketahui, penghasilan dan stempel dari jam HP yang dimajukan diperhitungkan. */
   function cocokkanJam() {
@@ -4089,7 +4137,7 @@
   }
 
   function save() {
-    if (asleep) return;
+    if (asleep || terkunci) return;
     if (takenOver()) { fallAsleep(); return; }
     const now = waktu();
     lastSave = clock();
@@ -4216,7 +4264,7 @@
   }
 
   function loop() {
-    if (document.hidden || menahan) return;
+    if (document.hidden || menahan || terkunci) return;
     if (asleep) { showAsleep(); return; }
     playMusic();
     urusTahun();
@@ -4282,9 +4330,10 @@
     if (state.guide) state.news = E.NEWS; // pemain baru: semuanya memang baru
     else if (state.news < E.NEWS) parties.push({ kind: 'news', at: 0 });
     comeBack();
+    Play.setup($('game'));
+    kunciLama();
     lihatAkun();
     nextParty();
-    Play.setup($('game'));
     $('app').addEventListener('click', onClick);
     // Tap di gambar komik: semua panel langsung tampil.
     $('sheet').addEventListener('click', (e) => { if (e.target.closest('.k-comic')) $('sheet').classList.add('langsung'); });
@@ -4305,6 +4354,7 @@
     document.addEventListener('keydown', onKey);
     document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); Notif.segar(notifIsi()); if (Akun.siapa() && (Akun.siapa().kotor || clock() - awanTerakhir > 60e3)) kirimAkun(); sleepAudio(); } else if (asleep || takenOver()) { asleep = true; location.reload(); } else {
       sentuhan = -Infinity;
+      if (terkunci) { suratTerakhir = -Infinity; tengokSurat(); return; }
       if (perbaruiSendiri()) return;
       if (audio) wakeAudio(); comeBack(); lihatAkun(); } });
     window.addEventListener('storage', (event) => { if (event.key === SAVE_KEY && !document.hidden && !asleep && takenOver()) fallAsleep(); });

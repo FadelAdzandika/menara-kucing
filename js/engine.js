@@ -3030,6 +3030,18 @@
       hearts: 1500 + int(stats.served, 0, MAX_COINS, 0) * 8 + Math.floor(num(d.t, 0, 1e12, 0) / 10) + int(obj(d.stamp).n, 0, 1e6, 0) * 100 + letters * LETTER.hearts,
     };
   }
+  /**
+   * Paling banyak kenaikan koin dan hati selama sekian detik di hotel ini. Diukur dari pemain otomatis yang tidak pernah
+   * berhenti: koin paling cepat 5,6 kali laju kamar penuh, hati 0,1 per kamar per detik. Batasnya sekitar tiga kali itu.
+   */
+  const GROWTH = { coins: 15, hearts: 0.4, slack: 900, flat: 25000, gift: 500 };
+  function growthLimit(data, seconds) {
+    const s = restore(data, Date.now());
+    if (!s) return { coins: 0, hearts: 0 };
+    const time = Math.max(0, seconds) + GROWTH.slack;
+    const rooms = allRooms(s);
+    return { coins: Math.floor((roomRate(s, rooms) / OFFLINE_EFFICIENCY) * GROWTH.coins * time + GROWTH.flat), hearts: Math.floor(rooms.length * GROWTH.hearts * time + GROWTH.gift) };
+  }
   /** Memotong koin dan hati yang tidak mungkin didapat dari bermain. */
   function trimWealth(s) {
     const most = wealthLimit(s);
@@ -3462,6 +3474,6 @@
     roomUpgradeCost, floorCost, facilityCost, staffCost, staffWage, totalWage,
     currentMission, claimMission, eventAllowed, startEvent, findRunaway, calmRiot,
     offlineRate, applyOffline, toSave, restore,
-    confirmTime, seal, sealState, toText, wealthLimit, trimWealth, openSave,
+    confirmTime, seal, sealState, toText, wealthLimit, growthLimit, trimWealth, openSave,
   });
 });

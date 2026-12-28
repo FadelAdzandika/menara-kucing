@@ -2313,8 +2313,25 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 @media (orientation: landscape) and (max-height: 500px) { #party .burst > .bersih { width: 92px; } #party [data-key="ultah"] .burst .pesta { max-width: 240px; margin: auto; } }
 @media (prefers-reduced-motion: no-preference) { .kue-pic { animation: hop 1.3s ease-in-out infinite; transform-origin: 50% 100%; } }
 </style>
+<style>
+#kunci { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; overflow: auto; padding: 20px 16px; background: radial-gradient(ellipse at 50% 45%, #248983, #12575b 74%); }
+#kunci[hidden] { display: none; }
+.kunci-kartu { box-sizing: border-box; width: min(100%, 360px); padding: 22px 20px 20px; border: 3px solid #25263c; border-radius: 22px; background: #fff9ec; color: #25263c; box-shadow: 0 7px 0 #25263c; text-align: center; font: 600 15px/1.5 "Plus Jakarta Sans", sans-serif; }
+.kunci-kartu:focus { outline: none; }
+.kunci-gambar { position: relative; width: 132px; margin: 0 auto 10px; }
+.kunci-gambar > svg:first-child { display: block; width: 132px; height: 132px; }
+.kunci-gambar .gembok { position: absolute; right: -14px; bottom: -4px; width: 50px; height: 55px; }
+.kunci-kartu h2 { margin: 0 0 8px; font: 400 21px/1.2 Bungee, sans-serif; }
+.kunci-kartu .own { display: inline-block; padding: 3px 12px; border-radius: 99px; background: #d9f0ea; overflow-wrap: anywhere; }
+.kunci-kartu p { margin: 10px 0 0; text-wrap: pretty; }
+.kunci-kartu .kunci-sebab { font-weight: 800; }
+.kunci-kartu .kunci-pesan { min-height: 1.5em; color: #a1253b; }
+.kunci-kartu .btn { width: 100%; margin-top: 6px; }
+@media (max-height: 480px) { .kunci-kartu { width: min(100%, 620px); } .kunci-gambar { float: left; margin: 14px 28px 14px 6px; } }
+</style>
 </head>
 <body>
+<div id="kunci" role="alertdialog" aria-modal="true" aria-labelledby="kunci-judul" hidden></div>
 <div id="loading" role="status" aria-label="Menyiapkan hotel"><style>
 #loading{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#248983,#12575b 74%);color:#fff6df;transition:opacity 250ms;text-align:center;font:700 15px/1.45 "Plus Jakarta Sans",sans-serif}
 #loading.done{opacity:0;pointer-events:none}
