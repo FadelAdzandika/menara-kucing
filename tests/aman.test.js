@@ -214,3 +214,104 @@ test('blokir: alasannya sama di server, panel, dan game; klien mengingat lalu me
   await akun.cek();
   assert.equal(isi.blokir, '');
 });
+
+const HP1 = 'a'.repeat(20);
+const HP2 = 'b'.repeat(20);
+async function panel() {
+  const redis = tiruan();
+  const panggil = api.buat(redis);
+  await panggil({ aksi: 'daftar', nama: 'Bos', sandi: 'kucing123', data: E.toText(hotel(), NOW), alat: 'z'.repeat(20) }, 'ip');
+  await redis('HSET', 'mm:akun:bos', 'peran', 'admin');
+  const { admin } = await panggil({ aksi: 'adminMasuk', nama: 'Bos', sandi: 'kucing123', alat: 'z'.repeat(20) }, 'ip');
+  return { redis, panggil, admin };
+}
+
+test('laju: koin dan hati yang melompat ditolak, lalu boleh lagi sesudah waktunya cukup', async () => {
+  const { redis, panggil } = await panel();
+  const s = hotel();
+  const { token } = await panggil({ aksi: 'daftar', nama: 'Mochi', sandi: 'kucing123', data: E.toText(s, NOW) }, 'ip');
+  const simpan = (rev, x) => panggil({ aksi: 'simpan', token, rev, data: E.toText(s, NOW), ...x }, 'ip');
+  s.coins += 9000; s.stats.earned += 9000; s.hearts += 60;
+  assert.equal((await simpan(1)).rev, 2, 'main biasa');
+  s.coins += 5e6; s.stats.earned += 5e6;
+  await tolak(simpan(2), 'cepat');
+  s.coins -= 5e6; s.stats.earned -= 5e6; s.hearts += 5000; s.stats.served += 5000;
+  await tolak(simpan(2), 'cepat');
+  s.hearts -= 5000; s.gifted += 5e6; s.coins += 5e6;
+  await tolak(simpan(2), 'cepat'); // hadiah karangan
+  s.letters = ['karangan001'];
+  await tolak(simpan(2), 'cepat');
+  await redis('HSET', 'mm:akun:mochi', 'at', Date.now() - 30 * 864e5);
+  assert.equal((await simpan(2)).rev, 3, 'sesudah sebulan, kenaikannya masuk akal');
+});
+
+test('laju: hadiah surat dari admin tidak dikira curang, juga sesudah suratnya ditarik', async () => {
+  const { panggil, admin } = await panel();
+  const s = hotel();
+  const { token } = await panggil({ aksi: 'daftar', nama: 'Mochi', sandi: 'kucing123', data: E.toText(s, NOW) }, 'ip');
+  await panggil({ aksi: 'adminKirim', admin, id: 'hadiah0001', judul: 'Hai', koin: 900000, hati: 4000 }, 'ip');
+  await panggil({ aksi: 'adminTarik', admin, id: 'hadiah0001' }, 'ip');
+  await panggil({ aksi: 'adminKirim', admin, id: 'hadiah0002', kepada: 'Mochi', judul: 'Hai', koin: 800000 }, 'ip');
+  E.takeLetter(s, { id: 'hadiah0001', koin: 900000, hati: 4000 });
+  E.takeLetter(s, { id: 'hadiah0002', koin: 800000 });
+  assert.equal((await panggil({ aksi: 'simpan', token, rev: 1, data: E.toText(s, NOW) }, 'ip')).rev, 2);
+});
+
+test('laju: mengganti hotel boleh tiga kali seminggu dan terlihat admin', async () => {
+  const { panggil, admin } = await panel();
+  const { token } = await panggil({ aksi: 'daftar', nama: 'Mochi', sandi: 'kucing123', data: E.toText(hotel(), NOW) }, 'ip');
+  for (let i = 1; i <= 4; i++) {
+    const kirim = panggil({ aksi: 'simpan', token, rev: i, data: E.toText(hotel(i * 1e7), NOW), ganti: true }, 'ip');
+    if (i < 4) assert.equal((await kirim).rev, i + 1); else await tolak(kirim, 'batas');
+  }
+  assert.equal((await panggil({ aksi: 'adminDaftar', admin, cari: 'mochi' }, 'ip')).pemain[0].lompat, 3);
+});
+
+test('laju: pemain otomatis yang tidak pernah berhenti tetap jauh di bawah batas', () => {
+  const rng = E.makeRng(5);
+  const s = hotel();
+  let dulu = { e: s.stats.earned, h: s.hearts };
+  for (let i = 1; i <= 7200; i++) {
+    E.tick(s, 1, rng);
+    if (s.queue.length) { const room = s.rooms.find((r) => !r.cat && !r.broken); if (room) E.accept(s, s.queue[0].id, room.id); }
+    s.rooms.forEach((r) => { if (r.broken) E.repair(s, r.id); else if (r.cat) E.NEEDS.forEach((n) => { if (r.cat && r.cat.needs[n] < 75) E.care(s, r.id, n); }); });
+    E.claimMission(s);
+    if (i % 600) continue;
+    const batas = E.growthLimit(E.toSave(s, NOW), 600);
+    assert.ok(s.stats.earned - dulu.e < batas.coins / 2 && s.hearts - dulu.h < batas.hearts / 2, `detik ${i}`);
+    dulu = { e: s.stats.earned, h: s.hearts };
+  }
+});
+
+test('perangkat: blokir akun beserta HP menutup akun lain di HP itu, lalu bisa dibuka', async () => {
+  const { panggil, admin } = await panel();
+  const data = E.toText(hotel(), NOW);
+  const a = await panggil({ aksi: 'daftar', nama: 'Nakal', sandi: 'kucing123', data, alat: HP1 }, 'ip');
+  const blokir = (x) => panggil({ aksi: 'adminBlokir', admin, nama: 'Nakal', ...x }, 'ip');
+  await blokir({ sebab: 'curang' });
+  assert.deepEqual(await panggil({ aksi: 'perangkat', alat: HP1 }, 'ip'), {}, 'akun saja: HP-nya bebas');
+  await blokir({});
+  assert.equal((await blokir({ sebab: 'curang', hp: true })).pemain.hp, 1);
+  for (const x of [{ aksi: 'perangkat' }, { aksi: 'daftar', nama: 'Baru1', sandi: 'kucing123', data }, { aksi: 'masuk', nama: 'Bos', sandi: 'kucing123' }, { aksi: 'simpan', token: a.token, rev: 1, data }, { aksi: 'ambil', token: a.token, rev: 1 }]) {
+    await assert.rejects(panggil({ ...x, alat: HP1 }, 'ip'), (e) => e.alasan === 'hpblokir' && e.isi.nama === 'Nakal' && e.isi.sebab === 'curang', x.aksi);
+  }
+  await panggil({ aksi: 'perangkat', alat: HP2 }, 'ip');
+  await tolak(panggil({ aksi: 'ambil', token: a.token, rev: 1, alat: HP2 }, 'ip'), 'hpblokir'); // HP kedua yang masih masuk ikut terkunci
+  await tolak(panggil({ aksi: 'perangkat', alat: HP2 }, 'ip'), 'hpblokir');
+  await tolak(panggil({ aksi: 'ambil', token: a.token, rev: 1, alat: 'z'.repeat(20) }, 'ip'), 'blokir'); // HP admin tidak pernah terkunci
+  await panggil({ aksi: 'perangkat', alat: 'z'.repeat(20) }, 'ip');
+  await blokir({});
+  for (const alat of [HP1, HP2]) await panggil({ aksi: 'perangkat', alat }, 'ip');
+  assert.equal((await panggil({ aksi: 'ambil', token: a.token, rev: 1, alat: HP1 }, 'ip')).sama, true);
+  for (const alat of [undefined, {}, '<b>', 'x'.repeat(500)]) assert.deepEqual(await panggil({ aksi: 'perangkat', alat }, 'ip'), {});
+});
+
+test('perangkat: dua akun baru sehari, dan percobaan yang gagal tidak dihitung', async () => {
+  const { panggil } = await panel();
+  const buat = (nama, alat = HP1) => panggil({ aksi: 'daftar', nama, sandi: 'kucing123', data: '{}', alat }, 'ip');
+  await buat('Satu');
+  for (let i = 0; i < 3; i++) await tolak(buat('Satu'), 'dipakai');
+  await buat('Dua');
+  await tolak(buat('Tiga'), 'akunbanyak');
+  await buat('Tiga', HP2);
+});

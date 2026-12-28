@@ -15,8 +15,10 @@ const DATA = 200000; // huruf; simpanan hotel penuh jauh di bawah ini
 const SESI = 180 * 86400; // detik, diperpanjang tiap kali dipakai
 const HURUF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // tanpa I, O, 0, 1 supaya kode tidak salah baca
 // [paling banyak, dalam berapa detik]. Batas per alamat dibuat longgar karena satu operator seluler bisa berbagi alamat.
-const BATAS = { daftar: [40, 3600], masukNama: [10, 900], masukAlamat: [60, 900], pulihNama: [6, 3600], pulihAlamat: [30, 3600], admin: [8, 900], saran: [3, 86400], pilih: [60, 3600], ajak: [30, 86400], kunjung: [120, 3600], catat: [600, 3600], masalah: [40, 3600], notif: [300, 3600] };
+const BATAS = { daftar: [40, 3600], masukNama: [10, 900], masukAlamat: [60, 900], pulihNama: [6, 3600], pulihAlamat: [30, 3600], admin: [8, 900], saran: [3, 86400], ganti: [3, 7 * 86400], pilih: [60, 3600], ajak: [30, 86400], kunjung: [120, 3600], catat: [600, 3600], masalah: [40, 3600], notif: [300, 3600] };
 const BLOKIR = ['curang', 'nama', 'ganggu', 'lain']; // alasan blokir; kalimatnya di js/admin.js dan js/ui.js
+const ALAT = /^[a-z0-9]{12,40}$/; // kode acak satu perangkat, dibuat js/akun.js
+const HP = { ingat: 5, akun: 2 }; // perangkat yang diingat tiap akun, dan akun baru per perangkat dalam sehari
 const ADMIN = 2 * 3600; // detik; panel admin minta password lagi sesudahnya
 const SURAT = { banyak: 20, judul: 40, isi: 300, koin: 1e6, hati: 5000, hari: 30 };
 const SARAN = { jenis: ['ide', 'rusak', 'suka'], isi: 300, dari: 3, hp: 80, simpan: 300 }; // simpan = paling banyak per keadaan (belum dan sudah selesai)
@@ -78,6 +80,9 @@ function buat(redis, awalan = 'mm:', luar) {
   const kAktif = awalan + 'aktif'; // nama akun menurut simpanan terakhirnya
   const kLahir = awalan + 'lahir'; // nama akun menurut hari dibuatnya
   const kBlokir = awalan + 'blokir'; // nama akun yang diblokir, menurut waktunya
+  const kHp = awalan + 'hp'; // perangkat yang diblokir -> { sebab, nama, at }
+  const kHpAdmin = awalan + 'hp:admin'; // perangkat milik admin, tidak pernah ikut terblokir
+  const kHadiah = awalan + 'hadiah'; // id surat -> [koin, hati], untuk memeriksa kenaikan koin
   const kSurat = awalan + 'surat'; // surat untuk semua pemain
   const kSaran = awalan + 'saran'; // isi semua saran
   const kSaranBaru = awalan + 'saran:baru'; // id yang belum selesai, menurut waktunya
@@ -100,7 +105,7 @@ function buat(redis, awalan = 'mm:', luar) {
     if (d.games && d.games.best && typeof d.games.best === 'object') Object.entries(d.games.best).slice(0, 20).forEach(([k, v]) => { if (/^[a-z]{2,12}$/.test(k) && angka(v, 1e6)) rekor[k] = angka(v, 1e6); });
     const batas = Engine.wealthLimit(d);
     const janggal = angka(d.hearts) > batas.hearts || angka(d.coins) > batas.coins; // hanya ditandai di panel; bisa juga simpanan lama
-    return JSON.stringify({ ...(Engine.sealState(data) === 'sah' ? { segel: 1 } : {}), ...(janggal ? { janggal: 1 } : {}), rekor, ...(Object.keys(rupa).length ? { rupa } : {}), level: angka(d.level, 999), lantai: angka(kota && kota.floors, 99), koin: angka(d.coins), hati: angka(d.hearts), versi: /^\d{1,3}\.\d{1,3}$/.test(versi) ? versi : '' });
+    return JSON.stringify({ raih: angka(d.stats && d.stats.earned), diberi: batas.gifted, ...(Engine.sealState(data) === 'sah' ? { segel: 1 } : {}), ...(janggal ? { janggal: 1 } : {}), rekor, ...(Object.keys(rupa).length ? { rupa } : {}), level: angka(d.level, 999), lantai: angka(kota && kota.floors, 99), koin: angka(d.coins), hati: angka(d.hearts), versi: /^\d{1,3}\.\d{1,3}$/.test(versi) ? versi : '' });
   }
   const daftarSurat = (teks) => { try { const x = JSON.parse(teks || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
   const berlaku = (surat) => surat.filter((x) => x && x.sampai > Date.now()).sort((x, y) => y.at - x.at);
@@ -137,6 +142,64 @@ function buat(redis, awalan = 'mm:', luar) {
   /** Akun yang diblokir admin tidak bisa menyimpan, berteman, atau masuk sampai blokirnya dibuka. Datanya tidak dihapus. */
   const blokir = (teks) => { try { const x = JSON.parse(teks || 'null'); return x && BLOKIR.includes(x.sebab) ? x : null; } catch (e) { return null; } };
   const pastikanBebas = (teks) => { const x = blokir(teks); if (x) throw new Tolak('blokir', 403, { sebab: x.sebab }); };
+  const alatSah = (x) => typeof x === 'string' && ALAT.test(x);
+  const daftarAlat = (teks) => daftarSurat(teks).filter(alatSah);
+  const tolakHp = (teks) => { const x = blokir(teks); if (x) throw new Tolak('hpblokir', 403, { sebab: x.sebab, nama: String(x.nama || '') }); };
+  const bebasHp = async (alat) => { if (alatSah(alat)) tolakHp(await redis('HGET', kHp, alat)); };
+  /** Mengingat perangkat yang dipakai sebuah akun, yang terbaru di depan. */
+  async function catatAlat(a, alat) {
+    if (!alatSah(alat)) return;
+    const lama = daftarAlat(a.alat);
+    if (!lama.includes(alat)) await redis('HSET', kAkun(a.nama), 'alat', JSON.stringify([alat, ...lama].slice(0, HP.ingat)));
+    if (a.peran === 'admin') await redis('HSET', kHpAdmin, alat, 1);
+  }
+  /** Mengunci perangkat. Milik admin dilewati, supaya pemilik game tidak terkunci waktu mencoba-coba. */
+  async function kunciHp(alat, sebab, nama) {
+    if (!alat.length) return;
+    const admin = await redis('HMGET', kHpAdmin, ...alat);
+    const kena = alat.filter((_, i) => !admin[i]);
+    if (kena.length) await redis('HSET', kHp, ...kena.flatMap((x) => [x, JSON.stringify({ sebab, nama, at: Date.now() })]));
+  }
+  /** Seperti pastikanBebas, dan kalau blokirnya termasuk HP, perangkat yang sedang dipakai ikut dikunci. */
+  async function pastikanBebasHp(teks, nama, alat) {
+    const x = blokir(teks);
+    if (x && x.hp && alatSah(alat)) { await kunciHp([alat], x.sebab, nama); await bebasHp(alat); }
+    pastikanBebas(teks);
+  }
+
+  /** Hadiah dari surat yang baru diambil sejak simpanan sebelumnya, menurut catatan server. */
+  async function hadiahSurat(nama, d) {
+    const [data, pribadi] = await redis('HMGET', kAkun(nama), 'data', 'surat');
+    let dulu = [];
+    try { dulu = JSON.parse(data).letters || []; } catch (e) { /* belum ada */ }
+    const id = [...new Set(Array.isArray(d.letters) ? d.letters : [])].filter((x) => typeof x === 'string' && !dulu.includes(x)).slice(0, 40);
+    if (!id.length) return [0, 0];
+    const [tercatat, umum] = await redis.banyak([['HMGET', kHadiah, ...id], ['HMGET', kSurat, ...id]]);
+    const milik = daftarSurat(pribadi);
+    return id.reduce(([koin, hati], x, i) => {
+      const [k, h] = tercatat[i] ? JSON.parse(tercatat[i]) : [0, 0];
+      const surat = tercatat[i] ? {} : milik.find((y) => y.id === x) || daftarSurat(`[${umum[i] || ''}]`)[0] || {};
+      return [koin + k + angka(surat.koin), hati + h + angka(surat.hati)];
+    }, [0, 0]);
+  }
+  /**
+   * Koin dan hati tidak boleh naik lebih cepat dari yang mungkin didapat sejak simpanan sebelumnya. Yang ditolak bisa
+   * tersimpan lagi sendiri begitu waktunya cukup. ganti = pemain memang mengganti hotelnya (dari kode pindahan atau perangkat lain).
+   */
+  async function wajar(nama, d, data, dulu, at, ganti) {
+    let x = {};
+    try { x = JSON.parse(dulu || '{}'); } catch (e) { /* belum ada */ }
+    if (x.raih === undefined) return; // simpanan dari sebelum ada pemeriksaan ini
+    const batas = Engine.growthLimit(data, (Date.now() - at) / 1000);
+    const koin = angka(d.stats && d.stats.earned) + Engine.wealthLimit(d).gifted - x.raih - x.diberi;
+    const hati = angka(d.hearts) - x.hati;
+    if (koin <= batas.coins && hati <= batas.hearts) return;
+    const [dariSurat, hatiSurat] = await hadiahSurat(nama, d);
+    if (koin <= batas.coins + dariSurat && hati <= batas.hearts + hatiSurat) return;
+    if (ganti === true) { await batasi('ganti', nama); await redis('HINCRBY', kAkun(nama), 'lompat', 1); return; }
+    await redis('HINCRBY', kAkun(nama), 'cepat', 1);
+    throw new Tolak('cepat');
+  }
   const cap = (x) => (typeof x === 'string' ? x.slice(0, 40) : '');
 
   async function baca(nama) {
@@ -241,17 +304,17 @@ function buat(redis, awalan = 'mm:', luar) {
     await redis('SET', awalan + 'aktif:siap', 1);
   }
   async function pemain(nama) {
-    const isi = await redis.banyak(nama.map((n) => ['HMGET', kAkun(n), 'nama', 'at', 'sejak', 'ringkas', 'tolak', 'blokir', 'peran']));
+    const isi = await redis.banyak(nama.map((n) => ['HMGET', kAkun(n), 'nama', 'at', 'sejak', 'ringkas', 'tolak', 'blokir', 'peran', 'cepat', 'lompat', 'alat']));
     const kurang = nama.filter((_, i) => isi[i][0] && !isi[i][3]);
     const data = await redis.banyak(kurang.map((n) => ['HGET', kAkun(n), 'data']));
     return nama.map((n, i) => {
-      const [asli, at, sejak, r, tolak, tutup, peran] = isi[i];
-      return asli ? { nama: asli, at: angka(at, 1e14), sejak: angka(sejak, 1e14), ...JSON.parse(r || ringkas(data[kurang.indexOf(n)])), tolak: angka(tolak), blokir: blokir(tutup), admin: peran === 'admin' } : null;
+      const [asli, at, sejak, r, tolak, tutup, peran, cepat, lompat, alat] = isi[i];
+      return asli ? { nama: asli, at: angka(at, 1e14), sejak: angka(sejak, 1e14), ...JSON.parse(r || ringkas(data[kurang.indexOf(n)])), tolak: angka(tolak), blokir: blokir(tutup), admin: peran === 'admin', cepat: angka(cepat), lompat: angka(lompat), hp: daftarAlat(alat).length } : null;
     }).filter(Boolean);
   }
 
   const AKSI_ADMIN = {
-    async adminMasuk({ nama, sandi }, alamat) {
+    async adminMasuk({ nama, sandi, alat }, alamat) {
       if (typeof nama !== 'string' || !NAMA.test(nama) || typeof sandi !== 'string' || sandi.length > SANDI.max) throw new Tolak('salah', 401);
       await batasi('admin', alamat);
       const a = await baca(nama);
@@ -259,6 +322,7 @@ function buat(redis, awalan = 'mm:', luar) {
       if (!a || !sama(coba, a.kunci) || a.peran !== 'admin') throw new Tolak('salah', 401); // jawabannya sama, supaya tidak ketahuan nama mana yang admin
       const token = acak(32);
       await redis('SET', kAdmin(token), `${nama.toLowerCase()}:${a.gen}`, 'EX', ADMIN);
+      if (alatSah(alat)) await redis.banyak([['HSET', kHpAdmin, alat, 1], ['HDEL', kHp, alat]]);
       return { nama: a.nama, admin: token };
     },
     async adminKeluar({ admin }) {
@@ -293,17 +357,20 @@ function buat(redis, awalan = 'mm:', luar) {
     async adminBlokir(isi) {
       const siapa = await izin(isi);
       periksaNama(isi.nama);
-      const [asli, peran] = await redis('HMGET', kAkun(isi.nama), 'nama', 'peran');
+      const [asli, peran, alat] = await redis('HMGET', kAkun(isi.nama), 'nama', 'peran', 'alat');
       if (!asli) throw new Tolak('takada', 404);
       const nama = asli.toLowerCase();
       if (!isi.sebab) {
-        await redis.banyak([['HDEL', kAkun(nama), 'blokir', 'tolak'], ['ZREM', kBlokir, nama]]);
+        await redis.banyak([['HDEL', kAkun(nama), 'blokir', 'tolak', 'cepat', 'lompat'], ['ZREM', kBlokir, nama]]);
+        const hp = pasangan(await redis('HGETALL', kHp) || []).filter(([, x]) => (blokir(x) || {}).nama === asli).map((x) => x[0]);
+        if (hp.length) await redis('HDEL', kHp, ...hp);
         await catat(siapa, `Membuka blokir ${asli}`);
       } else {
         if (!BLOKIR.includes(isi.sebab)) throw new Tolak('data');
         if (peran === 'admin') throw new Tolak('admin');
-        await redis.banyak([['HSET', kAkun(nama), 'blokir', JSON.stringify({ sebab: isi.sebab, at: Date.now() })], ['ZADD', kBlokir, Date.now(), nama]]);
-        await catat(siapa, `Memblokir ${asli}`);
+        await redis.banyak([['HSET', kAkun(nama), 'blokir', JSON.stringify({ sebab: isi.sebab, at: Date.now(), ...(isi.hp === true ? { hp: 1 } : {}) })], ['ZADD', kBlokir, Date.now(), nama]]);
+        if (isi.hp === true) await kunciHp(daftarAlat(alat), isi.sebab, asli);
+        await catat(siapa, `Memblokir ${asli}${isi.hp === true ? ' dan HP-nya' : ''}`);
       }
       return { pemain: (await pemain([nama]))[0] };
     },
@@ -337,6 +404,7 @@ function buat(redis, awalan = 'mm:', luar) {
       const hadiah = [surat.koin && surat.koin + ' koin', surat.hati && surat.hati + ' hati', surat.baju && 'baju ' + surat.baju].filter(Boolean).join(', ') || 'tanpa hadiah';
       if (kepada) {
         periksaNama(kepada);
+        await redis('HSET', kHadiah, id, JSON.stringify([surat.koin, surat.hati]));
         for (let kali = 0; ; kali++) {
           const lama = await redis('HGET', kAkun(kepada), 'surat') || '';
           const ada = berlaku(daftarSurat(lama));
@@ -356,7 +424,7 @@ function buat(redis, awalan = 'mm:', luar) {
           const lama = (await semuaDi(kPolling)).sort((x, y) => y.at - x.at).slice(POLLING.simpan - 1).map((x) => x.id);
           await redis.banyak([['HSET', kPolling, id, JSON.stringify({ id, judul: surat.judul, pilihan: surat.pilihan, at: surat.at, sampai: surat.sampai })], ...(lama.length ? [['HDEL', kPolling, ...lama]] : [])]);
         }
-        await redis.banyak([['HSET', kSurat, id, JSON.stringify(surat)], ...(basi.length ? [['HDEL', kSurat, ...basi]] : [])]);
+        await redis.banyak([['HSET', kHadiah, id, JSON.stringify([surat.koin, surat.hati])], ['HSET', kSurat, id, JSON.stringify(surat)], ...(basi.length ? [['HDEL', kSurat, ...basi]] : [])]);
       }
       await catat(siapa, `${surat.pilihan ? 'Mengirim polling' : 'Mengirim'} "${surat.judul}" ke ${kepada || 'semua pemain'} (${hadiah})`);
       const jadi = await selesai();
@@ -417,30 +485,38 @@ function buat(redis, awalan = 'mm:', luar) {
 
   const AKSI = {
     ...AKSI_ADMIN,
-    async daftar({ nama, sandi, data, cap: c, versi }, alamat) {
+    async daftar({ nama, sandi, data, cap: c, versi, alat }, alamat) {
       periksaNama(nama); periksaSandi(sandi); periksaData(data);
       if (!layak(data)) throw new Tolak('segel');
+      await bebasHp(alat);
+      const kBaru = alatSah(alat) ? `${awalan}batas:akunbaru:${sha(alat).slice(0, 24)}` : '';
+      if (kBaru && angka(await redis('GET', kBaru)) >= HP.akun) throw new Tolak('akunbanyak', 429);
       await batasi('daftar', alamat);
       const garam = acak(16);
       const kode = kodeBaru();
       const jadi = await redis('EVAL', DAFTAR, 1, kAkun(nama), 'nama', nama, 'garam', garam, 'kunci', await kunci(sandi, garam), 'kode', sha(rapikan(kode)),
         'gen', 1, 'rev', 1, 'cap', cap(c), 'data', data, 'at', Date.now(), 'sejak', Date.now(), 'ringkas', ringkas(data, versi));
       if (!jadi) throw new Tolak('dipakai', 409);
+      if (kBaru && await redis('INCR', kBaru) === 1) await redis('EXPIRE', kBaru, 86400);
+      await catatAlat({ nama }, alat);
       await redis.banyak([['ZADD', kAktif, Date.now(), nama.toLowerCase()], ['ZADD', kLahir, Date.now(), nama.toLowerCase()]]);
       return { nama, token: await sesiBaru(nama, 1), kode, rev: 1 };
     },
-    async masuk({ nama, sandi }, alamat) {
+    async masuk({ nama, sandi, alat }, alamat) {
       if (typeof nama !== 'string' || !NAMA.test(nama) || typeof sandi !== 'string' || sandi.length > SANDI.max) throw new Tolak('salah', 401);
+      await bebasHp(alat);
       await batasi('masukAlamat', alamat);
       await batasi('masukNama', nama.toLowerCase() + '|' + alamat);
       const a = await baca(nama);
       const coba = await kunci(sandi, a ? a.garam : 'garam-kosong'); // tetap dihitung supaya lamanya tidak membocorkan nama yang ada
       if (!a || !sama(coba, a.kunci)) throw new Tolak('salah', 401);
       pastikanBebas(a.blokir);
+      await catatAlat(a, alat);
       return { ...kirim(a), token: await sesiBaru(a.nama, a.gen) };
     },
-    async pulih({ nama, kode, sandi }, alamat) {
+    async pulih({ nama, kode, sandi, alat }, alamat) {
       periksaSandi(sandi);
+      await bebasHp(alat);
       if (typeof nama !== 'string' || !NAMA.test(nama) || typeof kode !== 'string' || kode.length > 40) throw new Tolak('kode', 401);
       await batasi('pulihAlamat', alamat);
       await batasi('pulihNama', nama.toLowerCase());
@@ -455,21 +531,32 @@ function buat(redis, awalan = 'mm:', luar) {
       return { ...kirim(a), token: await sesiBaru(a.nama, gen), kode: baru };
     },
     /** rev = simpanan terakhir yang dikenal perangkat ini. Kalau di akun sudah lebih baru, tidak ada yang ditimpa dan isinya dikirim balik. */
-    async simpan({ token, rev, data, cap: c, versi }) {
+    async simpan({ token, rev, data, cap: c, versi, ganti, alat }) {
       periksaData(data);
       if (!Number.isInteger(rev)) throw new Tolak('data');
       const { nama, gen } = await pemilik(token);
-      const [punya, dulu, tutup] = await redis('HMGET', kAkun(nama), 'gen', 'ringkas', 'blokir');
+      const [[punya, dulu, tutup, at, asli, alatLama, peran], [hp]] = await redis.banyak([['HMGET', kAkun(nama), 'gen', 'ringkas', 'blokir', 'at', 'nama', 'alat', 'peran'], ['HMGET', kHp, alatSah(alat) ? alat : '-']]);
       if (punya !== gen) throw new Tolak('sesi', 401);
-      pastikanBebas(tutup);
+      tolakHp(hp);
+      await pastikanBebasHp(tutup, asli, alat);
       if (!layak(data, dulu || '')) { await redis('HINCRBY', kAkun(nama), 'tolak', 1); throw new Tolak('segel'); }
+      await wajar(nama, JSON.parse(data), data, dulu, Number(at), ganti);
       const r = await redis('EVAL', SIMPAN, 2, kAkun(nama), kAktif, gen, rev, data, cap(c), Date.now(), ringkas(data, versi), nama);
       if (r === -1) throw new Tolak('sesi', 401);
       if (!r) throw new Tolak('bentrok', 409, kirim(await akunDari(token)));
+      await catatAlat({ nama, alat: alatLama, peran }, alat);
       return { rev: r };
     },
-    async ambil({ token, rev }) {
-      const a = await akunDari(token);
+    /** Ditanyakan tiap game dibuka, juga tanpa akun: apakah perangkat ini diblokir. */
+    async perangkat({ alat }) {
+      await bebasHp(alat);
+      return {};
+    },
+    async ambil({ token, rev, alat }) {
+      const a = await akunDari(token, false);
+      await bebasHp(alat);
+      await pastikanBebasHp(a.blokir, a.nama, alat);
+      await catatAlat(a, alat);
       const teman = await kabarTeman(a.nama);
       return Number(a.rev) === rev ? { nama: a.nama, rev, sama: true, ...titipan(a), teman, jam: Date.now() } : { ...kirim(a), teman, jam: Date.now() };
     },

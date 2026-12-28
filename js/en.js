@@ -2575,6 +2575,14 @@
     "Kamu tetap bisa main di perangkat ini. Selama diblokir, hotelmu tidak tersimpan ke akun, dan teman, ikan titipan, serta saran tidak bisa dipakai.": "You can still play on this device. While blocked, your hotel is not saved to the account, and friends, fish gifts, and suggestions are unavailable.",
     "Keluar dari akun": "Log out",
     "Mengerti": "Got it",
+    "Perangkat ini diblokir": "This device is blocked",
+    "Perangkat ini sedang diblokir.": "This device is blocked.",
+    "Hotelmu tidak dihapus. Kalau menurutmu ini keliru, beri tahu pengelola game dan sebutkan nickname di atas.": "Your hotel is not deleted. If you think this is a mistake, contact the game admin and mention the nickname above.",
+    "Periksa lagi": "Check again",
+    "Masih diblokir.": "Still blocked.",
+    "Di perangkat ini sudah dibuat 2 akun hari ini. Besok bisa lagi.": "Two accounts were already made on this device today. Try again tomorrow.",
+    "Koin atau hatimu naik terlalu cepat, jadi belum bisa disimpan. Coba lagi nanti.": "Your coins or hearts went up too fast, so they can't be saved yet. Try again later.",
+    "Simpanan ini diubah dari luar game, jadi tidak bisa disimpan.": "This save was changed outside the game, so it can't be stored.",
   };
 
   const KEY = 'menara-meong-bahasa';

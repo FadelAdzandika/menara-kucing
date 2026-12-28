@@ -36,7 +36,7 @@
   }));
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  return function buat({ ada, baca, tulis, kirim, umum = async () => null, versi = () => '', jam = Date.now, baruId = () => '', alat = { baca: () => null, tulis() {} } }) {
+  return function buat({ ada, baca, tulis, kirim: kirimPolos, umum = async () => null, versi = () => '', jam = Date.now, baruId = () => '', alat = { baca: () => null, tulis() {} } }) {
     let diingat = null; // cadangan kalau browser memblokir penyimpanan
     let sibuk = false;
     let ganti = 0; // bertambah tiap kali pemain berbuat sesuatu
@@ -60,6 +60,16 @@
       if (!kodeAlat) { kodeAlat = alat.baca() || ''; if (!/^[a-z0-9]{12,40}$/.test(kodeAlat)) { kodeAlat = baruId(); alat.tulis(kodeAlat); } }
       return kodeAlat;
     };
+    // Kode perangkat ikut dikirim di aksi ini, supaya admin bisa memblokir akun beserta HP-nya.
+    const BERALAT = ['daftar', 'masuk', 'pulih', 'simpan', 'ambil', 'perangkat'];
+    let kunci = null; // { sebab, nama } kalau perangkat ini diblokir
+    async function kirim(isi) {
+      const id = BERALAT.includes(isi.aksi) ? alatIni() : '';
+      const r = await kirimPolos(id ? { ...isi, alat: id } : isi);
+      if (r.gagal === 'hpblokir') kunci = { sebab: String(r.sebab), nama: NAMA.test(r.nama) ? r.nama : '' };
+      else if (id && !r.gagal) kunci = null;
+      return r;
+    }
     /** Isinya datang dari luar, jadi bentuknya dirapikan sebelum dipakai layar. */
     const rapi = (daftar) => (Array.isArray(daftar) ? daftar : []).filter((x) => x && /^[a-z0-9]{8,20}$/.test(x.id) && typeof x.judul === 'string' && x.sampai > 0)
       .map((x) => ({ ...polling(x), id: String(x.id), judul: x.judul, isi: String(x.isi || ''), koin: Number(x.koin) || 0, hati: Number(x.hati) || 0, baju: String(x.baju || ''), at: Number(x.at) || 0, sampai: Number(x.sampai) }));
@@ -119,10 +129,10 @@
       const cap = capBaru();
       const saat = ganti;
       ubah({ cap: [...lama, cap].slice(-8) });
-      const r = await kirim({ aksi: 'simpan', token: isi.token, rev: isi.rev, data, cap, versi: versi() });
+      const r = await kirim({ aksi: 'simpan', token: isi.token, rev: isi.rev, data, cap, versi: versi(), ...(isi.ganti ? { ganti: true } : {}) });
       if (!masih(isi.token)) return { lewat: true };
       catatBlokir(r);
-      if (r.rev && !r.gagal) { ubah({ rev: r.rev, at: jam(), kotor: ganti !== saat, cap: [cap] }); return { ok: true }; }
+      if (r.rev && !r.gagal) { ubah({ rev: r.rev, at: jam(), kotor: ganti !== saat, cap: [cap], ganti: false }); return { ok: true }; }
       if (r.gagal === 'sesi') { lepas(); return r; }
       if (r.gagal !== 'bentrok') { ubah({ kotor: true }); return r; }
       // Simpanan terakhir di akun ternyata kiriman perangkat ini juga, hanya jawabannya yang tidak sempat sampai.
@@ -150,6 +160,11 @@
       pilihan: () => pilihan,
       /** Pemain berbuat sesuatu: ada yang perlu disimpan ke akun. */
       tandai() { ganti++; const isi = siapa(); if (isi && !isi.kotor) ubah({ kotor: true }); },
+      /** Hotelnya baru diganti dari kode pindahan: kenaikan koinnya memang bisa besar. */
+      gantiHotel() { ubah({ ganti: true, kotor: true }); },
+      kunci: () => kunci,
+      /** Hasil: { ok } kalau server menjawab; sesudahnya kunci() berisi blokirnya atau null. */
+      async periksaHp() { if (!ada) return {}; const r = await kirim({ aksi: 'perangkat' }); return { ok: !r.gagal || r.gagal === 'hpblokir' }; },
       daftar: sendiri(async (nama, sandi, data) => {
         const cap = capBaru();
         const r = await kirim({ aksi: 'daftar', nama, sandi, data, cap, versi: versi() });
@@ -233,7 +248,7 @@
       /** Hotel di perangkat ini yang menang; panggil simpan() sesudahnya. */
       pakaiSini() {
         if (!pilihan) return;
-        ubah({ rev: pilihan.rev, kotor: true, cap: [] });
+        ubah({ rev: pilihan.rev, kotor: true, cap: [], ganti: true });
         pilihan = null;
       },
       async keluar() {

@@ -127,15 +127,17 @@
     const pesan = h('p.pesan', { role: 'alert' }, teks || '');
     const tombol = h('button.btn.penuh', { type: 'submit' }, 'Masuk');
     const lihat = h('button.btn.sepi', { type: 'button', onclick: () => { const x = sandi.type === 'password'; sandi.type = x ? 'text' : 'password'; lihat.textContent = x ? 'Tutup' : 'Lihat'; } }, 'Lihat');
-    tampil(h('form.kotak.masuk', { onsubmit: kerja(tombol, pesan, async () => { const r = await minta('adminMasuk', { nama: siapa.value.trim(), sandi: sandi.value }); simpanIzin(r.admin); buka('ringkas'); }) },
+    tampil(h('form.kotak.masuk', { onsubmit: kerja(tombol, pesan, async () => { const r = await minta('adminMasuk', { alat: alatIni(), nama: siapa.value.trim(), sandi: sandi.value }); simpanIzin(r.admin); buka('ringkas'); }) },
       kucing('jas'), h('h2', null, 'Khusus admin'), h('p.halus', null, 'Password diminta lagi supaya aman. Berlaku 2 jam.'),
       h('label.isian', null, h('span', null, 'Nickname'), siapa), h('label.isian', null, h('span', null, 'Password'), h('div.sandi', null, sandi, lihat)), pesan, tombol));
   }
 
   // Alasan yang dibaca pemain: SEBAB di js/ui.js. Kuncinya sama dengan BLOKIR di api/akun.js.
   const SEBAB = { curang: 'Curang', nama: 'Nickname tidak pantas', ganggu: 'Mengganggu pemain', lain: 'Lainnya' };
+  /** Perangkat admin dikenali, supaya tidak pernah ikut terblokir. */
+  const alatIni = () => { try { return localStorage.getItem('menara-meong-alat') || ''; } catch (e) { return ''; } };
   let segarkan = null; // memuat ulang daftar pemain yang sedang tampil
-  const curiga = (x) => [x.janggal && 'Koin atau hatinya lebih banyak dari yang mungkin didapat', x.tolak && `${fmt(x.tolak)} simpanan yang diubah dari luar game ditolak`].filter(Boolean).join('. ');
+  const curiga = (x) => [x.janggal && 'Koin atau hatinya lebih banyak dari yang mungkin didapat', x.cepat && `Koin atau hatinya naik terlalu cepat, ditolak ${fmt(x.cepat)} kali`, x.lompat && `Mengganti hotelnya dengan yang jauh lebih kaya ${fmt(x.lompat)} kali`, x.tolak && `${fmt(x.tolak)} simpanan yang diubah dari luar game ditolak`].filter(Boolean).join('. ');
   const barisOrang = (x) => h('button.orang', { onclick: () => rincian(x) }, h('b', null, x.nama, x.blokir ? h('strong.cek.tutup', null, 'Diblokir') : curiga(x) ? h('strong.cek', null, 'Perlu dicek') : null), h('span.lv', null, `Level ${x.level}`), h('span.isi', null, `${x.lantai} lantai, ${fmt(x.koin)} koin`), h('span.waktu', null, sejak(x.at)));
 
   function rincian(x) {
@@ -155,15 +157,20 @@
     const berubah = (r) => { rincian(r.pemain); if (kini === 'pemain' && segarkan) segarkan(); else buka(kini); };
     const tanyaBlokir = () => {
       let sebab = curiga(x) ? 'curang' : '';
+      let hp = false;
+      const catatan = h('p.halus', { style: 'margin-top:8px;min-height:4.4em' });
+      const jelaskan = () => { catatan.textContent = !hp ? 'Ia masih bisa main tanpa akun, atau membuat akun baru.' : `${x.hp ? `Game terkunci di ${x.hp} HP yang ia pakai` : 'HP-nya terkunci begitu ia membuka game'}, dan tidak bisa dipakai membuat akun lain. Orang serumah yang memakai HP itu ikut terkunci.`; };
+      jelaskan();
       const ya = h('button.btn.merah', { disabled: !sebab }, 'Blokir');
-      ya.onclick = kerja(ya, pesan, async () => berubah(await minta('adminBlokir', { nama: x.nama, sebab })));
+      ya.onclick = kerja(ya, pesan, async () => berubah(await minta('adminBlokir', { nama: x.nama, sebab, hp })));
       kotak.replaceChildren(h('h2', null, `Blokir ${x.nama}?`), h('p', null, 'Akunnya tidak bisa menyimpan hotel, berteman, atau dipakai masuk. Datanya tidak dihapus dan blokirnya bisa dibuka kapan saja.'),
+        h('fieldset.isian', null, h('legend', null, 'Yang diblokir'), h('div.pilih.dua', null, [[false, 'Akun saja'], [true, 'Akun dan HP']].map(([nilai, teks]) => h('label', null, h('input', { type: 'radio', name: 'hp', checked: nilai === hp, onchange: () => { hp = nilai; jelaskan(); } }), h('span', null, teks)))), catatan),
         h('fieldset.isian', null, h('legend', null, 'Alasan yang dibaca pemain'), h('div.pilih.sebab', null, Object.entries(SEBAB).map(([id, teks]) => h('label', null, h('input', { type: 'radio', name: 'sebab', checked: id === sebab, onchange: () => { sebab = id; ya.disabled = false; } }), h('span', null, teks))))),
         pesan, h('div.tombol.jajar', null, h('button.btn.sepi', { onclick: () => rincian(x) }, 'Kembali'), ya));
     };
     const buka2 = h('button.btn', null, 'Buka blokir');
     buka2.onclick = kerja(buka2, pesan, async () => berubah(await minta('adminBlokir', { nama: x.nama })));
-    kotak.replaceChildren(h('h2', null, x.nama), h('dl.rinci', null, butir('Level', x.level), butir('Lantai Hotel Kota', x.lantai), butir('Koin', fmt(x.koin)), butir('Hati', fmt(x.hati)), butir('Terakhir tersimpan', sejak(x.at)), butir('Bergabung', sejak(x.sejak)), butir('Versi game', x.versi || 'Belum tercatat')), ...[x.blokir && h('p.cek-isi', null, h('b', null, `Diblokir ${sejak(x.blokir.at)}. `), `Alasan: ${SEBAB[x.blokir.sebab]}.`), curiga(x) && h('p.cek-isi', null, h('b', null, 'Perlu dicek. '), curiga(x) + '.'), pesan].filter(Boolean),
+    kotak.replaceChildren(h('h2', null, x.nama), h('dl.rinci', null, butir('Level', x.level), butir('Lantai Hotel Kota', x.lantai), butir('Koin', fmt(x.koin)), butir('Hati', fmt(x.hati)), butir('Terakhir tersimpan', sejak(x.at)), butir('Bergabung', sejak(x.sejak)), butir('Versi game', x.versi || 'Belum tercatat')), ...[x.blokir && h('p.cek-isi', null, h('b', null, `${x.blokir.hp ? 'Akun dan HP diblokir' : 'Diblokir'} ${sejak(x.blokir.at)}. `), `Alasan: ${SEBAB[x.blokir.sebab]}.`), curiga(x) && h('p.cek-isi', null, h('b', null, 'Perlu dicek. '), curiga(x) + '.'), pesan].filter(Boolean),
       x.blokir ? h('div.tombol', null, buka2, tutup)
         : h('div.tombol', null, h('button.btn', { onclick: () => { kotak.close(); untuk = x.nama; buka('kirim'); } }, 'Kirim surat'), h('button.btn.sepi', { onclick: tanya }, 'Bantu lupa password'), h(`div.jajar${x.admin ? '.satu' : ''}`, null, !x.admin && h('button.btn.sepi.awas', { onclick: tanyaBlokir }, 'Blokir akun'), tutup)));
     if (!kotak.open) kotak.showModal();
