@@ -8,7 +8,7 @@
   if (typeof module === 'object' && module.exports) { module.exports = buat; return; }
   const web = /^https?:$/.test(location.protocol) && window.top === window; // game yang ditanam di halaman lain tidak punya servernya
   const KEY = 'menara-meong-akun';
-  root.Akun = buat({
+  root.Akun = Object.freeze(buat({
     ada: web,
     versi: () => window.Kabar[0].versi,
     baca() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } },
@@ -19,7 +19,7 @@
       tulis(id) { try { localStorage.setItem('menara-meong-alat', id); } catch (e) { /* berlaku sampai halaman ditutup */ } },
     },
     async umum(baru) {
-      try { const r = await fetch('api/akun' + (baru ? '?baru=' + Date.now() : ''), { cache: 'no-store' }); return r.ok ? (await r.json()).surat : null; } catch (e) { return null; }
+      try { const r = await fetch('api/akun' + (baru ? '?baru=' + Date.now() : ''), { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (e) { return null; }
     },
     async kirim(isi) {
       const body = JSON.stringify(isi);
@@ -33,7 +33,7 @@
         return r.ok || jawab.gagal ? jawab : { gagal: 'server' };
       } catch (e) { return { gagal: 'internet' }; } finally { clearTimeout(jam); }
     },
-  });
+  }));
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   return function buat({ ada, baca, tulis, kirim, umum = async () => null, versi = () => '', jam = Date.now, baruId = () => '', alat = { baca: () => null, tulis() {} } }) {
@@ -41,6 +41,12 @@
     let sibuk = false;
     let ganti = 0; // bertambah tiap kali pemain berbuat sesuatu
     let pilihan = null; // isi akun yang menunggu diputuskan: { data, rev, at }
+
+    // Selisih jam server dengan jam HP. Beda beberapa menit dianggap wajar (jawaban server juga bisa berumur semenit).
+    const WAJAR = 3 * 60e3;
+    let geser = 0;
+    let pasti = false; // jam server sudah pernah diterima selama game terbuka
+    const terimaJam = (x) => { if (!Number.isFinite(x) || x < 1.7e12) return; const beda = x - jam(); geser = Math.abs(beda) > WAJAR ? beda : 0; pasti = true; };
 
     let suratUmum = []; // untuk semua pemain, juga yang tanpa akun
     let suratku = []; // hanya untuk akun ini
@@ -78,6 +84,8 @@
       .map((x) => ({ nama: String(x.nama), status: x.status, level: Number(x.level) || 1, lantai: Number(x.lantai) || 1, rupa: x.rupa && typeof x.rupa === 'object' ? x.rupa : {}, rekor: angkaSaja(x.rekor), dititipi: Boolean(x.dititipi) }))
       .sort((a, b) => a.nama.localeCompare(b.nama));
     const lupaTeman = () => { teman = null; ajakan = 0; ikan = []; tos = []; hari = 0; sudahTos = true; };
+    /** Akun yang diblokir tetap diingat, jadi begitu blokirnya dibuka semuanya jalan lagi tanpa masuk ulang. */
+    const catatBlokir = (r) => { const isi = siapa(); const x = r.gagal === 'blokir' ? String(r.sebab) : r.gagal ? null : ''; if (isi && x !== null && (isi.blokir || '') !== x) ubah({ blokir: x }); };
     const titipan = (r) => { if (r.surat) suratku = rapi(r.surat); if (r.teman) kabarTeman(r.teman); };
 
     const siapa = () => {
@@ -113,6 +121,7 @@
       ubah({ cap: [...lama, cap].slice(-8) });
       const r = await kirim({ aksi: 'simpan', token: isi.token, rev: isi.rev, data, cap, versi: versi() });
       if (!masih(isi.token)) return { lewat: true };
+      catatBlokir(r);
       if (r.rev && !r.gagal) { ubah({ rev: r.rev, at: jam(), kotor: ganti !== saat, cap: [cap] }); return { ok: true }; }
       if (r.gagal === 'sesi') { lepas(); return r; }
       if (r.gagal !== 'bentrok') { ubah({ kotor: true }); return r; }
@@ -129,6 +138,7 @@
       if (!aku) return { gagal: 'sesi' };
       const r = await kirim({ ...isi, token: aku.token });
       if (!masih(aku.token)) return { gagal: 'sesi' };
+      catatBlokir(r);
       if (r.gagal === 'sesi') lepas();
       return r;
     }
@@ -156,8 +166,10 @@
         if (pilihan) return { gagal: 'bentrok' };
         const r = await kirim({ aksi: 'ambil', token: isi.token, rev: isi.rev });
         if (!masih(isi.token)) return { lewat: true };
+        catatBlokir(r);
         if (r.gagal === 'sesi') lepas();
         if (r.gagal) return r;
+        terimaJam(r.jam);
         titipan(r);
         if (Boolean(isi.admin) !== Boolean(r.admin)) ubah({ admin: Boolean(r.admin) });
         if (r.sama) return { sama: true };
@@ -167,8 +179,11 @@
       }),
       /** Mengambil surat untuk semua pemain. Gagal = yang lama tetap dipakai. */
       /** baru = lewati simpanan sementara di Vercel, supaya surat yang barusan dikirim langsung terlihat. */
-      async tengok(baru = false) { if (!ada) return; const r = await umum(baru); if (r) suratUmum = rapi(r); },
-      surat: () => [...suratku, ...suratUmum].filter((x) => x.sampai > jam()).sort((a, b) => b.at - a.at),
+      async tengok(baru = false) { if (!ada) return; const r = await umum(baru); if (!r) return; suratUmum = rapi(Array.isArray(r) ? r : r.surat); terimaJam(r.jam); },
+      /** Waktu sekarang menurut server kalau sudah diketahui, kalau belum menurut HP. */
+      waktu: () => jam() + geser,
+      jamPasti: () => pasti,
+      surat: () => [...suratku, ...suratUmum].filter((x) => x.sampai > jam() + geser).sort((a, b) => b.at - a.at),
       teman: () => teman,
       temanBasi: () => !teman || jam() - temanSaat > 3 * 60e3,
       ajakan: () => ajakan,

@@ -756,7 +756,6 @@
     "Perbarui sekarang": "Update now",
     "Cara mainnya sama, tamunya baru. Hotelmu yang lain aman, dan koinnya menunggu di celengan.": "Same gameplay, new guests. Your other hotel is safe, and its coins wait in the piggy bank.",
     "{} {} dari {} tersimpan di Album": "{} {} of {} saved in the Album",
-    "Mengerti": "Got it",
     "Keakraban {} dari {}": "Friendship {} of {}",
     "Kesukaannya": "Favorite",
     "Tamu baru: {}": "New guest: {}",
@@ -2565,6 +2564,17 @@
     "Baju {} hadiah acara {}": "The {} outfit is a gift from {}",
     "Versi baru sudah siap": "The new version is ready",
     "Terpasang sendiri setelah menu ini ditutup": "It installs itself after you close this menu",
+    "Simpanan ini diubah dari luar game, jadi hotelmu kembali ke simpanan sebelumnya.": "This save was changed outside the game, so your hotel is back to its previous save.",
+    "Kode ini dari versi lama. Buat kode baru di HP lamamu.": "This code is from an old version. Make a new code on your old phone.",
+    "Akun diblokir": "Account blocked",
+    "Akun ini sedang diblokir.": "This account is blocked.",
+    "Koin atau hatinya didapat dengan cara curang.": "Its coins or hearts were gained by cheating.",
+    "Nicknamenya tidak pantas.": "The nickname is not appropriate.",
+    "Mengganggu pemain lain.": "Bothering other players.",
+    "Melanggar aturan bermain.": "Breaking the rules of the game.",
+    "Kamu tetap bisa main di perangkat ini. Selama diblokir, hotelmu tidak tersimpan ke akun, dan teman, ikan titipan, serta saran tidak bisa dipakai.": "You can still play on this device. While blocked, your hotel is not saved to the account, and friends, fish gifts, and suggestions are unavailable.",
+    "Keluar dari akun": "Log out",
+    "Mengerti": "Got it",
   };
 
   const KEY = 'menara-meong-bahasa';

@@ -556,6 +556,11 @@
     s.coins = clamp(Math.round(s.coins + n), 0, MAX_COINS);
     if (n > 0) s.stats.earned += Math.round(n);
   }
+  /** Koin hadiah: tidak dihitung sebagai pendapatan hotel, tetapi tetap dicatat asalnya. */
+  function addGift(s, n) {
+    s.coins = clamp(s.coins + n, 0, MAX_COINS);
+    s.gifted += n;
+  }
 
   // ---------------------------------------------------------------- State
 
@@ -579,6 +584,11 @@
       v: VERSION,
       t: 0,
       lastSeen: now || 0,
+      sure: 0, // waktu terakhir yang dipastikan server; 0 = belum pernah
+      paid: 0, // detik ditinggal yang sudah dihitung sejak itu
+      debt: 0, // detik yang terlanjur dibayar karena jam HP dimajukan, dipotong dari kepergian berikutnya
+      sureStamp: 0, // banyak stempel waktu itu
+      gifted: 0, // koin hadiah yang tidak dihitung sebagai pendapatan
       coins: START_COINS,
       hearts: 0,
       place: 'kota', // hotel yang sedang dikunjungi: 'kota' atau id cabang
@@ -2496,14 +2506,14 @@
     const year = d.getFullYear() + 1;
     return { year, phase: day === 31 ? 'malam' : 'tunggu', left: Math.max(0, new Date(year, 0, 1).getTime() - now) };
   }
-  const newYearGift = (s, now) => { const x = newYear(now); return Boolean(x && !s.guide && x.phase !== 'tunggu' && s.newYear !== x.year); }; // bukan <, supaya jam HP yang pernah salah tidak mengunci hadiah
+  const newYearGift = (s, now) => { const x = newYear(now); return Boolean(x && !s.guide && x.phase !== 'tunggu' && s.newYear < x.year); };
   /** Hadiahnya sekali tiap tahun: koin sebanyak tahunnya, hati, dan baju. */
   function takeNewYear(s, now) {
     const x = newYear(now);
     if (!x || x.phase === 'tunggu') return fail('Hadiahnya dibuka 31 Desember');
     if (!newYearGift(s, now)) return fail('Hadiah tahun ini sudah diambil');
     s.newYear = x.year;
-    s.coins = clamp(s.coins + x.year, 0, MAX_COINS);
+    addGift(s, x.year);
     s.hearts += NEW_YEAR.hearts;
     const wear = s.giftWear[NEW_YEAR.wear] ? null : NEW_YEAR.wear;
     s.giftWear[NEW_YEAR.wear] = 1;
@@ -2521,7 +2531,7 @@
     const hearts = int(letter.hati, 0, LETTER.hearts, 0);
     const wear = PET_LOOK.baju.list.slice(1).some((x) => x[0] === letter.baju) ? letter.baju : null;
     s.letters = [letter.id, ...s.letters].slice(0, LETTER.keep);
-    s.coins = clamp(s.coins + coins, 0, MAX_COINS);
+    addGift(s, coins);
     s.hearts += hearts;
     if (wear) s.giftWear[wear] = 1;
     return { ok: true, coins, hearts, wear };
@@ -2591,8 +2601,8 @@
   // ---------------------------------------------------------------- Stempel harian
 
   const stampOpen = (s) => !s.guide && grown(s) >= STAMP.floor;
-  /** today = nomor hari menurut tanggal di perangkat. Dibandingkan dengan "beda", jadi jam yang pernah salah tidak mengunci stempel. */
-  const stampReady = (s, today) => stampOpen(s) && today !== s.stamp.day;
+  /** today = nomor hari menurut tanggal di perangkat. Jam yang pernah maju dibetulkan confirmTime() begitu ada internet. */
+  const stampReady = (s, today) => stampOpen(s) && today > s.stamp.day;
   /** Kartu yang sedang diisi: berapa kotak yang sudah dicap, dan baju di ujungnya kalau ada. */
   function stampCard(s, today) {
     const size = STAMP.coins.length;
@@ -2945,13 +2955,104 @@
 
   function applyOffline(s, now) {
     const away = Math.max(0, (now - s.lastSeen) / 1000 || 0);
-    const seconds = Math.min(away, OFFLINE_CAP);
+    const credit = Math.min(away, GUARD.cap);
+    const paid = Math.max(0, credit - s.debt);
+    s.debt = Math.max(0, s.debt - credit);
+    s.paid += credit; // termasuk yang dipotong utang, supaya utang tidak bisa dilunasi dengan memajukan jam lagi
+    const seconds = Math.min(paid, OFFLINE_CAP);
     const coins = Math.floor(seconds * offlineRate(s));
-    s.lastSeen = now;
+    s.lastSeen = Math.max(s.lastSeen, now); // jam yang dimundurkan tidak membuat waktu yang sama dibayar lagi
     const before = jarTotal(s);
-    fillJars(s, Math.min(away, GUARD.cap)); // yang tanpa penjaga tetap berhenti di batas celengannya
+    fillJars(s, paid); // yang tanpa penjaga tetap berhenti di batas celengannya
     addCoins(s, coins);
     return { away, seconds, coins, jar: jarTotal(s) - before, capped: away > OFFLINE_CAP };
+  }
+
+  /**
+   * Dipanggil saat waktu yang sebenarnya diketahui dari server. Waktu yang terlanjur dibayar karena jam HP
+   * dimajukan menjadi utang, jadi memajukan jam tidak menguntungkan dan jam yang tidak sengaja salah tidak mengunci apa pun.
+   */
+  const SURE = { slack: 600, debt: 30 * 86400, stamps: 30 };
+  function confirmTime(s, now, today) {
+    let over = 0;
+    if (s.sure) {
+      const passed = Math.max(0, (now - s.sure) / 1000);
+      over = Math.max(0, s.paid - passed);
+      if (over > SURE.slack) { s.debt = Math.min(SURE.debt, s.debt + over); over = 0; }
+      const extra = s.stamp.n - s.sureStamp - Math.floor(passed / 86400) - 2;
+      if (s.stamp.day > today) s.stamp.day = today + clamp(extra, 0, SURE.stamps);
+    } else if (s.stamp.day > today) s.stamp.day = today;
+    s.newYear = Math.min(s.newYear, new Date(now).getFullYear() + 1);
+    s.sure = now;
+    s.paid = over; // selisih kecil dibawa terus, supaya tidak bisa dicicil
+    s.sureStamp = s.stamp.n;
+    s.lastSeen = Math.min(s.lastSeen, now);
+  }
+
+  // ---------------------------------------------------------------- Segel simpanan
+
+  // Segel membuat simpanan yang diubah dari luar game ketahuan. Kuncinya ikut di kode game, jadi ini penghalang, bukan jaminan.
+  const SEAL_KEY = 'mm|bantal-hangat|9f3c61';
+  const SEAL_END = /,"segel":"([0-9a-z]{28})"\}$/;
+  function digest(text) {
+    const h = [0x9e3779b9, 0x243f6a88, 0xb7e15162, 0x71374491];
+    const p = [0x85ebca6b, 0xc2b2ae35, 0x27d4eb2f, 0x165667b1];
+    const all = SEAL_KEY + text.length + '|' + text + '|' + SEAL_KEY;
+    for (let i = 0; i < all.length; i++) {
+      const c = all.charCodeAt(i);
+      for (let k = 0; k < 4; k++) { h[k] = Math.imul(h[k] ^ c, p[k]); h[k] ^= h[k] >>> 13; }
+    }
+    for (let k = 0; k < 8; k++) { const a = k % 4; h[a] = Math.imul(h[a] ^ h[(a + 3) % 4] ^ (h[a] >>> 16), p[a]); h[a] ^= h[a] >>> 15; }
+    return h.map((x) => (x >>> 0).toString(36).padStart(7, '0')).join('');
+  }
+  /** Menambahkan segel di ujung teks JSON. Isinya tetap JSON biasa. */
+  const seal = (text) => text.slice(0, -1) + ',"segel":"' + digest(text) + '"}';
+  /** 'sah', 'rusak' (isinya diubah), atau 'tanpa' (dari versi sebelum ada segel). */
+  function sealState(text) {
+    if (typeof text !== 'string') return 'tanpa';
+    const m = SEAL_END.exec(text);
+    if (!m) return /"segel"\s*:/.test(text) ? 'rusak' : 'tanpa';
+    return digest(text.slice(0, m.index) + '}') === m[1] ? 'sah' : 'rusak';
+  }
+  const toText = (s, now) => seal(JSON.stringify(toSave(s, now)));
+
+  /** Paling banyak koin dan hati yang mungkin dimiliki sebuah simpanan, menurut catatannya sendiri. Hati dibuat longgar. */
+  function wealthLimit(data) {
+    const d = obj(data);
+    const stats = obj(d.stats);
+    const letters = Array.isArray(d.letters) ? Math.min(d.letters.length, LETTER.keep) : 0;
+    const known = START_COINS + int(stats.earned, 0, MAX_COINS, 0);
+    // Simpanan lama belum mencatat koin hadiah: dihitung dari surat dan hadiah tahun yang pernah diambil.
+    const gifted = d.gifted === undefined ? clamp(int(d.coins, 0, MAX_COINS, 0) - known, 0, letters * LETTER.coins + int(d.newYear, 0, 9999, 0)) : int(d.gifted, 0, MAX_COINS, 0);
+    return {
+      gifted,
+      coins: Math.min(MAX_COINS, known + gifted),
+      hearts: 1500 + int(stats.served, 0, MAX_COINS, 0) * 8 + Math.floor(num(d.t, 0, 1e12, 0) / 10) + int(obj(d.stamp).n, 0, 1e6, 0) * 100 + letters * LETTER.hearts,
+    };
+  }
+  /** Memotong koin dan hati yang tidak mungkin didapat dari bermain. */
+  function trimWealth(s) {
+    const most = wealthLimit(s);
+    const cut = s.coins > most.coins || s.hearts > most.hearts;
+    s.coins = Math.min(s.coins, most.coins);
+    s.hearts = Math.min(s.hearts, most.hearts);
+    return cut;
+  }
+
+  /**
+   * Memilih simpanan yang dipakai saat game dibuka. spare = salinan bersegel terakhir di perangkat yang sama.
+   * Hasil: { state, changed }; changed = simpanannya diubah dari luar game.
+   */
+  function openSave(text, spare, now) {
+    const kind = sealState(text);
+    if (kind === 'sah') return { state: restore(text, now), changed: false };
+    const good = sealState(spare) === 'sah' ? restore(spare, now) : null;
+    if (good) return { state: good, changed: Boolean(text) };
+    const s = restore(text, now);
+    if (!s) return { state: null, changed: false };
+    trimWealth(s);
+    if (kind === 'rusak') s.coins = Math.min(s.coins, START_COINS);
+    return { state: s, changed: kind === 'rusak' };
   }
 
   // ---------------------------------------------------------------- Simpan dan muat
@@ -2964,7 +3065,7 @@
     BRANCH_IDS.forEach((id) => { copy[BRANCHES[id].save] = hotels[id] || null; });
     HOTEL_KEYS.forEach((k) => { copy[k] = hotels.kota[k]; });
     copy.jars = Object.fromEntries(PLACE_IDS.filter((id) => s.others[id]).map((id) => [id, s.others[id].jar]));
-    copy.lastSeen = now;
+    copy.lastSeen = Math.max(s.lastSeen, now);
     return copy;
   }
 
@@ -3029,7 +3130,12 @@
 
     const s = newState(now);
     s.t = num(data.t, 0, 1e12, 0);
-    s.lastSeen = num(data.lastSeen, 0, now, now);
+    s.lastSeen = num(data.lastSeen, 0, 1e15, now);
+    if (s.lastSeen > now + 366 * 864e5) s.lastSeen = now;
+    s.sure = num(data.sure, 0, 1e15, 0);
+    s.paid = num(data.paid, 0, 1e12, 0);
+    s.debt = num(data.debt, 0, SURE.debt, 0);
+    s.gifted = wealthLimit(data).gifted;
     s.coins = int(data.coins, 0, MAX_COINS, START_COINS);
     s.hearts = int(data.hearts, 0, MAX_COINS, 0);
     s.floors = int(data.floors, 1, MAX_FLOORS, 1);
@@ -3107,7 +3213,8 @@
     const star = obj(data.star);
     s.star = { day: int(star.day, 0, shiftDay(s), 0), wish: typeof star.wish === 'string' && Object.hasOwn(WISHES, star.wish) ? star.wish : null };
     const stamp = obj(data.stamp);
-    s.stamp = { day: int(stamp.day, 0, 1e9, 0), n: int(stamp.n, 0, 1e6, 0) };
+    s.stamp = { day: stamp.day < 1e6 ? int(stamp.day, 0, 1e6, 0) : 0, n: int(stamp.n, 0, 1e6, 0) };
+    s.sureStamp = int(data.sureStamp, 0, s.stamp.n, s.stamp.n);
     s.rainbow = Math.min(shiftDay(s), int(data.rainbow, 0, 1e12, 0));
     s.nextNap = num(data.nextNap, 0, NAP.every[1], NAP.first);
     const pal = obj(data.neighbor);
@@ -3308,19 +3415,30 @@
 
   // ---------------------------------------------------------------- Kode pindahan
 
-  const CODE_MARK = 'MEONG1.';
+  const CODE_MARK = 'MEONG2.';
+  const OLD_CODE = { mark: 'MEONG1.', until: Date.UTC(2027, 1, 1) }; // kode tanpa segel masih diterima sampai tanggal ini
 
   /** Simpanan sebagai satu baris teks yang bisa disalin ke perangkat lain. */
-  const toCode = (s, now) => CODE_MARK + btoa(JSON.stringify(toSave(s, now)));
+  const toCode = (s, now) => CODE_MARK + btoa(toText(s, now));
 
   /** Kebalikan toCode. Kode apa pun yang tidak utuh menghasilkan null, tidak pernah melempar error. */
   function fromCode(code, now) {
     const text = String(code || '').replace(/\s+/g, '');
-    if (!text.startsWith(CODE_MARK)) return null;
-    try { return restore(atob(text.slice(CODE_MARK.length)), now); } catch (e) { return null; }
+    const old = text.startsWith(OLD_CODE.mark) && now < OLD_CODE.until;
+    if (!old && !text.startsWith(CODE_MARK)) return null;
+    try {
+      const inside = atob(text.slice(CODE_MARK.length));
+      if (sealState(inside) !== (old ? 'tanpa' : 'sah')) return null;
+      const s = restore(inside, now);
+      if (s) trimWealth(s);
+      return s;
+    } catch (e) { return null; }
   }
 
-  return {
+  /** Isi engine tidak bisa diganti dari luar, misalnya lewat konsol browser. */
+  const lock = (x) => { if (x && typeof x === 'object' && !Object.isFrozen(x)) { Object.freeze(x); Object.values(x).forEach(lock); } return x; };
+
+  return lock({
     BRANCHES, BRANCH_IDS, PLACE_IDS, ALL_CATS, WAVE, atBranch, hotelAt, owns, nextBranch, grown, floorList, facilityName, branchNeeds, branchOpen, branchReady, visit, emptyJar, jarLimit, jarTotal, findCount, pickWave,
     PET, PET_LOOK, PET_PARTS, HOTEL_LETTERS, KID, TRICKS, cleanName, renameHotel, petOpen, petLook, petType, adoptPet, petReady, patPet, petFloor, playKid,
     PAL, ANTICS, palOpen, anticNow, STAR, WISHES, RASI, starReady, makeWish, wishReady, grantWish, STAMP, stampOpen, stampReady, stampCard, stampDaily, ALBUMS, albumPrize, albumsReady, takeAlbum, LETTER, letterTaken, takeLetter, NEW_YEAR, newYear, newYearGift, takeNewYear, voteOf, vote, FISH, fishReady, takeFish, greetVisitor, COMICS, COMIC, comicOpen, newComics, photoParts, readComic, DOLLS, peekHotel, NEWS, BDAY, blowCake, startBirthday, WALL, hangPhoto, starPhoto, dropPhoto, DREAM, DREAMS, peekDream, dreamCount, RAINBOW, weatherId, rainbowReady, catchRainbow, LEVEL, TITLES, xpOf, xpFor, levelFor, levelInfo, clothes, clothesOpen, wearable,
@@ -3344,5 +3462,6 @@
     roomUpgradeCost, floorCost, facilityCost, staffCost, staffWage, totalWage,
     currentMission, claimMission, eventAllowed, startEvent, findRunaway, calmRiot,
     offlineRate, applyOffline, toSave, restore,
-  };
+    confirmTime, seal, sealState, toText, wealthLimit, trimWealth, openSave,
+  });
 });

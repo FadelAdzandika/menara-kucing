@@ -298,9 +298,9 @@
   const sisaWaktu = (ms) => { const s = Math.ceil(ms / 1e3); return [[Math.floor(s / 86400), 'hari'], [dua(Math.floor(s / 3600) % 24), 'jam'], [dua(Math.floor(s / 60) % 60), 'menit'], [dua(s % 60), 'detik']].slice(s >= 86400 ? 0 : 1); };
   /** Papan acara di bawah misi, hanya selama acaranya berlangsung. */
   function acaraHTML() {
-    const x = state.guide ? null : E.newYear(Date.now());
+    const x = state.guide ? null : E.newYear(waktu());
     if (!x) return '';
-    const gift = E.newYearGift(state, Date.now());
+    const gift = E.newYearGift(state, waktu());
     const [day, ...jam] = x.left >= 864e5 ? sisaWaktu(x.left) : [null, ...sisaWaktu(x.left)];
     const side = gift ? '<b class="ambil">Ada hadiah!</b>' : x.phase === 'baru' ? '<b>Kembang api</b>' : `<b class="jam">${day ? `<span>${day[0]} hari</span> ` : ''}<span>${jam.map((y) => y[0]).join(Lang.on ? ':' : '.')}</span></b>`;
     return `<button class="acara${gift ? ' hadiah' : ''}" data-key="acara" data-act="sheet" data-id="tahunbaru">${art('ikon', 'topipesta')}<span>${x.phase === 'baru' ? `Selamat Tahun Baru ${x.year}!` : `Menuju ${x.year}`}</span>${side}${icon('kanan')}</button>`;
@@ -544,7 +544,9 @@
   }
 
   /** Tanggal di perangkat sebagai nomor hari, berganti tepat tengah malam setempat. */
-  const today = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+  /** Waktu nyata untuk hadiah harian dan penghasilan selama ditinggal: menurut server kalau sudah diketahui. */
+  const waktu = () => Akun.waktu();
+  const today = () => { const d = new Date(waktu()); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
   const stampNow = () => E.stampReady(state, today());
   const branchNew = () => E.BRANCH_IDS.some((id) => E.branchReady(state, id));
   const TABS = [['bangun', 'Bangun'], ['staf', 'Staf'], ['album', 'Album'], ['misi', 'Misi'], ['lain', 'Menu']];
@@ -1050,9 +1052,9 @@
     /** Hotel Kota milik teman, hanya untuk dilihat. */
     /** Malam Tahun Baru: hitung mundur dan kembang api. Tap langitnya untuk meluncurkan. */
     tahunbaru() {
-      const x = E.newYear(Date.now());
+      const x = E.newYear(waktu());
       if (!x) return ['Tahun Baru', '<p>Pestanya sudah selesai. Sampai jumpa tahun depan!</p>'];
-      const gift = E.newYearGift(state, Date.now());
+      const gift = E.newYearGift(state, waktu());
       const last = x.phase === 'malam' && x.left <= 10e3;
       const count = x.phase === 'baru' ? `<div class="th-hitung baru"><b>${x.year}</b><span>Selamat Tahun Baru!</span></div>`
         : last ? `<div class="th-hitung akhir"><b data-key="${Math.ceil(x.left / 1e3)}">${Math.ceil(x.left / 1e3)}</b></div>`
@@ -1300,6 +1302,9 @@
       const tombol = (act, arg, label) => `<button class="btn${sheet.sibuk ? ' off' : ''}" data-act="${act}" data-id="${arg}">${sheet.sibuk ? 'Sebentar...' : label}</button>`;
       const balik = { act: 'sheet', id: 'menu', label: 'Kembali ke Pengaturan' };
       if (isi && id === 'hapus') return ['Hapus akun?', `<p>Hotel yang tersimpan di akun <b class="own">${isi.nama}</b> akan dihapus dan tidak bisa dikembalikan. Hotel di perangkat ini tetap ada.</p>${sandiRow('Password', 'current-password')}${pesan}<div class="actions"><button class="btn plain" data-act="akun">Tidak jadi</button>${tombol('akunHapus', '', 'Hapus akun')}</div>`, { act: 'akun', id: '', label: 'Kembali ke Akun' }];
+      if (isi && isi.blokir) return ['Akun diblokir', `<div class="akun-siapa">${catSVG(state.pet ? E.petType(state.pet.look) : 'oren', { mood: 'sad', still: true })}<div><b class="own">${isi.nama}</b><span>${sebabBlokir(isi.blokir)}</span></div></div>
+          <p>Kamu tetap bisa main di perangkat ini. Selama diblokir, hotelmu tidak tersimpan ke akun, dan teman, ikan titipan, serta saran tidak bisa dipakai.</p>${pesan}
+          <div class="actions"><button class="btn plain" data-act="akunKeluar">Keluar dari akun</button><button class="btn" data-act="close">Mengerti</button></div>`, balik];
       if (isi) {
         return ['Akun', `<div class="akun-siapa">${catSVG(state.pet ? E.petType(state.pet.look) : 'oren', { mood: 'happy', still: true })}<div><b class="own">${isi.nama}</b><span>${Akun.pilihan() ? 'Menunggu kamu memilih hotel' : isi.at ? `Terakhir tersimpan ${sejak(isi.at)}` : 'Belum tersimpan'}</span></div></div>
           <p>Hotelmu tersimpan otomatis ke akun ini. Di perangkat lain, masuk dengan nickname dan password yang sama.</p>${pesan}
@@ -1331,7 +1336,7 @@
       return ['Pindahkan progres', `<h3>1. Salin dari sini</h3><p>Kode ini berisi seluruh hotelmu.</p>
         <textarea class="code" id="code-out" readonly rows="3" aria-label="Kode hotelmu">${moveCode}</textarea><div class="actions"><button class="btn" data-act="copyCode">Salin kode</button></div>
         <h3>2. Tempel di perangkat baru</h3><p>Buka game di sana, masuk ke menu ini, lalu tempel kodenya.</p>
-        <textarea class="code" id="code-in" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="MEONG1..." aria-label="Tempel kode hotel"></textarea><div class="actions"><button class="btn plain" data-act="checkCode">Periksa kode</button></div>`, { act: 'sheet', id: 'menu', label: 'Kembali ke Pengaturan' }];
+        <textarea class="code" id="code-in" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="MEONG2..." aria-label="Tempel kode hotel"></textarea><div class="actions"><button class="btn plain" data-act="checkCode">Periksa kode</button></div>`, { act: 'sheet', id: 'menu', label: 'Kembali ke Pengaturan' }];
     },
 
     timpa() {
@@ -2430,7 +2435,7 @@
     if (!wasOpen) sheetOpener = document.activeElement;
     sheet = { kind, id };
     Catat.buka(kind);
-    if (kind === 'pindah') moveCode = E.toCode(state, Date.now());
+    if (kind === 'pindah') moveCode = E.toCode(state, waktu());
     if (kind === 'surat') { // surat tanpa hadiah cukup dibuka
       sheet.fresh = newLetters().map((x) => x.id);
       newLetters().filter((x) => !hasGift(x) && !x.pilihan).forEach((x) => E.takeLetter(state, x));
@@ -3622,7 +3627,7 @@
     thBuka() { play('tap'); hideParty(); openSheet('tahunbaru'); },
     thLuncur() { luncurkan(); },
     thHadiah(id, el) {
-      const result = E.takeNewYear(state, Date.now());
+      const result = E.takeNewYear(state, waktu());
       if (!attempt(result, el)) return;
       play('buy');
       toast(result.wear ? `Baju ${E.clothes(result.wear)[1]} ada di Kucingku` : 'Hadiahnya sudah masuk ke hotelmu');
@@ -3793,7 +3798,7 @@
     akunKeluar() {
       const lepas = () => { play('tap'); Akun.keluar(); Notif.segar(notifIsi(), true); closeSheet(); toast('Sudah keluar. Hotelnya tetap ada di perangkat ini.'); };
       const isi = Akun.siapa();
-      if (!isi || !isi.kotor || sheet.paksa || Akun.pilihan()) { lepas(); return; }
+      if (!isi || !isi.kotor || isi.blokir || sheet.paksa || Akun.pilihan()) { lepas(); return; }
       akunTunggu(() => Akun.simpan(simpananTeks()), lepas, () => { sheet.paksa = true; }); // gagal menyimpan: tekan sekali lagi untuk tetap keluar
     },
     akunHapus() {
@@ -3807,7 +3812,9 @@
     },
     copyCode() { salinKotak($('code-out'), 'Kode disalin', 'Kodenya sudah dipilih. Salin sendiri, ya.'); },
     checkCode() {
-      const found = E.fromCode($('code-in').value, Date.now());
+      const kode = $('code-in').value;
+      const found = E.fromCode(kode, waktu());
+      if (!found && /^\s*MEONG1\./.test(kode)) { toast('Kode ini dari versi lama. Buat kode baru di HP lamamu.'); return; }
       if (!found) { toast('Kodenya belum lengkap. Salin ulang semuanya.'); return; }
       incoming = found;
       openSheet('timpa');
@@ -3930,15 +3937,19 @@
   let kodePulih = ''; // hanya di memori, tampil sekali
   let awanTerakhir = -1e9; // terakhir menyimpan ke akun, menurut clock()
   let awanJeda = 0; // jangan mencoba lagi sebelum ini
+  let blokirTampil = false; // pemberitahuan blokir cukup sekali tiap game dibuka
   let urusan = ''; // 'muat' atau 'pilih': menunggu layarnya kosong
-  const simpananTeks = () => JSON.stringify(E.toSave(state, Date.now()));
+  const simpananTeks = () => E.toText(state, waktu());
   const AKUN_PESAN = {
     nama: 'Nickname 3 sampai 16 huruf atau angka, tanpa spasi.', sandi: 'Password paling sedikit 6 huruf atau angka.', dipakai: 'Nickname itu sudah dipakai. Coba yang lain.',
     salah: 'Nickname atau password salah.', kode: 'Nickname atau kode pemulihan salah.', batas: 'Terlalu banyak percobaan. Coba lagi nanti.', internet: 'Tidak ada internet. Coba lagi nanti.',
-    sesi: 'Kamu sudah keluar dari akun ini. Masuk lagi, ya.', sibuk: 'Sedang menyimpan. Coba lagi sebentar.',
+    sesi: 'Kamu sudah keluar dari akun ini. Masuk lagi, ya.', blokir: 'Akun ini sedang diblokir.', sibuk: 'Sedang menyimpan. Coba lagi sebentar.',
     sendiri: 'Itu nicknamemu sendiri.', takada: 'Nickname itu tidak ditemukan.', penuhteman: `Temanmu sudah penuh. Paling banyak 20.`, bukanteman: 'Kalian belum berteman.',
     selesai: 'Pollingnya sudah berakhir.', saranPendek: 'Tulis dulu saranmu, ya.', saranBatas: 'Hari ini sudah 3 saran. Besok kirim lagi, ya.',
   };
+  /** Alasan blokir dari panel admin (BLOKIR di api/akun.js). */
+  const SEBAB = { curang: 'Koin atau hatinya didapat dengan cara curang.', nama: 'Nicknamenya tidak pantas.', ganggu: 'Mengganggu pemain lain.', lain: 'Melanggar aturan bermain.' };
+  const sebabBlokir = (x) => SEBAB[x] || SEBAB.lain;
   const pesanAkun = (gagal) => AKUN_PESAN[gagal] || 'Server akun sedang bermasalah. Coba lagi nanti.';
   function akunPesan(gagal) {
     if (!sheet || !/^(akun|saran|teman|kunjung)/.test(sheet.kind)) { toast(pesanAkun(gagal)); return; }
@@ -3965,7 +3976,7 @@
   function setelahMasuk() {
     if (baruMulai()) muatAkun(); else openSheet('akunPilih');
   }
-  const hotelAkun = () => { const p = Akun.pilihan(); return p && E.restore(p.data, Date.now()); };
+  const hotelAkun = () => { const p = Akun.pilihan(); const s = p && E.restore(p.data, waktu()); if (s) E.trimWealth(s); return s; };
   function muatAkun() {
     const next = hotelAkun();
     if (!next) { toast(pesanAkun('server')); return; }
@@ -3981,11 +3992,12 @@
     if (r.gagal === 'bentrok') urusan = 'pilih';
     else if (r.muat) urusan = 'muat';
     else if (r.gagal === 'sesi') toast(pesanAkun('sesi'));
+    else if (r.gagal === 'blokir') { awanJeda = clock() + 300e3; if (!blokirTampil) { blokirTampil = true; urusan = 'blokir'; } }
     else if (r.gagal && r.gagal !== 'sibuk') awanJeda = clock() + (r.gagal === 'internet' ? 60e3 : 300e3);
   }
   function lihatAkun() {
     if (asleep) return;
-    if (Akun.siapa()) Akun.cek().then((r) => { hasilAkun(r); kabariSurat(); });
+    if (Akun.siapa()) Akun.cek().then((r) => { hasilAkun(r); cocokkanJam(); kabariSurat(); });
     tengokSurat();
   }
 
@@ -3994,7 +4006,11 @@
   function tengokSurat() {
     if (!Akun.ada || clock() - suratTerakhir < SURAT.jeda) return;
     suratTerakhir = clock();
-    Akun.tengok().then(kabariSurat);
+    Akun.tengok().then(() => { cocokkanJam(); kabariSurat(); });
+  }
+  /** Begitu jam server diketahui, penghasilan dan stempel dari jam HP yang dimajukan diperhitungkan. */
+  function cocokkanJam() {
+    if (Akun.jamPasti() && state && !asleep) E.confirmTime(state, waktu(), today());
   }
   /** Kartu "Ada surat!" muncul sekali per surat; sesudah itu suratnya menunggu di Menu. */
   function kabariSurat() {
@@ -4047,7 +4063,9 @@
     if (!Akun.siapa()) { urusan = ''; return; }
     if (urusan && !party && !sheet && !Play.active()) {
       const muat = urusan === 'muat' && !Akun.siapa().kotor;
+      const tutup = urusan === 'blokir';
       urusan = '';
+      if (tutup) { if (Akun.siapa().blokir) openSheet('akun'); return; }
       if (Akun.pilihan()) { if (muat) muatAkun(); else openSheet('akunPilih'); }
       return;
     }
@@ -4056,6 +4074,8 @@
   }
 
 
+  const CADANGAN = 'menara-meong-cadangan'; // salinan bersegel, dipakai kalau simpanan utamanya diubah dari luar
+  let cadanganSaat = -Infinity;
   let saveOk = true;
   let moveCode = ''; // dibekukan saat lembar dibuka supaya tidak berubah ketika disalin
   let incoming = null; // hotel dari kode yang menunggu persetujuan
@@ -4071,10 +4091,11 @@
   function save() {
     if (asleep) return;
     if (takenOver()) { fallAsleep(); return; }
-    const now = Date.now();
+    const now = waktu();
     lastSave = clock();
-    state.lastSeen = now;
-    const text = JSON.stringify(E.toSave(state, now));
+    state.lastSeen = Math.max(state.lastSeen, now);
+    const text = E.toText(state, now);
+    if (clock() - cadanganSaat > 60e3) { cadanganSaat = clock(); try { localStorage.setItem(CADANGAN, text); } catch (e) { /* simpanan utamanya tetap ada */ } }
     try { localStorage.setItem(SAVE_KEY, text); written = text; saveOk = true; } catch (e) { saveOk = false; /* tetap bisa main, Pengaturan memberi tahu */ }
   }
 
@@ -4102,9 +4123,8 @@
   }
 
   function comeBack() {
-    const now = Date.now();
-    const report = E.applyOffline(state, now);
-    lastFrame = now;
+    const report = E.applyOffline(state, waktu());
+    lastFrame = Date.now();
     save();
     if (report.away >= 60 && report.coins > 0) {
       if (party) { // laporan dulu, perayaan menyusul; kartu panduan dan pelajaran dihitung ulang dari state
@@ -4133,7 +4153,7 @@
   /** at = [x, y] di dalam langitnya, dari 0 sampai 1; kosong berarti tempatnya acak. */
   function luncurkan(at) {
     const wadah = $('sheet').querySelector('.th-api');
-    const x = E.newYear(Date.now());
+    const x = E.newYear(waktu());
     if (!wadah || !x) return;
     if (!panggung || panggung.wadah !== wadah) panggung = TahunBaru.panggung(wadah, () => calmMotion.matches);
     const [a, b] = at || [0.16 + Math.random() * 0.68, 0.36 + Math.random() * 0.18];
@@ -4146,7 +4166,7 @@
   const SAPA = 'menara-meong-tahun';
   /** Dipanggil tiap putaran, juga saat permainan dijeda, supaya hitung mundurnya tidak berhenti. */
   function urusTahun() {
-    const x = E.newYear(Date.now());
+    const x = E.newYear(waktu());
     const fase = x ? x.phase : '';
     const detik = x ? Math.ceil(x.left / 1e3) : 0;
     if (detik === detikTahun && fase === faseTahun) return;
@@ -4204,7 +4224,7 @@
     const dt = (now - lastFrame) / 1000;
     urusAkun(Math.min(5, Math.max(0, dt)));
     // Tab yang sempat tidur diperlakukan sebagai offline, bukan dikejar dengan simulasi.
-    if (dt > 5) { comeBack(); return; }
+    if (dt > 5) { comeBack(); suratTerakhir = -Infinity; tengokSurat(); return; }
     lastFrame = now;
     if (dt <= 0) return;
     // Saat dijeda waktu dibuang, tidak dikejar. Simpanan tetap diperbarui supaya jeda tidak dihitung offline.
@@ -4246,7 +4266,12 @@
     const hot = data && data.v ? E.restore(data, Date.now()) : null;
     const saved = readSave();
     written = saved;
-    state = hot || E.restore(saved, Date.now()) || freshState();
+    let spare = null;
+    try { spare = localStorage.getItem(CADANGAN); } catch (e) { /* tidak ada */ }
+    const opened = hot ? { state: hot } : E.openSave(saved, spare, Date.now());
+    state = opened.state || freshState();
+    const kabarUbah = () => { if (party || sheet) setTimeout(kabarUbah, 1000); else toast('Simpanan ini diubah dari luar game, jadi hotelmu kembali ke simpanan sebelumnya.', 'kabar'); };
+    if (opened.changed) setTimeout(kabarUbah, 1500);
     patch($('menu'), icon('menu'));
     patch($('help'), icon('buku'));
     dress($('stage'));

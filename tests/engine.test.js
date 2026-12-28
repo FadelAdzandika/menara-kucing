@@ -1482,6 +1482,7 @@ test('misi baru dan bab buku mengantar ke tempatnya', () => {
 test('kode pindahan: bolak-balik utuh, kode rusak ditolak tanpa error', () => {
   const s = hotel(3);
   s.guide = null;
+  Object.assign(s.stats, { earned: s.coins, served: 1000 });
   const back = E.fromCode('  ' + E.toCode(s, NOW).replace(/(.{40})/g, '$1\n') + ' ', NOW);
   assert.equal(back.floors, 3);
   assert.equal(back.coins, s.coins);
@@ -2739,7 +2740,9 @@ test('stempel: sekali sehari, tidak hangus walau bolong, dan jam yang salah tida
   assert.equal(E.stampCard(h, 100).filled, 1);
   assert.ok(E.stampDaily(h, 160).ok, 'dua bulan bolong tetap lanjut');
   assert.equal(E.stampCard(h, 160).filled, 2);
-  assert.ok(E.stampReady(h, 101), 'tanggal yang mundur tidak mengunci');
+  assert.equal(E.stampReady(h, 101), false, 'tanggal yang dimundurkan tidak memberi stempel lagi');
+  E.confirmTime(h, 101 * 864e5, 101);
+  assert.ok(!E.stampReady(h, 101) && E.stampReady(h, 102), 'sesudah jamnya dipastikan server, besok bisa lagi');
   h.guide = 'terima';
   assert.equal(E.stampReady(h, 200), false, 'tidak memotong panduan');
 });

@@ -11,7 +11,7 @@
   const fmt = (n) => Number(n).toLocaleString('id-ID');
   const PESAN = {
     salah: 'Nickname atau password salah, atau akun ini bukan admin.', batas: 'Terlalu sering mencoba. Tunggu 15 menit.', izin: 'Waktunya habis. Masuk lagi, ya.',
-    takada: 'Pemain itu tidak ditemukan.', nama: 'Nickname pemainnya belum benar.', judul: 'Judulnya belum diisi.', pilihan: 'Isi 2 sampai 4 pilihan yang berbeda.', penuh: 'Sudah ada 20 surat untuk semua. Tarik salah satu dulu.',
+    admin: 'Akun admin tidak bisa diblokir.', takada: 'Pemain itu tidak ditemukan.', nama: 'Nickname pemainnya belum benar.', judul: 'Judulnya belum diisi.', pilihan: 'Isi 2 sampai 4 pilihan yang berbeda.', penuh: 'Sudah ada 20 surat untuk semua. Tarik salah satu dulu.',
     internet: 'Tidak ada internet. Coba lagi.', server: 'Server sedang bermasalah. Coba lagi sebentar.',
   };
   const IKON = {
@@ -132,7 +132,11 @@
       h('label.isian', null, h('span', null, 'Nickname'), siapa), h('label.isian', null, h('span', null, 'Password'), h('div.sandi', null, sandi, lihat)), pesan, tombol));
   }
 
-  const barisOrang = (x) => h('button.orang', { onclick: () => rincian(x) }, h('b', null, x.nama), h('span.lv', null, `Level ${x.level}`), h('span.isi', null, `${x.lantai} lantai, ${fmt(x.koin)} koin`), h('span.waktu', null, sejak(x.at)));
+  // Alasan yang dibaca pemain: SEBAB di js/ui.js. Kuncinya sama dengan BLOKIR di api/akun.js.
+  const SEBAB = { curang: 'Curang', nama: 'Nickname tidak pantas', ganggu: 'Mengganggu pemain', lain: 'Lainnya' };
+  let segarkan = null; // memuat ulang daftar pemain yang sedang tampil
+  const curiga = (x) => [x.janggal && 'Koin atau hatinya lebih banyak dari yang mungkin didapat', x.tolak && `${fmt(x.tolak)} simpanan yang diubah dari luar game ditolak`].filter(Boolean).join('. ');
+  const barisOrang = (x) => h('button.orang', { onclick: () => rincian(x) }, h('b', null, x.nama, x.blokir ? h('strong.cek.tutup', null, 'Diblokir') : curiga(x) ? h('strong.cek', null, 'Perlu dicek') : null), h('span.lv', null, `Level ${x.level}`), h('span.isi', null, `${x.lantai} lantai, ${fmt(x.koin)} koin`), h('span.waktu', null, sejak(x.at)));
 
   function rincian(x) {
     const pesan = h('p.pesan', { role: 'alert' });
@@ -148,8 +152,20 @@
       });
       kotak.replaceChildren(h('h2', null, 'Bantu lupa password?'), h('p', null, 'Pastikan yang meminta memang ', h('b', null, x.nama), '. Siapa pun yang memegang kodenya bisa membuka akun ini.'), pesan, h('div.tombol.jajar', null, h('button.btn.sepi', { onclick: () => rincian(x) }, 'Kembali'), ya));
     };
-    kotak.replaceChildren(h('h2', null, x.nama), h('dl.rinci', null, butir('Level', x.level), butir('Lantai Hotel Kota', x.lantai), butir('Koin', fmt(x.koin)), butir('Hati', fmt(x.hati)), butir('Terakhir tersimpan', sejak(x.at)), butir('Bergabung', sejak(x.sejak)), butir('Versi game', x.versi || 'Belum tercatat')),
-      h('div.tombol', null, h('button.btn', { onclick: () => { kotak.close(); untuk = x.nama; buka('kirim'); } }, 'Kirim surat'), h('button.btn.sepi', { onclick: tanya }, 'Bantu lupa password'), tutup));
+    const berubah = (r) => { rincian(r.pemain); if (kini === 'pemain' && segarkan) segarkan(); else buka(kini); };
+    const tanyaBlokir = () => {
+      let sebab = curiga(x) ? 'curang' : '';
+      const ya = h('button.btn.merah', { disabled: !sebab }, 'Blokir');
+      ya.onclick = kerja(ya, pesan, async () => berubah(await minta('adminBlokir', { nama: x.nama, sebab })));
+      kotak.replaceChildren(h('h2', null, `Blokir ${x.nama}?`), h('p', null, 'Akunnya tidak bisa menyimpan hotel, berteman, atau dipakai masuk. Datanya tidak dihapus dan blokirnya bisa dibuka kapan saja.'),
+        h('fieldset.isian', null, h('legend', null, 'Alasan yang dibaca pemain'), h('div.pilih.sebab', null, Object.entries(SEBAB).map(([id, teks]) => h('label', null, h('input', { type: 'radio', name: 'sebab', checked: id === sebab, onchange: () => { sebab = id; ya.disabled = false; } }), h('span', null, teks))))),
+        pesan, h('div.tombol.jajar', null, h('button.btn.sepi', { onclick: () => rincian(x) }, 'Kembali'), ya));
+    };
+    const buka2 = h('button.btn', null, 'Buka blokir');
+    buka2.onclick = kerja(buka2, pesan, async () => berubah(await minta('adminBlokir', { nama: x.nama })));
+    kotak.replaceChildren(h('h2', null, x.nama), h('dl.rinci', null, butir('Level', x.level), butir('Lantai Hotel Kota', x.lantai), butir('Koin', fmt(x.koin)), butir('Hati', fmt(x.hati)), butir('Terakhir tersimpan', sejak(x.at)), butir('Bergabung', sejak(x.sejak)), butir('Versi game', x.versi || 'Belum tercatat')), ...[x.blokir && h('p.cek-isi', null, h('b', null, `Diblokir ${sejak(x.blokir.at)}. `), `Alasan: ${SEBAB[x.blokir.sebab]}.`), curiga(x) && h('p.cek-isi', null, h('b', null, 'Perlu dicek. '), curiga(x) + '.'), pesan].filter(Boolean),
+      x.blokir ? h('div.tombol', null, buka2, tutup)
+        : h('div.tombol', null, h('button.btn', { onclick: () => { kotak.close(); untuk = x.nama; buka('kirim'); } }, 'Kirim surat'), h('button.btn.sepi', { onclick: tanya }, 'Bantu lupa password'), h(`div.jajar${x.admin ? '.satu' : ''}`, null, !x.admin && h('button.btn.sepi.awas', { onclick: tanyaBlokir }, 'Blokir akun'), tutup)));
     if (!kotak.open) kotak.showModal();
   }
 
@@ -286,22 +302,27 @@
       const lagi = h('button.btn.sepi.penuh', { hidden: true }, 'Tampilkan lagi');
       let urutan = 0;
       let ada = 0;
+      let blokir = false;
+      const namaSaring = h('span', null, 'Diblokir');
+      const saring = h('div.pilih.dua', { role: 'radiogroup', 'aria-label': 'Tampilkan', style: 'margin-bottom:12px' }, [[false, h('span', null, 'Semua')], [true, namaSaring]].map(([nilai, el]) => h('label', null, h('input', { type: 'radio', name: 'saring', checked: nilai === blokir, onchange: () => { blokir = nilai; ambil(true).catch(salah); } }), el)));
       const ambil = async (awal) => {
         const giliran = ++urutan;
-        const r = await minta('adminDaftar', { cari: cari.value, dari: awal ? 0 : ada });
+        const r = await minta('adminDaftar', { blokir, cari: cari.value, dari: awal ? 0 : ada });
         if (giliran !== urutan) return; // sudah mengetik yang lain
         if (awal) { daftar.replaceChildren(); ada = 0; }
         daftar.append(...r.pemain.map(barisOrang));
         ada = r.dari + 25;
         daftar.hidden = !r.banyak;
         lagi.hidden = ada >= r.banyak;
-        kabar.textContent = r.banyak ? `${fmt(r.banyak)} pemain, yang terakhir main di atas` : 'Tidak ada yang cocok.';
+        namaSaring.textContent = `Diblokir (${fmt(r.diblokir)})`;
+        kabar.textContent = r.banyak ? `${fmt(r.banyak)} pemain, yang terakhir ${blokir ? 'diblokir' : 'main'} di atas` : blokir && !cari.value ? 'Tidak ada yang diblokir.' : 'Tidak ada yang cocok.';
       };
       const salah = (e) => { kabar.textContent = teksGagal(e); };
       let jam = 0;
       cari.oninput = () => { clearTimeout(jam); jam = setTimeout(() => ambil(true).catch(salah), 300); };
       lagi.onclick = kerja(lagi, kabar, () => ambil(false));
-      tampil(h('h2', null, 'Pemain'), cari, kabar, daftar, lagi);
+      segarkan = () => ambil(true).catch(salah);
+      tampil(h('h2', null, 'Pemain'), saring, cari, kabar, daftar, lagi);
       daftar.hidden = true;
       ambil(true).catch(salah);
     },

@@ -123,6 +123,12 @@ details.angka-tabel summary { min-height: 44px; display: flex; align-items: cent
 .orang b { font-size: 16px; overflow-wrap: anywhere; }
 .orang .waktu { font-size: 13px; color: var(--lembut); text-align: right; }
 .orang .isi { font-size: 14px; color: var(--lembut); }
+.cek { display: inline-block; margin-left: 8px; vertical-align: 1px; font-weight: 800; padding: 1px 9px; border-radius: 99px; background: #fbe0d8; color: #9c3420; font-size: 13px; white-space: nowrap; }
+.cek-isi { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; background: #fbe0d8; color: #7d2a1a; font-size: 14px; }
+.cek.tutup { background: var(--sirup-tua); color: #fff; }
+.pilih.sebab { display: grid; grid-template-columns: 1fr 1fr; }
+.pilih.sebab span { height: 100%; padding: 6px 8px; text-align: center; font-size: 14px; line-height: 1.25; }
+.btn.awas { color: #9c2438; }
 .orang .lv { justify-self: end; font-size: 13px; font-weight: 800; background: var(--pucat); color: var(--tosca); border-radius: 99px; padding: 2px 10px; }
 @media (hover: hover) { button.orang:hover { background: #fff7de; } }
 
@@ -207,7 +213,9 @@ dialog h2 { overflow-wrap: anywhere; }
 .rinci dd { margin: 0; font-weight: 800; }
 .kode { display: block; margin: 14px 0; padding: 14px; border-radius: 12px; background: var(--pucat); font: 800 21px/1.2 var(--isi); letter-spacing: 1px; text-align: center; user-select: all; }
 .tombol { display: grid; gap: 10px; margin-top: 16px; }
-.tombol.jajar { grid-template-columns: 1fr 1fr; }
+.tombol.jajar, .tombol .jajar { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+.tombol .jajar.satu { grid-template-columns: 1fr; }
+.pesan:empty { min-height: 0; margin: 0; }
 </style>
 </head>
 <body>
