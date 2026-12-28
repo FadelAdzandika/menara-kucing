@@ -42,7 +42,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) catat.kirim(); });
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const HALAMAN = ['album', 'misi', 'kucingku', 'bab', 'studio', 'dinding', 'teman', 'kunjung', 'surat', 'cabang', 'pamer', 'hias', 'level', 'rekor'];
+  const HALAMAN = ['album', 'misi', 'kucingku', 'bab', 'studio', 'dinding', 'teman', 'kunjung', 'surat', 'cabang', 'pamer', 'hias', 'level', 'rekor', 'tahunbaru'];
   const JEDA = 5 * 60e3; // paling cepat antar kiriman, supaya server tidak sering ditanya
   function buat({ ada, lama = false, asal = '', versi = () => '', baca, tulis, kirim, perangkat = async () => '', jam = Date.now }) {
     const hariIni = () => Math.floor((jam() + 7 * 36e5) / 864e5); // WIB, sama dengan server

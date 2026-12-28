@@ -2676,9 +2676,51 @@ test('baju: terbuka menurut level, dan yang belum terbuka dilepas', () => {
   E.adoptPet(s, 'Oyen', { baju: 'mahkota' });
   assert.equal(s.pet.look.baju, 'polos');
   assert.equal(E.petType(s.pet.look), 'milik-bulat-oranye-polos-merah');
-  const levels = E.PET_LOOK.baju.list.slice(1).filter((x) => !x[4] && !x[5]).map((x) => x[3]);
+  const levels = E.PET_LOOK.baju.list.slice(1).filter((x) => !x[4] && !x[5] && !x[6]).map((x) => x[3]);
   assert.deepEqual(levels, levels.slice().sort((a, b) => a - b));
   assert.ok(levels.every((n) => n > 1 && n <= E.LEVEL.max));
+});
+
+// ---------------------------------------------------------------- Malam Tahun Baru
+
+test('Tahun Baru: hitung mundur 28 Desember sampai 1 Januari, berulang tiap tahun', () => {
+  const at = (...a) => E.newYear(new Date(...a).getTime());
+  assert.equal(at(2026, 11, 27, 23, 59), null);
+  assert.deepEqual(at(2026, 11, 28, 0, 0), { year: 2027, phase: 'tunggu', left: 4 * 864e5 });
+  assert.equal(at(2026, 11, 30, 23, 59).phase, 'tunggu');
+  assert.deepEqual(at(2026, 11, 31, 23, 59, 50), { year: 2027, phase: 'malam', left: 10e3 });
+  assert.deepEqual(at(2027, 0, 1), { year: 2027, phase: 'baru', left: 0 });
+  assert.equal(at(2027, 0, 2), null);
+  assert.equal(at(2027, 11, 31, 12).year, 2028);
+});
+
+test('hadiah Tahun Baru: sekali tiap tahun, bajunya hanya dari acara, dan ikut tersimpan', () => {
+  const malam = new Date(2026, 11, 31, 20).getTime();
+  const s = hotel(3);
+  assert.equal(E.clothesOpen(s, 'kembang'), false);
+  E.adoptPet(s, 'Oyen', { baju: 'kembang' });
+  assert.equal(s.pet.look.baju, 'polos');
+  assert.equal(E.takeNewYear(s, new Date(2026, 11, 30).getTime()).ok, false, 'belum waktunya');
+  const { coins, hearts } = s;
+  const got = E.takeNewYear(s, malam);
+  assert.ok(got.ok && got.wear === 'kembang');
+  assert.deepEqual([s.coins - coins, s.hearts - hearts], [2027, 27]);
+  assert.ok(E.clothesOpen(s, 'kembang'));
+  const back = E.restore(JSON.stringify(E.toSave(s, malam)), malam);
+  assert.equal(E.newYearGift(back, new Date(2027, 0, 1, 9).getTime()), false, '1 Januari tidak dobel');
+  assert.equal(E.takeNewYear(back, malam).ok, false);
+  assert.ok(E.clothesOpen(back, 'kembang'));
+  const depan = E.takeNewYear(back, new Date(2027, 11, 31).getTime());
+  assert.ok(depan.ok && depan.wear === null && depan.coins === 2028);
+});
+
+test('bentuk kembang api tidak keluar dari bingkainya', () => {
+  const T = require('../js/tahunbaru.js');
+  T.LENGKAP.forEach((id) => {
+    const titik = T.BENTUK[id].flat();
+    assert.ok(titik.length > 20 && titik.length < 70, id);
+    assert.ok(titik.every(([x, y]) => Math.abs(x) <= 1.1 && Math.abs(y) <= 1.1), id);
+  });
 });
 
 // ---------------------------------------------------------------- Stempel harian dan riwayat versi

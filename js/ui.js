@@ -149,7 +149,7 @@
     antic: Art.antic, fallstar: () => Art.fallstar(), comet: () => Art.comet(), rasi: Art.rasi, wish: Art.wish,
     dream: (id) => Art.dream(id), dreambubble: () => Art.dreamBubble(), rainbow: () => Art.rainbowBit(), stamp: Art.stamp, stamper: Art.stamper, badge: (tier) => Art.levelBadge(Number(tier)),
     latar: (id) => StudioArt.latar(id), pasangan: (pose, a, b) => StudioArt.pasangan(Number(pose), a, b), pajang: (id) => BonekaKamar.pajang(id), peluk: (type, id) => BonekaKamar.peluk(type, id), sandar: (type, id) => BonekaKamar.sandar(type, id),
-    kue: () => UltahArt.kue(true), pesta: (type) => UltahArt.pestaKartu(type), papan: () => DindingArt.papan(), fotokosong: () => DindingArt.kosong(),
+    kue: () => UltahArt.kue(true), pesta: (type) => UltahArt.pestaKartu(type), malam: () => TahunBaru.LANGIT, penonton: () => TahunBaru.PENONTON, topipesta: () => TahunBaru.IKON, letusan: () => TahunBaru.LETUSAN, kosong: () => '', papan: () => DindingArt.papan(), fotokosong: () => DindingArt.kosong(),
     // Foto di dinding: tanpa tulisan untuk yang kecil, lengkap untuk yang besar. Nama dikirim ter-encode karena pemisahnya garis miring.
     foto: (latar, pose, a, b) => fotoPolos(latar, pose, a, b), bingkai: (latar, pose, a, b) => DindingArt.bingkaiLobi(fotoPolos(latar, pose, a, b)),
     polaroid: (latar, pose, a, b, na, nb, hari) => StudioArt.polaroid(latar, Number(pose), { name: decodeURIComponent(na), type: a }, b ? { name: decodeURIComponent(nb), type: b } : null, decodeURIComponent(hari)),
@@ -294,13 +294,24 @@
 
   const isSpot = (kind) => Boolean(spot && spot.kind === kind);
 
+  const dua = (n) => String(n).padStart(2, '0');
+  const sisaWaktu = (ms) => { const s = Math.ceil(ms / 1e3); return [[Math.floor(s / 86400), 'hari'], [dua(Math.floor(s / 3600) % 24), 'jam'], [dua(Math.floor(s / 60) % 60), 'menit'], [dua(s % 60), 'detik']].slice(s >= 86400 ? 0 : 1); };
+  /** Papan acara di bawah misi, hanya selama acaranya berlangsung. */
+  function acaraHTML() {
+    const x = state.guide ? null : E.newYear(Date.now());
+    if (!x) return '';
+    const gift = E.newYearGift(state, Date.now());
+    const [day, ...jam] = x.left >= 864e5 ? sisaWaktu(x.left) : [null, ...sisaWaktu(x.left)];
+    const side = gift ? '<b class="ambil">Ada hadiah!</b>' : x.phase === 'baru' ? '<b>Kembang api</b>' : `<b class="jam">${day ? `<span>${day[0]} hari</span> ` : ''}<span>${jam.map((y) => y[0]).join(Lang.on ? ':' : '.')}</span></b>`;
+    return `<button class="acara${gift ? ' hadiah' : ''}" data-key="acara" data-act="sheet" data-id="tahunbaru">${art('ikon', 'topipesta')}<span>${x.phase === 'baru' ? `Selamat Tahun Baru ${x.year}!` : `Menuju ${x.year}`}</span>${side}${icon('kanan')}</button>`;
+  }
   function renderMission() {
     const m = E.currentMission(state);
     const side = m.done
       ? `<span class="side take">Ambil ${icon('coin')} <span class="num">${fmt(m.reward)}</span></span>`
       : `<span class="side"><span class="num">${fmt(m.progress)}/${m.goal}</span><br>hadiah ${fmt(m.reward)}</span><span class="go">${icon('kanan')}<span class="sr">Tunjukkan tempatnya</span></span>`;
     patch($('mission'), `<button class="mission${m.done ? ' done' : ''}${isSpot('misi') ? ' top' : ''}" data-act="${m.done ? 'claim' : 'goMission'}">
-      <span class="txt"><span class="sr">Misi: </span>${m.done ? '<b>Misi beres!</b><br>' : ''}${m.text}</span>${side}<i class="fill" style="width:${percent(m.progress / m.goal)}"></i></button>`);
+      <span class="txt"><span class="sr">Misi: </span>${m.done ? '<b>Misi beres!</b><br>' : ''}${m.text}</span>${side}<i class="fill" style="width:${percent(m.progress / m.goal)}"></i></button>${acaraHTML()}`);
   }
 
   function catPose(cat) {
@@ -772,8 +783,9 @@
       return cardHTML('stamp', wear ? catSVG(E.petType({ ...petNow(), baju: wear }), { mood: 'happy' }) : art('capper', 'stamper'), got && got.full ? 'Kartu penuh!' : 'Stempel harian', `<div class="caps">${slots}</div>${text}`, buttons);
     },
     tab: () => cardHTML('tab', catSVG('oren', { pose: 'sleep' }), 'Hotelmu terbuka di tab lain', '<p>Supaya progresmu tidak tertimpa, hotel di tab ini istirahat dulu.</p>', '<button class="btn" data-act="playHere">Main di sini</button>'),
-    update: ({ kabar }) => cardHTML('update', catSVG('oren', { mood: 'happy' }), 'Ada versi baru!',
-      (kabar ? `<p class="ver">Versi ${plain(kabar.versi)}: ${plain(kabar.nama)}</p>${freshList(kabar.isi)}` : '') + '<p>Hotel dan kucingmu tetap aman.</p>', '<button class="btn" data-act="updateGame">Perbarui sekarang</button><button class="btn plain" data-act="closeParty">Nanti saja</button>'),
+    tahunbaru: ({ year }) => cardHTML('tahunbaru', `${art('letus', 'letusan')}${wearPic('kembang')}`, 'Selamat Tahun Baru!',
+      `<p class="ver">${year}</p><p>Terima kasih sudah merawat kucing-kucing di sini. Semoga tahun ini penuh ikan!</p>`,
+      '<button class="btn" data-act="thBuka">Lihat kembang api</button><button class="btn plain" data-act="closeParty">Nanti saja</button>'),
     branch: ({ place }) => cardHTML('cabang' + place, art('view', 'branch', place), PLACES[place].hello,
       '<p>Cara mainnya sama, tamunya baru. Hotelmu yang lain aman, dan koinnya menunggu di celengan.</p>', '<button class="btn" data-act="closeParty">Buka hotel</button>'),
     find: ({ id, count, place }) => cardHTML('harta' + id, art('loot', 'find', id), E.BRANCHES[place].finds.find((x) => x.id === id).name,
@@ -1036,6 +1048,20 @@
     },
 
     /** Hotel Kota milik teman, hanya untuk dilihat. */
+    /** Malam Tahun Baru: hitung mundur dan kembang api. Tap langitnya untuk meluncurkan. */
+    tahunbaru() {
+      const x = E.newYear(Date.now());
+      if (!x) return ['Tahun Baru', '<p>Pestanya sudah selesai. Sampai jumpa tahun depan!</p>'];
+      const gift = E.newYearGift(state, Date.now());
+      const last = x.phase === 'malam' && x.left <= 10e3;
+      const count = x.phase === 'baru' ? `<div class="th-hitung baru"><b>${x.year}</b><span>Selamat Tahun Baru!</span></div>`
+        : last ? `<div class="th-hitung akhir"><b data-key="${Math.ceil(x.left / 1e3)}">${Math.ceil(x.left / 1e3)}</b></div>`
+          : `<div class="th-hitung"><span>Menuju ${x.year}</span><div class="th-kotak" role="timer">${sisaWaktu(x.left).map(([n, name]) => `<i><b>${n}</b><small>${name}</small></i>`).join('')}</div></div>`;
+      const foot = gift ? `<p>${icon('coin')} ${fmt(x.year)}, ${icon('heart')} ${E.NEW_YEAR.hearts}, dan baju <b>${E.clothes(E.NEW_YEAR.wear)[1]}</b> untuk kucingmu.</p><div class="actions"><button class="btn" data-act="thHadiah">Ambil hadiah</button></div>`
+        : x.phase === 'tunggu' ? `<div class="th-janji">${wearPic(E.NEW_YEAR.wear, { still: true })}<p><b>31 Desember ada hadiah!</b><span>Baju ${E.clothes(E.NEW_YEAR.wear)[1]}, koin, dan hati. Kembang apinya juga berubah jadi kucing, ikan, dan hati.</span></p></div>` : '';
+      return ['Tahun Baru', `<div class="th" data-key="th"><div class="th-adegan">${art('th-malam', 'malam')}${art('th-penonton', 'penonton')}<span class="th-aku">${petSVG({ look: { ...petNow(), ...(E.clothesOpen(state, E.NEW_YEAR.wear) ? { baju: E.NEW_YEAR.wear } : {}) } }, { mood: 'happy' })}</span></div>${art('th-api', 'kosong')}${count}<button class="th-tap" data-act="thLuncur">Tap langit untuk kembang api</button></div><div class="th-kaki">${foot}</div>`];
+    },
+
     kunjung(nama) {
       const back = { act: 'teman', id: '', label: 'Kembali ke Teman' };
       const h = sheet.hotel;
@@ -1099,11 +1125,11 @@
       const mine = pal ? state.pal : state.pet;
       const hint = pal ? (mine ? `Teman ${state.pet.name}` : `Elusan harian jadi +${E.PET.hearts + E.PAL.hearts} hati`) : mine ? `Sudah dielus ${fmt(mine.pats)} hari` : `Dielus sekali sehari, +${E.PET.hearts} hati`;
       const part = sheet.slot || E.PET_PARTS[0];
-      const options = E.PET_LOOK[part].list.map(([id, name, color, at, card, album]) => {
+      const options = E.PET_LOOK[part].list.map(([id, name, color, at, card, album, event]) => {
         const lock = part === 'baju' && !E.clothesOpen(state, id);
         const on = draft.look[part] === id;
         const pic = color ? `<i class="swatch" style="background:${color}"></i>` : catSVG(E.petType({ ...draft.look, [part]: id }), { still: true });
-        return `<button class="tile${on ? ' on' : ''}${lock ? ' locked' : ''}" data-key="${part}${id}" data-act="petLook" data-id="${id}" aria-pressed="${on}"${lock ? ' aria-disabled="true"' : ''}>${pic}<b>${lock ? `${icon('kunci')} ${album ? 'Album' : card ? `Kartu ${card}` : `Lv ${at}`}` : name}</b></button>`;
+        return `<button class="tile${on ? ' on' : ''}${lock ? ' locked' : ''}" data-key="${part}${id}" data-act="petLook" data-id="${id}" aria-pressed="${on}"${lock ? ' aria-disabled="true"' : ''}>${pic}<b>${lock ? `${icon('kunci')} ${event ? event : album ? 'Album' : card ? `Kartu ${card}` : `Lv ${at}`}` : name}</b></button>`;
       });
       return ['Kucingku', `${state.pet ? segment('petWho', [['pet', state.pet.name], ['pal', state.pal ? state.pal.name : E.palOpen(state) ? 'Tambah teman' : `Teman, Level ${E.PAL.level}`]], pal ? 'pal' : 'pet') : ''}<div class="pet-head"><div class="pet-pic">${catSVG(E.petType(draft.look), { mood: 'happy' })}</div><div class="pet-name"><label for="pet-name">Namanya</label><div class="field"><input id="pet-name" type="text" maxlength="${E.PET.letters}" value="${draft.name}" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="btn plain" data-act="petName" aria-label="Acak nama">Acak</button></div><small>${hint}</small></div></div>`
         + segment('petPart', E.PET_PARTS.map((id) => [id, E.PET_LOOK[id].name]), part)
@@ -2891,6 +2917,7 @@
   const TUNES = { // [frekuensi, mulai, lama]
     cilik: [[880, 0, 0.06], [1175, 0.08, 0.08], [1397, 0.18, 0.1]], meong: [[698, 0, 0.1], [1047, 0.08, 0.16], [784, 0.24, 0.2]],
     klik: [[1200, 0, 0.03], [700, 0.05, 0.05]], tok: [[220, 0, 0.07], [330, 0, 0.04], [220, 0.22, 0.07], [330, 0.22, 0.04]], byur: [[300, 0, 0.12], [420, 0.08, 0.14], [260, 0.18, 0.28]],
+    kembang: [[420, 0, 0.12], [640, 0.1, 0.16], [120, 0.5, 0.2], [1320, 0.54, 0.1], [1760, 0.62, 0.14]], kembang2: [[380, 0, 0.12], [580, 0.1, 0.16], [100, 0.5, 0.24], [1175, 0.55, 0.1], [1568, 0.64, 0.16]],
     bruk: [[110, 0, 0.22], [160, 0.03, 0.12], [90, 0.12, 0.3]], blup: [[330, 0, 0.07], [520, 0.09, 0.1]],
     kring: [[1568, 0, 0.5], [2093, 0.01, 0.6], [1568, 0.16, 0.5], [2093, 0.17, 0.7]],
     tap: [[520, 0, 0.05]], care: [[660, 0, 0.07], [880, 0.07, 0.09]], coin: [[988, 0, 0.06], [1319, 0.06, 0.14]],
@@ -3258,7 +3285,7 @@
     petPart(id) { play('tap'); keepName(); sheet.slot = id; focusSegment('petPart'); },
     petLook(id, el) {
       const slot = sheet.slot || E.PET_PARTS[0];
-      if (slot === 'baju' && !E.clothesOpen(state, id)) { attempt({ ok: false, reason: `Baju ${E.clothes(id)[1]} ${E.clothes(id)[5] ? `hadiah album ${ALBUM[E.clothes(id)[5]].title}` : E.clothes(id)[4] ? `dari kartu stempel ke-${E.clothes(id)[4]}` : `terbuka di Level ${E.clothes(id)[3]}`}` }, el); return; }
+      if (slot === 'baju' && !E.clothesOpen(state, id)) { attempt({ ok: false, reason: `Baju ${E.clothes(id)[1]} ${E.clothes(id)[6] ? `hadiah acara ${E.clothes(id)[6]}` : E.clothes(id)[5] ? `hadiah album ${ALBUM[E.clothes(id)[5]].title}` : E.clothes(id)[4] ? `dari kartu stempel ke-${E.clothes(id)[4]}` : `terbuka di Level ${E.clothes(id)[3]}`}` }, el); return; }
       play('tap'); keepName(); petDraft().look[slot] = id; render(); pop($('sheet').querySelector('.pet-pic'));
     },
     petName() { play('tap'); petDraft().name = other(PET_NAMES, $('pet-name').value); $('pet-name').value = petDraft().name; },
@@ -3593,6 +3620,16 @@
     },
     teman() { play('tap'); openSheet('teman'); },
     kunjung(id) { play('tap'); openSheet('kunjung', id); },
+    thBuka() { play('tap'); hideParty(); openSheet('tahunbaru'); },
+    thLuncur() { luncurkan(); },
+    thHadiah(id, el) {
+      const result = E.takeNewYear(state, Date.now());
+      if (!attempt(result, el)) return;
+      play('buy');
+      toast(result.wear ? `Baju ${E.clothes(result.wear)[1]} ada di Kucingku` : 'Hadiahnya sudah masuk ke hotelmu');
+      save();
+      rentetan(5);
+    },
     temanAjak() {
       const el = $('teman-nama');
       const nama = el.value.trim();
@@ -4092,18 +4129,63 @@
     $('fx').append(el);
     setTimeout(() => el.remove(), 1900);
   }
-  let offered = false;
-  /** Versi baru sudah terpasang di belakang layar; tinggal dibuka ulang. Ditawarkan sekali, sisanya ada di Pengaturan. */
-  function offerUpdate() {
-    if (offered || !window.Offline || !window.Offline.fresh || state.guide || Play.active()) return;
-    offered = true;
-    // Simpanan offline sudah berisi versi baru, jadi catatannya bisa dibaca sebelum halaman dibuka ulang.
-    fetch('js/kabar.js').then((r) => r.text()).then((text) => JSON.parse(text.slice(text.indexOf('= [') + 2, text.lastIndexOf(']') + 1))[0])
-      .then((kabar) => (kabar && Array.isArray(kabar.isi) ? { ...kabar, ...(Lang.on ? kabar.en : null) } : null)).catch(() => null)
-      // Nomornya sama = perubahan di belakang layar; cukup terpasang sendiri saat game dibuka lagi.
-      .then((kabar) => { if (!kabar || kabar.versi !== Kabar[0].versi) parties.unshift({ kind: 'update', at: 0, kabar }); });
+  // Malam Tahun Baru: layarnya SHEETS.tahunbaru, kembang apinya js/tahunbaru.js.
+  let panggung = null;
+  /** at = [x, y] di dalam langitnya, dari 0 sampai 1; kosong berarti tempatnya acak. */
+  function luncurkan(at) {
+    const wadah = $('sheet').querySelector('.th-api');
+    const x = E.newYear(Date.now());
+    if (!wadah || !x) return;
+    if (!panggung || panggung.wadah !== wadah) panggung = TahunBaru.panggung(wadah, () => calmMotion.matches);
+    const [a, b] = at || [0.16 + Math.random() * 0.68, 0.36 + Math.random() * 0.18];
+    if (panggung.luncur(a, Math.min(b, 0.62), x.phase !== 'tunggu')) play(Math.random() < 0.5 ? 'kembang' : 'kembang2');
+  }
+  const rentetan = (n) => { for (let i = 0; i < n; i++) setTimeout(() => { if (sheet && sheet.kind === 'tahunbaru') luncurkan(); }, 250 + i * 420); };
+  let detikTahun = -1;
+  let faseTahun = '';
+  let tahunSapa = 0; // tahun yang ucapannya sudah tampil selama game terbuka
+  const SAPA = 'menara-meong-tahun';
+  /** Dipanggil tiap putaran, juga saat permainan dijeda, supaya hitung mundurnya tidak berhenti. */
+  function urusTahun() {
+    const x = E.newYear(Date.now());
+    const fase = x ? x.phase : '';
+    const detik = x ? Math.ceil(x.left / 1e3) : 0;
+    if (detik === detikTahun && fase === faseTahun) return;
+    const tepat = faseTahun === 'malam' && fase === 'baru';
+    detikTahun = detik;
+    faseTahun = fase;
+    if ($('app').dataset.acara !== fase) {
+      $('app').dataset.acara = fase;
+      $('kembang').innerHTML = fase === 'malam' || fase === 'baru' ? TahunBaru.LETUSAN.repeat(2) : '';
+    }
+    if (state.guide || !x) return;
+    renderMission();
+    const buka = sheet && sheet.kind === 'tahunbaru';
+    // Sepuluh detik terakhir ditonton bersama kalau pemain sedang tidak mengerjakan apa pun.
+    if (fase === 'malam' && detik <= 10 && !sheet && !party && !Play.active() && selected === null) { openSheet('tahunbaru'); return; }
+    if (buka) { renderSheet(); if (fase === 'malam' && detik <= 10) play('tok'); }
+    if (fase !== 'baru' || tahunSapa === x.year) return;
+    tahunSapa = x.year;
+    let sudah = 0;
+    try { sudah = Number(localStorage.getItem(SAPA)); localStorage.setItem(SAPA, x.year); } catch (e) { /* paling-paling disapa lagi */ }
+    if (buka && tepat) { play('build'); rentetan(14); } else if (sudah !== x.year) celebrate({ kind: 'tahunbaru', year: x.year });
   }
 
+  // Versi baru memasang dirinya sendiri: halaman dimuat ulang begitu pemain sedang tidak berbuat apa-apa, atau saat kembali ke game.
+  const SEGAR = { key: 'menara-meong-segar', diam: 12e3, jeda: 5 * 60e3 };
+  let sentuhan = -Infinity; // belum disentuh sejak dibuka atau sejak kembali
+  function perbaruiSendiri() {
+    if (!window.Offline || !window.Offline.fresh || !saveOk || asleep || state.guide || party || parties.length || sheet || tip || selected !== null || Play.active()) return false;
+    if (clock() - sentuhan < SEGAR.diam) return false;
+    try { // jeda, supaya pembaruan yang gagal tidak memuat ulang terus-menerus
+      if (Date.now() - Number(sessionStorage.getItem(SEGAR.key)) < SEGAR.jeda) return false;
+      sessionStorage.setItem(SEGAR.key, Date.now());
+    } catch (e) { return false; }
+    save();
+    if (asleep) return false; // tab lain sudah menulis simpanan yang lebih baru
+    location.reload();
+    return true;
+  }
   /** Layar muat memudar setelah hotelnya siap, paling cepat sesudah sempat terbaca. */
   function hideLoading() {
     const cover = $('loading');
@@ -4116,6 +4198,7 @@
     if (document.hidden) return;
     if (asleep) { showAsleep(); return; }
     playMusic();
+    urusTahun();
     const now = Date.now();
     const dt = (now - lastFrame) / 1000;
     urusAkun(Math.min(5, Math.max(0, dt)));
@@ -4146,7 +4229,7 @@
     const star = E.starReady(state);
     if (star && !hadStar) { toast('Ada bintang jatuh di depan hotel!', 'kabar'); streak(); }
     hadStar = star;
-    offerUpdate();
+    if (perbaruiSendiri()) return;
     nextParty();
     if (clock() - lastSave > 5000) save();
   }
@@ -4183,9 +4266,21 @@
     if (notif !== null) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* alamatnya dibiarkan */ } bukaDariNotif(notif); }
     if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && typeof e.data.notif === 'string') bukaDariNotif(e.data.notif); });
     bacaUndangan();
+    // Kembang api meletus tepat di tempat yang ditekan.
+    $('sheet').addEventListener('pointerdown', (e) => {
+      const langit = e.target.closest('.th');
+      if (!langit || e.target.closest('.th-tap')) return;
+      const r = langit.getBoundingClientRect();
+      wakeAudio();
+      luncurkan([(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]);
+    });
+    ['pointerdown', 'keydown'].forEach((kind) => document.addEventListener(kind, () => { sentuhan = clock(); }, true));
     $('sheet').addEventListener('input', onInput);
     document.addEventListener('keydown', onKey);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); Notif.segar(notifIsi()); if (Akun.siapa() && (Akun.siapa().kotor || clock() - awanTerakhir > 60e3)) kirimAkun(); sleepAudio(); } else if (asleep || takenOver()) { asleep = true; location.reload(); } else { if (audio) wakeAudio(); comeBack(); lihatAkun(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); Notif.segar(notifIsi()); if (Akun.siapa() && (Akun.siapa().kotor || clock() - awanTerakhir > 60e3)) kirimAkun(); sleepAudio(); } else if (asleep || takenOver()) { asleep = true; location.reload(); } else {
+      sentuhan = -Infinity;
+      if (perbaruiSendiri()) return;
+      if (audio) wakeAudio(); comeBack(); lihatAkun(); } });
     window.addEventListener('storage', (event) => { if (event.key === SAVE_KEY && !document.hidden && !asleep && takenOver()) fallAsleep(); });
     window.addEventListener('pagehide', save);
     window.addEventListener('resize', () => { pointerKey = ''; }); // sasaran yang terdorong keluar layar digulir lagi

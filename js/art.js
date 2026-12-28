@@ -607,10 +607,18 @@
     'polos loreng bercak sepatu topeng','merah kuning hijau pita syal'
   ].map(s=>s.split(' '));
   // Aksesori ikut gerak kepala. Bagian belakang tetap di bawah badan dan ekor.
-  const outfits='pita topi kacamata jashujan koki bajak sweter sayap helm jas jubah mahkota piyama lebah dino hiu fotografer turis penyihir bebek detektif awan'.split(' ');
+  const outfits='pita topi kacamata jashujan koki bajak sweter sayap helm jas jubah mahkota piyama lebah dino hiu fotografer turis penyihir bebek detektif awan kembang'.split(' ');
   function dressHead(id,head){
     const red='#fa4777', navy='#393552';
     switch(id){
+      case 'kembang':return head+path('M39 29L60 7L75 30Q60 35 39 29Z','#303e84')+
+        flat('M44 27L59 12L52 28Z','#5669be')+
+        flat('M58 13L60 17L65 18L61 21L62 26L58 23L53 25L54 21L51 18L56 17Z',gold)+
+        plain(dot(48,25,1.6,milk)+dot(67,25,1.5,milk))+
+        path('M38 27Q56 31 75 27Q81 29 76 34Q57 39 38 34Q33 31 38 27Z',gold)+
+        line('M44 31h6',milk,2)+
+        line('M60 8Q68 1 73 9M60 8Q54 1 49 7',ink,5)+line('M60 8Q68 1 73 9M60 8Q54 1 49 7',coral,2.6)+
+        dot(60,8,5.5,gold)+plain(dot(59,6,1.8,milk));
       case 'pita':return head+move(path('M53 18Q19-10 23 16Q20 43 53 27Q87 46 84 20Q86-6 53 18Z',red)+
         line('M37 18l12 4m10 0 11-4','#ac2355',4)+dot(54,22,9,gold)+plain(dot(51,19,3,milk)),'translate(0 4) rotate(8 54 22)');
       case 'topi':return head+path('M25 29Q27 2 56 3Q85 2 88 29Z','#ffdc78')+
@@ -707,6 +715,15 @@
     return '';
   }
   function dressBody(id,sleep,torso){
+    if(id==='kembang'){
+      const bow=path('M0-2Q-17-14-14 0Q-17 13 0 2Q17 13 14 0Q17-14 0-2Z',gold)+
+        line('M-9 0h18','#e18724',2.5)+dot(0,0,4.4,'#ffdf73');
+      return path(torso,'#303e84')+
+        path(sleep?'M79 67L98 69L94 99Z':'M37 76L57 108L77 76Z',milk)+
+        line(sleep?'M79 73L92 101L102 79':'M34 83L57 111L80 83','#7289e6',3)+
+        plain(sleep?star(105,86,.94)+star(84,77,.7):star(36,98,1)+star(78,98,1)+dot(31,105,1.4,milk)+dot(83,105,1.4,milk))+
+        (sleep?cast(bow,92,82,.78,-18):cast(bow,57,91));
+    }
     if(id==='fotografer'){
       const camera=box(-16,-10,32,20,4,'#41415c')+flat('M-14-8H14V-3H-14Z',milk)+
         dot(1,0,8,'#85eaff')+plain(dot(1,0,4.8,'#355081')+dot(-1,-2,2,'white')+dot(-11,-5,2,coral));

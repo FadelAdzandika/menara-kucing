@@ -1268,7 +1268,73 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 .tiles.rooms { grid-template-columns: repeat(2, minmax(0,1fr)); }
 .tiles.rooms .mini { width: 100%; max-width: 150px; aspect-ratio: 6 / 5; }
 
+/* Malam Tahun Baru */
+.acara { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; margin-top: 6px; padding: 3px 6px 3px 8px; border: 2px solid var(--tinta); border-radius: 12px; background: #303e84; color: #fff6df; font-size: 13.5px; font-weight: 700; text-align: left; }
+.acara > span { min-width: 0; }
+.acara .ikon { flex: none; width: 30px; height: 30px; }
+.acara .ikon svg { display: block; width: 100%; height: 100%; }
+.acara > b { margin-left: auto; padding: 3px 9px; border-radius: 99px; background: #1f2a61; color: #ffda56; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.acara > b.ambil { background: #ffca47; color: var(--tinta); }
+.acara > .ico { flex: none; width: 18px; height: 18px; }
+#kembang { position: absolute; inset: 0 0 auto; height: 260px; pointer-events: none; display: none; }
+:is([data-acara="malam"],[data-acara="baru"])[data-waktu="malam"] #kembang { display: block; }
+#kembang svg { position: absolute; width: 150px; left: 2%; top: 26px; }
+#kembang svg + svg { left: auto; right: 0; top: 84px; width: 118px; }
+.th { position: relative; overflow: hidden; width: 100%; aspect-ratio: 360 / 430; max-height: 56vh; border: 2px solid var(--tinta); border-radius: 16px; background: #202c60; touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.th-adegan { position: absolute; inset: auto 0 0; aspect-ratio: 360 / 460; }
+.th-malam, .th-malam svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.th-penonton { position: absolute; left: 0; width: 100%; bottom: 11.96%; }
+.th-penonton svg { display: block; width: 100%; }
+.th-aku { position: absolute; left: 36.1%; width: 27.8%; bottom: 11.3%; }
+.th-aku svg { display: block; width: 100%; height: auto; }
+.th-api, .th-api canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.th-tap { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); min-height: 40px; padding: 4px 16px; border: 2px solid var(--tinta); border-radius: 99px; background: #fff6df; color: var(--tinta); font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+.th-hitung { position: absolute; inset: 12px 0 auto; text-align: center; color: #fff6df; pointer-events: none; }
+.th-hitung > span { display: block; margin-bottom: 6px; font-size: 16px; font-weight: 700; }
+.th-kotak { display: flex; justify-content: center; gap: 6px; }
+.th-kotak i { width: 62px; padding: 5px 0 6px; border: 2px solid #8d9be6; border-radius: 12px; background: #1b2557d9; font-style: normal; }
+.th-kotak b { display: block; font-size: 27px; line-height: 1.05; color: #ffda56; font-variant-numeric: tabular-nums; }
+.th-kotak small { font-size: 12px; }
+.th-hitung.akhir b { display: block; font-size: 104px; line-height: 1; color: #ffda56; -webkit-text-stroke: 8px var(--tinta); paint-order: stroke fill; }
+.th-hitung.baru b { display: block; font-size: 62px; line-height: 1; color: #ffda56; -webkit-text-stroke: 7px var(--tinta); paint-order: stroke fill; }
+.th-hitung.baru > span { margin: 2px 0 0; font-size: 19px; }
+.th-kaki { padding-top: 10px; text-align: center; }
+.th-kaki > p { margin: 0 0 8px; }
+.th-janji { display: flex; align-items: center; gap: 10px; text-align: left; }
+.th-janji > .cat { flex: none; width: 74px; height: 80px; }
+.th-janji p { margin: 0; font-size: 13.5px; line-height: 1.35; }
+.th-janji p b { display: block; font-size: 15px; }
+#party .burst .letus { position: absolute; inset: 0; }
+#party [data-key="tahunbaru"] .burst { position: relative; background: linear-gradient(#202c60,#57518a); }
+#party [data-key="tahunbaru"] .burst > .cat { position: relative; }
+#party .burst .letus svg { width: 100%; height: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  #kembang g { transform-box: fill-box; animation: letus 4.2s ease-out infinite; }
+  #kembang g:nth-child(2) { animation-delay: -1.3s; }
+  #kembang g:nth-child(3) { animation-delay: -2.7s; }
+  #kembang svg + svg g { animation-duration: 5.3s; }
+  .th-hitung.akhir b { animation: th-detak .9s ease-out; }
+}
+@keyframes letus { 0% { opacity: 0; } 6% { opacity: 1; } 34% { opacity: .9; } 56%, 100% { opacity: 0; } }
+@keyframes th-detak { from { transform: scale(1.35); opacity: .3; } 30% { transform: none; opacity: 1; } }
+
 @media (orientation: landscape) and (min-width: 700px) and (max-height: 500px) {
+  .acara { min-height: 40px; margin-top: 3px; font-size: 12px; }
+  .sheet-body:has(> .th) { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 14px; align-items: center; }
+  .th { max-height: calc(100vh - 130px); }
+  .th-adegan { bottom: -34px; }
+  .th-hitung { top: 7px; }
+  .th-hitung:not(.akhir, .baru) { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .th-hitung:not(.akhir, .baru) > span { margin: 0; font-size: 13px; }
+  .th-kotak { gap: 4px; }
+  .th-kotak i { width: 44px; padding: 2px 0 3px; border-radius: 9px; }
+  .th-kotak b { font-size: 18px; }
+  .th-kotak small { display: block; font-size: 11px; line-height: 1; }
+  .th-hitung.akhir b { font-size: 76px; }
+  .th-hitung.baru b { font-size: 40px; }
+  .th-hitung.baru > span { margin: 0; font-size: 15px; }
+  .th-tap { bottom: 5px; min-height: 34px; }
+  .th-tap::before { content: ''; position: absolute; inset: -6px 0; }
   #app { display: grid; max-width: 960px; grid-template-columns: minmax(360px, 48%) 1fr 180px 76px; grid-template-rows: auto auto auto minmax(0,1fr) auto; }
   #hud { grid-area: 2 / 1; }
   #mission { grid-area: 2 / 2 / 3 / 4; display: grid; padding: 4px; }
@@ -2376,6 +2442,7 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
   <div id="mission"></div>
   <main id="stage">
     <div class="sky" data-art="sky" aria-hidden="true"></div>
+    <div id="kembang" aria-hidden="true"></div>
     <div id="weather" aria-hidden="true"></div>
     <div id="scroll">
       <div id="tower">
@@ -2419,6 +2486,7 @@ body:has(#app[data-waktu="malam"]) { background: radial-gradient(circle,#fff6c33
 <script src="js/studio.js"></script>
 <script src="js/trampolin.js"></script>
 <script src="js/pesta.js"></script>
+<script src="js/tahunbaru.js"></script>
 <script>muat(0.55)</script>
 <script src="js/kabar.js"></script>
 <script src="js/music.js"></script>
