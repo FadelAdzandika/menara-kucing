@@ -13,11 +13,13 @@ module.exports = function tiruan() {
     const [k, ...v] = a;
     if (cmd === 'INCR') { const n = Number(isi.get(k) || 0) + 1; isi.set(k, String(n)); return n; }
     if (cmd === 'EXPIRE') return 1;
-    if (cmd === 'SET') { isi.set(k, a[1]); return 'OK'; }
+    if (cmd === 'SET') { if (a.includes('NX') && isi.has(k)) return null; isi.set(k, a[1]); return 'OK'; }
     if (cmd === 'GET' || cmd === 'GETEX') return isi.has(k) ? isi.get(k) : null;
     if (cmd === 'DEL') return a.filter((x) => isi.delete(x)).length;
     if (cmd === 'HGETALL') return h(k) ? Object.entries(h(k)).flat() : [];
     if (cmd === 'HVALS') return Object.values(h(k) || {});
+    if (cmd === 'HINCRBY') { const o = punya(k, {}); o[v[0]] = String(Number(o[v[0]] || 0) + Number(v[1])); return Number(o[v[0]]); }
+    if (cmd === 'ZSCORE') return (h(k) || {})[v[0]] === undefined ? null : String(h(k)[v[0]]);
     if (cmd === 'HLEN') return Object.keys(h(k) || {}).length;
     if (cmd === 'HGET') return (h(k) || {})[v[0]] ?? null;
     if (cmd === 'HMGET') return v.map((x) => (h(k) || {})[x] ?? null);

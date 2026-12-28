@@ -6,6 +6,7 @@
  */
 'use strict';
 const crypto = require('crypto');
+const Notif = require('./_notif.js');
 
 const NAMA = /^[A-Za-z0-9_]{3,16}$/;
 const SANDI = { min: 6, max: 72 };
@@ -13,7 +14,7 @@ const DATA = 200000; // huruf; simpanan hotel penuh jauh di bawah ini
 const SESI = 180 * 86400; // detik, diperpanjang tiap kali dipakai
 const HURUF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // tanpa I, O, 0, 1 supaya kode tidak salah baca
 // [paling banyak, dalam berapa detik]. Batas per alamat dibuat longgar karena satu operator seluler bisa berbagi alamat.
-const BATAS = { daftar: [40, 3600], masukNama: [10, 900], masukAlamat: [60, 900], pulihNama: [6, 3600], pulihAlamat: [30, 3600], admin: [8, 900], saran: [3, 86400], pilih: [60, 3600], ajak: [30, 86400], kunjung: [120, 3600], catat: [600, 3600], masalah: [40, 3600] };
+const BATAS = { daftar: [40, 3600], masukNama: [10, 900], masukAlamat: [60, 900], pulihNama: [6, 3600], pulihAlamat: [30, 3600], admin: [8, 900], saran: [3, 86400], pilih: [60, 3600], ajak: [30, 86400], kunjung: [120, 3600], catat: [600, 3600], masalah: [40, 3600], notif: [300, 3600] };
 const ADMIN = 2 * 3600; // detik; panel admin minta password lagi sesudahnya
 const SURAT = { banyak: 20, judul: 40, isi: 300, koin: 1e6, hati: 5000, hari: 30 };
 const SARAN = { jenis: ['ide', 'rusak', 'suka'], isi: 300, dari: 3, hp: 80, simpan: 300 }; // simpan = paling banyak per keadaan (belum dan sudah selesai)
@@ -67,7 +68,8 @@ function upstash(env) {
   return redis;
 }
 
-function buat(redis, awalan = 'mm:') {
+function buat(redis, awalan = 'mm:', luar) {
+  const notif = Notif.buat(redis, awalan, luar);
   const kAkun = (nama) => awalan + 'akun:' + nama.toLowerCase();
   const kSesi = (token) => awalan + 'sesi:' + sha(token);
   const kAdmin = (token) => awalan + 'admin:' + sha(token);
@@ -177,6 +179,8 @@ function buat(redis, awalan = 'mm:') {
     const hari = hariIni();
     return { ajakan: Object.values(status).filter((x) => x === 'm').length, ikan: dari(ikan), tos: dari(tos), hari, sudahTos: pasangan(tos || []).some(([n, h]) => n === '*' && angka(h) === hari) };
   }
+  /** Kabar untuk notifikasi hanya pelengkap: gagal pun ajakan dan ikannya tetap sampai. */
+  const kabari = (...x) => notif.kabari(...x).catch(() => {});
   /** Nama teman yang diminta, sesudah dipastikan memang berteman dari kedua sisi. */
   async function pastikanTeman(aku, nama) {
     periksaNama(nama);
@@ -247,11 +251,11 @@ function buat(redis, awalan = 'mm:') {
       await izin(isi);
       await lengkapi();
       const kini = Date.now();
-      const [semua, baru, sehari, seminggu, akhir, saran] = await redis.banyak([['ZCARD', kAktif], ['ZCOUNT', kLahir, kini - 864e5, '+inf'], ['ZCOUNT', kAktif, kini - 864e5, '+inf'], ['ZCOUNT', kAktif, kini - 7 * 864e5, '+inf'], ['ZREVRANGE', kAktif, 0, 99], ['ZCARD', kSaranBaru]]);
+      const [semua, baru, sehari, seminggu, akhir, saran, pemberitahuan] = await redis.banyak([['ZCARD', kAktif], ['ZCOUNT', kLahir, kini - 864e5, '+inf'], ['ZCOUNT', kAktif, kini - 864e5, '+inf'], ['ZCOUNT', kAktif, kini - 7 * 864e5, '+inf'], ['ZREVRANGE', kAktif, 0, 99], ['ZCARD', kSaranBaru], ['HLEN', awalan + 'notif']]);
       const [orang, perHari, masalah] = await Promise.all([pemain(akhir), harian(), semuaMasalah()]);
       const versi = {};
       orang.forEach((x) => { const v = x.versi || 'lama'; versi[v] = (versi[v] || 0) + 1; });
-      return { semua, baru, sehari, seminggu, saran, harian: perHari, masalah: masalah.length, versi, dilihat: orang.length, terbaru: orang.slice(0, 5) };
+      return { semua, baru, sehari, seminggu, saran, notif: angka(pemberitahuan), harian: perHari, masalah: masalah.length, versi, dilihat: orang.length, terbaru: orang.slice(0, 5) };
     },
     async adminDaftar(isi) {
       await izin(isi);
@@ -317,7 +321,9 @@ function buat(redis, awalan = 'mm:') {
         await redis.banyak([['HSET', kSurat, id, JSON.stringify(surat)], ...(basi.length ? [['HDEL', kSurat, ...basi]] : [])]);
       }
       await catat(siapa, `${surat.pilihan ? 'Mengirim polling' : 'Mengirim'} "${surat.judul}" ke ${kepada || 'semua pemain'} (${hadiah})`);
-      return selesai();
+      const jadi = await selesai();
+      // Suratnya sudah tersimpan; notif yang gagal tidak boleh membuat admin mengirim ulang.
+      return isi.notif === true ? { ...jadi, notif: await notif.surat(surat.judul, kepada).catch((e) => { console.error('notif', e.message); return 0; }) } : jadi;
     },
     async adminSurat(isi) {
       await izin(isi);
@@ -404,6 +410,7 @@ function buat(redis, awalan = 'mm:') {
       const baru = kodeBaru();
       const gen = await redis('EVAL', GANTI, 1, kAkun(nama), a.gen, garam, await kunci(sandi, garam), sha(rapikan(baru)));
       if (!gen) throw new Tolak('kode', 401);
+      await notif.lepasAkun(nama).catch(() => {});
       return { ...kirim(a), token: await sesiBaru(a.nama, gen), kode: baru };
     },
     /** rev = simpanan terakhir yang dikenal perangkat ini. Kalau di akun sudah lebih baru, tidak ada yang ditimpa dan isinya dikirim balik. */
@@ -445,7 +452,8 @@ function buat(redis, awalan = 'mm:') {
     /** Mengajak berteman. Kalau dia sudah mengajak lebih dulu, langsung berteman. */
     async temanAjak({ token, nama }) {
       periksaNama(nama);
-      const aku = (await akunDari(token)).nama.toLowerCase();
+      const saya = (await akunDari(token)).nama;
+      const aku = saya.toLowerCase();
       const dia = nama.toLowerCase();
       if (dia === aku) throw new Tolak('sendiri');
       const [mereka, daftar, asli] = await Promise.all([daftarTeman(dia), daftarTeman(aku), redis('HGET', kAkun(dia), 'nama')]);
@@ -461,6 +469,7 @@ function buat(redis, awalan = 'mm:') {
       await batasi('ajak', aku);
       const sampai = balik !== 't' && mereka.length < TEMAN.ingat && mereka.filter((x) => x[1] === 'm').length < TEMAN.ajakan;
       await redis.banyak([['HSET', kTeman(aku), dia, 'k'], ...(sampai ? [['HSET', kTeman(dia), aku, 'm']] : [])]);
+      if (sampai && balik !== 'm') await kabari('ajakan', dia, saya);
       return { nama: asli, status: 'k' };
     },
     /** Menolak ajakan, membatalkan ajakan sendiri, atau berhenti berteman. */
@@ -486,17 +495,24 @@ function buat(redis, awalan = 'mm:') {
     },
     /** Titip ikan: sekali sehari untuk tiap teman. */
     async temanIkan({ token, nama }) {
-      const aku = (await akunDari(token)).nama.toLowerCase();
-      await redis('HSET', kIkan(await pastikanTeman(aku, nama)), aku, hariIni());
+      const saya = (await akunDari(token)).nama;
+      const aku = saya.toLowerCase();
+      const dia = await pastikanTeman(aku, nama);
+      const hari = hariIni();
+      if (angka(await redis('HGET', kIkan(dia), aku)) === hari) return {};
+      await redis('HSET', kIkan(dia), aku, hari);
+      await kabari('ikan', dia, saya);
       return {};
     },
     /** Tos dengan kucing teman yang mampir: satu teman sehari, dan keduanya dapat hati. */
     async temanTos({ token, nama }) {
-      const aku = (await akunDari(token)).nama.toLowerCase();
+      const saya = (await akunDari(token)).nama;
+      const aku = saya.toLowerCase();
       const dia = await pastikanTeman(aku, nama);
       const hari = hariIni();
       if (angka(await redis('HGET', kTos(aku), '*')) === hari) return { hari, sudah: true };
       await redis.banyak([['HSET', kTos(aku), '*', hari], ['HSET', kTos(dia), aku, hari]]);
+      await kabari('tos', dia, saya);
       return { hari };
     },
     /** Saran untuk pengelola game. id dibuat perangkat, jadi kiriman ulang karena jawabannya tidak sampai tidak dihitung dua kali. */
@@ -559,6 +575,28 @@ function buat(redis, awalan = 'mm:') {
       const jadi = await redis('EVAL', PILIH, 1, kSuara(id), siapa, pilihan, Math.ceil((surat.sampai - Date.now()) / 1000) + POLLING.hari * 86400);
       return { pilihan: jadi, hasil: (await denganHasil([surat]))[0].hasil };
     },
+    async notifKunci(isi, alamat) {
+      await batasi('notif', alamat);
+      return { kunci: (await notif.kunci()).umum };
+    },
+    /** Menyalakan notif, atau memperbarui pilihan dan waktu main terakhir. Tanpa akun pun bisa. */
+    async notifPasang(isi, alamat) {
+      await batasi('notif', alamat);
+      let siapa = '';
+      if (isi.token) { try { siapa = (await akunDari(isi.token)).nama; } catch (e) { if (!(e instanceof Tolak)) throw e; } }
+      if (!await notif.pasang(isi, siapa)) throw new Tolak('data');
+      return {};
+    },
+    async notifMati({ endpoint }, alamat) {
+      await batasi('notif', alamat);
+      await notif.lepas(endpoint);
+      return {};
+    },
+    async notifTekan({ jenis }, alamat) {
+      await batasi('notif', alamat);
+      if (!await notif.tekan(jenis)) throw new Tolak('data');
+      return {};
+    },
     async hapus({ token, sandi }, alamat) {
       const a = await akunDari(token);
       await batasi('masukNama', a.nama.toLowerCase() + '|' + alamat);
@@ -567,6 +605,7 @@ function buat(redis, awalan = 'mm:') {
       await redis.banyak([['ZREM', kAktif, a.nama.toLowerCase()], ['ZREM', kLahir, a.nama.toLowerCase()]]);
       const kenal = (await daftarTeman(a.nama)).map((x) => x[0]);
       await redis.banyak([...kenal.flatMap((n) => [['HDEL', kTeman(n), a.nama.toLowerCase()], ['HDEL', kIkan(n), a.nama.toLowerCase()], ['HDEL', kTos(n), a.nama.toLowerCase()]]), ['DEL', kTeman(a.nama), kIkan(a.nama), kTos(a.nama)]]);
+      await notif.lepasAkun(a.nama);
       const milik = (await semuaDi(kSaran)).filter((x) => x.nama.toLowerCase() === a.nama.toLowerCase()).map((x) => x.id);
       if (milik.length) await redis.banyak([['HDEL', kSaran, ...milik], ['ZREM', kSaranBaru, ...milik], ['ZREM', kSaranBeres, ...milik]]);
       return {};
@@ -606,5 +645,6 @@ module.exports = async (req, res) => {
   }
 };
 module.exports.buat = buat;
+module.exports.upstash = upstash;
 module.exports.skrip = { DAFTAR, SIMPAN, GANTI, TITIP, KODE, PILIH, TAMBAH };
 module.exports.FITUR = FITUR;

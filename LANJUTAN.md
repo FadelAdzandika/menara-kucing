@@ -51,6 +51,11 @@ Diperbarui 23 Desember 2026.
      - Skrip uji ke situs live harus memblokir `catat` dan `masalah` supaya angka pemain tidak tercampur
      - Panel tidak bisa mengubah simpanan atau menghapus akun pemain; jangan ditambah tanpa diminta. `admin.html` tidak masuk `FILES` sw.js
      - Kalau versi teratas di `kabar.js` tidak berubah, pembaruan terpasang diam-diam tanpa kartu
+   - Selesai: notifikasi HP (tanpa nomor versi baru). Pengirimnya `api/_notif.js` (Web Push tanpa paket tambahan), jadwalnya `api/jadwal.js` lewat `crons` di vercel.json (05.00 dan 10.00 UTC; paket gratis hanya boleh sekali sehari tiap baris dan bisa meleset satu jam), sisi pemain `js/notif.js` dan `SHEETS.notif`, penerimanya `push` dan `notificationclick` di sw.js
+     - Kunci pengirim dibuat sendiri di `mm:notif:kunci`. Jangan dihapus: semua pemain harus menyalakan notif lagi. Perangkat ada di `mm:notif`, catatan kirimnya di `mm:notif:kirim`, kabar teman yang menunggu di `mm:kabar:<nama>`
+     - Notif otomatis (`kangen`, `teman`, `ultah`) paling banyak satu sehari tiap perangkat, dan tidak dikirim kalau baru main kurang dari tiga jam. `surat` dikirim langsung kalau admin mencentangnya
+     - Hari ulang tahun direncanakan di perangkat (`Notif.ultah`), lalu pestanya dimulai `startBirthday` di engine, supaya isi notifnya benar
+     - Hitungan `nk-<jenis>` (terkirim) dan `nt-<jenis>` (ditekan) ada di `mm:hari:<hari>`
    - Taman atap pernah dibuat lalu dibatalkan atas permintaan pemilik; jangan ditambahkan lagi tanpa diminta
    - Selesai: komik hotel (`COMICS`, `readComic` di engine; gambar dan teks di `js/komik.js`, layarnya `SHEETS.komik` dan `SHEETS.bab`). Tiap bab empat panel; bab baru cukup ditambah di `COMICS`, `NASKAH`, dan CSS `.km-<bab>`. N adalah Nenek, jati dirinya baru dibuka di bab terakhir
    - Selesai: komik bergerak (tanpa nomor versi baru). Bagian gambar yang bergerak dibungkus `K.a('<nama>', gambar, selisih, '--o:titik putar')` di `js/komik.js`; gerakannya `.kg-<nama>` di `index.html`, mati kalau HP memilih kurangi gerakan. Kucing yang memegang barang pakai `K.tenang` supaya tangannya tidak lepas. Panel muncul bergantian (`--mulai`), tap di komik menampilkan semuanya, sampul di daftar bab diam (`K.mati`).

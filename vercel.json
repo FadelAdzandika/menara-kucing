@@ -1,5 +1,9 @@
 {
   "regions": ["sin1"],
+  "crons": [
+    { "path": "/api/jadwal", "schedule": "0 5 * * *" },
+    { "path": "/api/jadwal", "schedule": "0 10 * * *" }
+  ],
   "headers": [
     {
       "source": "/admin.html",
