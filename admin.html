@@ -56,6 +56,51 @@ h3 { font-size: 15px; font-weight: 800; margin: 24px 0 8px; }
 .versi i { display: block; height: 12px; border-radius: 0 4px 4px 0; background: var(--tosca); min-width: 3px; }
 .versi span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 
+.saring { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 26px 0 10px; }
+.saring h3 { margin: 0; }
+.saring .pilih { flex: none; gap: 6px; }
+.grafik { padding: 14px; }
+.grafik + .grafik { margin-top: 10px; }
+.grafik h4 { font-size: 15px; font-weight: 800; }
+.grafik .baca { display: flex; align-items: baseline; gap: 8px; min-height: 40px; }
+.grafik .baca b { font-size: 30px; line-height: 1.25; }
+.grafik .baca span { font-size: 14px; font-weight: 700; color: var(--lembut); }
+.plot { position: relative; height: 116px; margin-right: 30px; border-bottom: 1px solid #9fb9b4; touch-action: pan-y; cursor: crosshair; border-radius: 2px; }
+.plot .garis { position: absolute; inset: auto 0 auto 0; height: 1px; background: #dcece4; }
+.plot .garis em { position: absolute; left: calc(100% + 6px); top: -9px; font: 600 12px/18px var(--isi); font-variant-numeric: tabular-nums; color: var(--lembut); }
+.batang { position: absolute; inset: 0; display: flex; }
+.batang > i { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; }
+.batang > i::before { content: ""; width: calc(100% - 2px); max-width: 24px; height: var(--t); border-radius: 4px 4px 0 0; background: var(--tosca); }
+.batang > i.kini::before { background: #6fa9a6; }
+.batang > i.pilihan { background: #e2efe9; }
+.batang > i.pilihan::before { background: var(--kunyit-tua); }
+.batang > i.belum::before { content: none; }
+.sumbu { display: flex; justify-content: space-between; margin: 5px 30px 0 0; font-size: 12px; font-weight: 600; color: var(--lembut); }
+.balik { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 14px; padding: 12px 14px; margin-top: 10px; }
+.balik > b { font-size: 30px; line-height: 1.2; }
+.balik strong { display: block; font-size: 15px; }
+.balik span { font-size: 14px; color: var(--lembut); }
+details.angka-tabel { margin-top: 6px; }
+details.angka-tabel[open] { margin-bottom: 12px; }
+details.angka-tabel summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; font-size: 14px; color: var(--tosca); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.angka-tabel table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.angka-tabel th, .angka-tabel td { padding: 7px 14px; text-align: right; font-variant-numeric: tabular-nums; border-top: 1.5px solid #dcece4; }
+.angka-tabel tr:first-child th { border-top: 0; }
+.angka-tabel th:first-child, .angka-tabel td:first-child { text-align: left; }
+.fitur { padding: 8px 14px; margin-top: 10px; }
+.fitur > div { padding: 7px 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14px; }
+.fitur b { font-variant-numeric: tabular-nums; }
+.fitur b small { font-size: 13px; font-weight: 500; color: var(--lembut); }
+.fitur span { font-weight: 700; }
+.fitur i { grid-column: 1 / -1; height: 10px; border-radius: 0 4px 4px 0; background: linear-gradient(var(--tosca) 0 0) left / var(--p) 100% no-repeat, #e2efe9; }
+.masalah { padding: 13px; }
+.masalah header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.masalah header b { font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; min-width: 0; }
+.masalah dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin-top: 10px; font-size: 14px; }
+.masalah dt { color: var(--lembut); }
+.masalah dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.masalah .tombol { margin-top: 12px; }
+.masalah .btn { padding-inline: 8px; }
 .daftar { overflow: hidden; }
 .daftar > * + * { border-top: 1.5px solid #dcece4; }
 .orang { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; width: 100%; min-height: 62px; padding: 9px 14px; text-align: left; }
@@ -127,7 +172,7 @@ textarea { min-height: 104px; resize: vertical; line-height: 1.45; }
 .masuk p.halus { text-align: center; text-wrap: balance; }
 
 nav { position: fixed; inset: auto 0 0; background: var(--tosca); padding-bottom: env(safe-area-inset-bottom); }
-nav > div { display: grid; grid-template-columns: repeat(5, 1fr); max-width: 720px; margin: 0 auto; }
+nav > div { display: grid; grid-template-columns: repeat(6, 1fr); max-width: 720px; margin: 0 auto; }
 nav button { min-height: 62px; display: grid; justify-items: center; align-content: center; gap: 3px; color: #cdeee8; font-weight: 700; font-size: 13px; }
 nav svg { width: 24px; height: 24px; }
 nav button { position: relative; }
